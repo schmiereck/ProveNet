@@ -1,4 +1,4 @@
-"""Gitter-Geometrien (Ring1D, HexGrid2D) mit periodischen Randbedingungen."""
+"""Gitter-Geometrien (Ring1D, HexGrid2D / TriangularGrid2D) mit periodischen Randbedingungen."""
 
 from abc import ABC
 import numpy as np
@@ -45,41 +45,55 @@ class Ring1D(Topology):
 
 
 class HexGrid2D(Topology):
-    """2D-Hexagonalgitter in Axial-Koordinaten (q, r) auf einem Torus.
+    """2D-Gleichseitiges-Dreiecksgitter (6 Nachbarn, Odd-r Zickzack-Torus).
 
-    Zell-ID: ``r * width + q`` mit ``q in [0, width)``, ``r in [0, height)``.
+    Entspricht einer (111)-Schicht eines 3D-FCC-Gitters.
+    Zell-ID: ``row * width + col`` mit ``col in [0, width)``, ``row in [0, height)``.
+    Ungerade Zeilen (``row & 1 == 1``) sind um +0.5 nach rechts versetzt;
+    ``height`` muss gerade und >= 2 sein, damit der obere und untere Torus-Rand
+    streng reziprok anschließen.
+
     Die 6 Nachbarn sind so geordnet, dass ``(k, (k + 3) % 6)`` stets
-    gegenüberliegende Richtungen bilden.
+    gegenüberliegende Richtungen bilden:
+    N0=Ost (0°), N1=Nordost (60°), N2=Nordwest (120°),
+    N3=West (180°), N4=Südwest (240°), N5=Südost (300°).
     """
 
-    _AXIAL_OFFSETS: tuple[tuple[int, int], ...] = (
-        (+1, 0),   # N0: Ost
-        (+1, -1),  # N1: Nordost
-        (0, -1),   # N2: Nordwest
-        (-1, 0),   # N3: West
-        (-1, +1),  # N4: Südwest
-        (0, +1),   # N5: Südost
-    )
-
     def __init__(self, width: int, height: int) -> None:
-        if width < 1 or height < 1:
+        if width < 1 or height < 2 or height % 2 != 0:
             raise ValueError(
-                f"HexGrid2D dimensions must be >= 1, got ({width}, {height})"
+                "HexGrid2D requires width >= 1 and even height >= 2 "
+                f"for zigzag torus symmetry, got ({width}, {height})"
             )
         self.width = int(width)
         self.height = int(height)
         self.num_cells = self.width * self.height
         self.num_neighbors = 6
 
-        q = np.arange(self.width, dtype=np.int32)
-        r = np.arange(self.height, dtype=np.int32)
-        qq, rr = np.meshgrid(q, r, indexing="xy")  # Form (height, width)
+        cols_1d = np.arange(self.width, dtype=np.int32)
+        rows_1d = np.arange(self.height, dtype=np.int32)
+        cc, rr = np.meshgrid(cols_1d, rows_1d, indexing="xy")  # Form (height, width)
+        parity = rr & 1  # 0 für gerade Zeilen, 1 für ungerade Zeilen
 
-        cols = []
-        for dq, dr in self._AXIAL_OFFSETS:
-            nq = (qq + dq) % self.width
+        # (dcol_even, dcol_odd, drow)
+        offsets = (
+            (+1, +1, 0),   # N0: Ost
+            (0, +1, -1),   # N1: Nordost
+            (-1, 0, -1),   # N2: Nordwest
+            (-1, -1, 0),   # N3: West
+            (-1, 0, +1),   # N4: Südwest
+            (0, +1, +1),   # N5: Südost
+        )
+
+        neighbor_cols = []
+        for dc_even, dc_odd, dr in offsets:
+            dc = np.where(parity == 0, dc_even, dc_odd)
+            nc = (cc + dc) % self.width
             nr = (rr + dr) % self.height
-            cols.append((nr * self.width + nq).ravel())
+            neighbor_cols.append((nr * self.width + nc).ravel())
 
-        self.neighbors = np.stack(cols, axis=1).astype(np.int32)
+        self.neighbors = np.stack(neighbor_cols, axis=1).astype(np.int32)
         self.neighbor_table_6 = self._build_neighbor_table_6()
+
+
+TriangularGrid2D = HexGrid2D

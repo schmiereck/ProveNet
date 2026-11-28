@@ -51,3 +51,8 @@ Dieses Dokument hält die verbindlichen Implementierungsentscheidungen fest, die
   - `"seeded"`: Wie `"random"`, jedoch erhalten `seed_positions` (Default `(0,)` für `< 8` Zellen bzw. `(0, num_cells // 2)` sonst) ein reines 12-Bit-Zero-Immediate-Minimalgenom (`build_harvester_genome`), das `L0.o` in 16 Takten von jedem Startzustand auf `0xFFF0` (`PULL` von `N0` mit maximaler Pumpstärke) treibt und über `MOD(~0x0004)` in ein `NOP`-Haltemodul springt.
   - `"zero"`: Optionaler Modus für deterministische Einzel- und Kopplungstests (`o = 0`).
 
+## 8. Gleichseitiges Dreiecksgitter (Zickzack-Torus & FCC-Vorbereitung)
+- **Topologie (`HexGrid2D` / Alias `TriangularGrid2D`):** Rechteckiges Odd-r-Zickzack-Gitter mit 6 Nachbarn (`N0..N5`) in gleichseitigen Dreiecks-Abständen (entspricht einer (111)-Schicht eines späteren 3D-FCC-Gitters). Ungerade Zeilen (`row & 1 == 1`) sind um `+0.5` nach rechts eingerückt; `height` muss gerade und $\ge 2$ sein, damit der obere und untere Torus-Rand streng reziprok anschließen.
+- **GUI-Darstellung (`src/gui.py`):** Knoten-und-Kanten-Darstellung (Mittelknoten mit 6 Kanten zu den Außenknoten, Zickzack am linken/rechten Rand ohne diagonale Gesamtverschiebung; zyklische Torus-Randverbindungen als kurze gestrichelte Randstummel angedeutet).
+
+

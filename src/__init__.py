@@ -10,7 +10,7 @@ from src.isa import (
     step_layer,
 )
 from src.stack import LayerStack, build_harvester_genome
-from src.topology import HexGrid2D, Ring1D, Topology
+from src.topology import HexGrid2D, Ring1D, Topology, TriangularGrid2D
 
 __all__ = [
     "Environment",
@@ -20,6 +20,7 @@ __all__ = [
     "Ring1D",
     "Src",
     "Topology",
+    "TriangularGrid2D",
     "build_harvester_genome",
     "decode_instructions",
     "disassemble_instruction",

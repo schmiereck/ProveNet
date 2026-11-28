@@ -19,6 +19,7 @@ from src.gui import (
     opcode_to_hex_color,
     value_to_hex_color,
 )
+from src.topology import HexGrid2D
 
 
 def test_color_and_pump_helpers() -> None:
@@ -47,11 +48,25 @@ def test_color_and_pump_helpers() -> None:
 
 
 def test_layout_helpers() -> None:
-    rad_h, centers_h = compute_hex_layout(8, 8, 660, 620)
-    assert rad_h >= 4.0
+    node_r, centers_h = compute_hex_layout(8, 8, 660, 620)
+    assert node_r >= 4.0
     assert centers_h.shape == (64, 2)
     assert np.all(centers_h[:, 0] > 0) and np.all(centers_h[:, 0] < 660)
     assert np.all(centers_h[:, 1] > 0) and np.all(centers_h[:, 1] < 620)
+
+    # Zickzack am linken Rand: gerade Zeilen spaltenbündig, ungerade um +0.5*spacing versetzt
+    assert abs(centers_h[0, 0] - centers_h[16, 0]) < 1e-9
+    assert abs(centers_h[8, 0] - centers_h[24, 0]) < 1e-9
+    assert centers_h[8, 0] > centers_h[0, 0]
+
+    # Gleichseitige Dreiecks-Abstände zu allen 6 inneren Nachbarn von (col=2, row=2) == ID 18
+    topo = HexGrid2D(8, 8)
+    center_xy = centers_h[18]
+    dists = [
+        float(np.hypot(*(centers_h[nbr] - center_xy)))
+        for nbr in topo.neighbors[18]
+    ]
+    assert max(dists) - min(dists) < 1e-9
 
     rad_r, centers_r = compute_ring_layout(32, 660, 620)
     assert rad_r >= 3.0
@@ -70,7 +85,7 @@ def test_gui_smoke_hex_and_ring() -> None:
         root.withdraw()
         app = ProveNetApp(root)
 
-        # Hex 8x8 prüfen (inkl. seeded + Lineage-Ansicht)
+        # Tri 8x8 prüfen (inkl. seeded + Lineage-Ansicht)
         app.init_var.set("seeded")
         app.reset_sim()
         app.step_n(5)

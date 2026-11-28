@@ -1,9 +1,9 @@
-"""Symmetrie-, Periodizitäts- und Modulo-Tests für Ring1D und HexGrid2D."""
+"""Symmetrie-, Periodizitäts- und Modulo-Tests für Ring1D und HexGrid2D (Dreiecksgitter)."""
 
 import numpy as np
 import pytest
 
-from src.topology import HexGrid2D, Ring1D
+from src.topology import HexGrid2D, Ring1D, TriangularGrid2D
 
 
 def test_ring1d_symmetry_and_periodicity() -> None:
@@ -28,13 +28,14 @@ def test_ring1d_symmetry_and_periodicity() -> None:
 def test_hexgrid2d_symmetry_and_periodicity() -> None:
     width, height = 8, 6
     topo = HexGrid2D(width, height)
+    assert TriangularGrid2D is HexGrid2D
     assert topo.num_cells == width * height
     assert topo.num_neighbors == 6
     assert topo.neighbors.shape == (width * height, 6)
 
     for i in range(topo.num_cells):
         nbrs = topo.neighbors[i]
-        # Alle 6 Nachbarn verschieden und nicht die Zelle selbst (width, height >= 3)
+        # Alle 6 Nachbarn verschieden und nicht die Zelle selbst (width, height >= 4)
         assert len(set(nbrs.tolist())) == 6
         assert i not in nbrs
         # Gegenüberliegende Paare (k, (k + 3) % 6) sind streng reziprok
@@ -43,13 +44,19 @@ def test_hexgrid2d_symmetry_and_periodicity() -> None:
             opp = (k + 3) % 6
             assert topo.neighbors[j, opp] == i
 
-    # Explizite Torus-Randprüfung an Ecke (q=0, r=0) -> Zell-ID 0
-    # N0: (+1, 0) -> q=1, r=0 -> id=1
-    # N3: (-1, 0) -> q=width-1, r=0 -> id=width-1
-    # N2: (0, -1) -> q=0, r=height-1 -> id=(height-1)*width
-    assert topo.neighbors[0, 0] == 1
-    assert topo.neighbors[0, 3] == width - 1
-    assert topo.neighbors[0, 2] == (height - 1) * width
+    # Explizite Odd-r Zickzack-Torus-Prüfung:
+    # Zelle 0 (col=0, row=0, gerade):
+    # N0=1, N1=(0,5)=40, N2=(7,5)=47, N3=(7,0)=7, N4=(7,1)=15, N5=(0,1)=8
+    assert tuple(topo.neighbors[0].tolist()) == (1, 40, 47, 7, 15, 8)
+    # Zelle 8 (col=0, row=1, ungerade, um +0.5 eingerückt):
+    # N0=9, N1=(1,0)=1, N2=(0,0)=0, N3=(7,1)=15, N4=(0,2)=16, N5=(1,2)=17
+    assert tuple(topo.neighbors[8].tolist()) == (9, 1, 0, 15, 16, 17)
+
+    # Vertikale Zickzack-Periodizität: alternierend N5 (SO) und N4 (SW) kehrt nach height Schritten zurück
+    cur = 0
+    for step in range(height):
+        cur = int(topo.neighbors[cur, 5 if step % 2 == 0 else 4])
+    assert cur == 0
 
 
 def test_neighbor_table_6_modulo_mapping() -> None:
@@ -61,9 +68,9 @@ def test_neighbor_table_6_modulo_mapping() -> None:
             ring.neighbors[:, slot % ring.num_neighbors],
         )
 
-    hex_grid = HexGrid2D(5, 5)
-    assert hex_grid.neighbor_table_6.shape == (25, 6)
-    np.testing.assert_array_equal(hex_grid.neighbor_table_6, hex_grid.neighbors)
+    tri_grid = HexGrid2D(6, 6)
+    assert tri_grid.neighbor_table_6.shape == (36, 6)
+    np.testing.assert_array_equal(tri_grid.neighbor_table_6, tri_grid.neighbors)
 
 
 def test_invalid_topology_dimensions_raise() -> None:
@@ -75,3 +82,7 @@ def test_invalid_topology_dimensions_raise() -> None:
         HexGrid2D(0, 4)
     with pytest.raises(ValueError):
         HexGrid2D(4, 0)
+    with pytest.raises(ValueError):
+        HexGrid2D(4, 1)
+    with pytest.raises(ValueError):
+        HexGrid2D(4, 5)

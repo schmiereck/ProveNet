@@ -29,12 +29,21 @@ VIEW_LINEAGE = "Linien (Genom-Ausbreitung)"
 VIEW_MODES: tuple[str, ...] = (VIEW_R, VIEW_L0, VIEW_L1, VIEW_TICKS, VIEW_LINEAGE)
 
 TOPO_PRESETS: dict[str, tuple[str, tuple[int, ...]]] = {
-    "Hex 8x8": ("hex", (8, 8)),
-    "Hex 12x12": ("hex", (12, 12)),
-    "Hex 16x16": ("hex", (16, 16)),
+    "Tri 8x8": ("hex", (8, 8)),
+    "Tri 12x12": ("hex", (12, 12)),
+    "Tri 16x16": ("hex", (16, 16)),
     "Ring 32": ("ring", (32,)),
     "Ring 64": ("ring", (64,)),
 }
+
+_TRI_UNIT_DIRS: tuple[tuple[float, float], ...] = (
+    (1.0, 0.0),                        # N0: Ost (0°)
+    (0.5, -0.8660254037844386),        # N1: Nordost (60°)
+    (-0.5, -0.8660254037844386),       # N2: Nordwest (120°)
+    (-1.0, 0.0),                       # N3: West (180°)
+    (-0.5, 0.8660254037844386),        # N4: Südwest (240°)
+    (0.5, 0.8660254037844386),         # N5: Südost (300°)
+)
 
 _RAMP_STOPS: tuple[tuple[float, tuple[int, int, int]], ...] = (
     (0.00, (11, 16, 38)),     # #0b1026 tiefblau
@@ -117,26 +126,31 @@ def decode_pump_info(
 def compute_hex_layout(
     width: int, height: int, canvas_w: int, canvas_h: int
 ) -> tuple[float, np.ndarray]:
-    """Berechnet Hexagon-Radius und (N, 2)-Zentren für ein axiales 2D-Gitter."""
-    q = np.arange(width, dtype=np.float64)
-    r = np.arange(height, dtype=np.float64)
-    qq, rr = np.meshgrid(q, r, indexing="xy")
+    """Berechnet Knoten-Radius und (N, 2)-Zentren für ein Odd-r Zickzack-Dreiecksgitter."""
+    cols = np.arange(width, dtype=np.float64)
+    rows = np.arange(height, dtype=np.float64)
+    cc, rr = np.meshgrid(cols, rows, indexing="xy")
+    parity = rr.astype(np.int32) & 1
 
-    ux = np.sqrt(3.0) * (qq + 0.5 * rr).ravel()
-    uy = (1.5 * rr).ravel()
+    ux = (cc + 0.5 * parity).ravel()
+    uy = (rr * (np.sqrt(3.0) / 2.0)).ravel()
 
-    span_x = float(ux.max() - ux.min()) + np.sqrt(3.0)
-    span_y = float(uy.max() - uy.min()) + 2.0
-    pad = 16.0
+    span_x = float(width) + 0.5
+    span_y = max(1.0, float(height - 1) * (np.sqrt(3.0) / 2.0) + 1.0)
+    pad = 18.0
     avail_w = max(40.0, float(canvas_w) - 2.0 * pad)
     avail_h = max(40.0, float(canvas_h) - 2.0 * pad)
-    radius = max(4.0, min(avail_w / span_x, avail_h / span_y))
+    spacing = max(12.0, min(avail_w / span_x, avail_h / span_y))
 
-    px = ux * radius
-    py = uy * radius
+    px = ux * spacing
+    py = uy * spacing
     cx = px - 0.5 * (px.min() + px.max()) + canvas_w * 0.5
     cy = py - 0.5 * (py.min() + py.max()) + canvas_h * 0.5
-    return float(radius), np.column_stack((cx, cy))
+    node_r = max(4.0, min(spacing * 0.28, 20.0))
+    return float(node_r), np.column_stack((cx, cy))
+
+
+compute_triangular_layout = compute_hex_layout
 
 
 def compute_ring_layout(
@@ -200,7 +214,7 @@ class ProveNetApp:
         self.kymo_history: deque[list[str]] = deque(maxlen=self.KYMO_ROWS)
 
         # Tk-Variablen
-        self.topo_var = tk.StringVar(value="Hex 8x8")
+        self.topo_var = tk.StringVar(value="Tri 8x8")
         self.init_var = tk.StringVar(value="random")
         self.layers_var = tk.IntVar(value=2)
         self.seed_var = tk.IntVar(value=42)
@@ -224,8 +238,10 @@ class ProveNetApp:
         self.env: Environment
         self.initial_sum = 0.0
         self.cell_radius = 10.0
+        self.grid_spacing = 24.0
         self.cell_centers = np.zeros((1, 2), dtype=np.float64)
         self.cell_item_ids: list[int] = []
+        self.highlight_edge_ids: list[int] = []
         self.arrow_item_ids: list[int] = []
         self.kymo_img: tk.PhotoImage | None = None
         self.kymo_canvas_id: int | None = None
@@ -255,8 +271,8 @@ class ProveNetApp:
         legend = ttk.Label(
             left,
             text=(
-                "Legende: blau = aktiv | rot = Übernahme | Pfeil grün = PULL, "
-                "orange = PUSH | Klick = Inspektor"
+                "Dreiecksgitter (6 Nachbarn, zyklischer Torus): blau = aktiv | rot = Übernahme | "
+                "grün = PULL, orange = PUSH | Klick = Inspektor"
             ),
         )
         legend.pack(anchor=tk.W, pady=(4, 0))
@@ -524,6 +540,7 @@ class ProveNetApp:
     def _rebuild_canvas_geometry(self) -> None:
         self.canvas.delete("all")
         self.cell_item_ids.clear()
+        self.highlight_edge_ids.clear()
         self.arrow_item_ids.clear()
         self.kymo_img = None
         self.kymo_canvas_id = None
@@ -537,16 +554,51 @@ class ProveNetApp:
             )
             self.cell_radius = rad
             self.cell_centers = centers
-            angles = np.deg2rad(np.array([30, 90, 150, 210, 270, 330], dtype=np.float64))
-            dx = rad * 0.96 * np.cos(angles)
-            dy = rad * 0.96 * np.sin(angles)
+            spacing = (
+                float(centers[1, 0] - centers[0, 0])
+                if self.topology.width > 1
+                else rad / 0.28
+            )
+            self.grid_spacing = spacing
+            edge_limit = spacing * 1.18
+
+            # Kanten des gleichseitigen Dreiecksgitters zuerst zeichnen (unter Knoten)
+            nbrs = self.topology.neighbors
+            for u in range(self.topology.num_cells):
+                x0, y0 = centers[u]
+                for k in range(6):
+                    v = int(nbrs[u, k])
+                    x1, y1 = centers[v]
+                    dist = float(np.hypot(x1 - x0, y1 - y0))
+                    if dist <= edge_limit:
+                        if u < v:
+                            self.canvas.create_line(
+                                x0, y0, x1, y1, fill="#26354d", width=1.2
+                            )
+                    else:
+                        ux, uy = _TRI_UNIT_DIRS[k]
+                        stub = spacing * 0.42
+                        self.canvas.create_line(
+                            x0,
+                            y0,
+                            x0 + ux * stub,
+                            y0 + uy * stub,
+                            fill="#334155",
+                            width=1.0,
+                            dash=(2, 2),
+                        )
+
+            # Knoten als Kreise auf den Gitterpunkten
             for idx in range(self.topology.num_cells):
                 cx, cy = centers[idx]
-                pts: list[float] = []
-                for vx, vy in zip(dx, dy):
-                    pts.extend((cx + vx, cy + vy))
-                item = self.canvas.create_polygon(
-                    pts, fill="#0b1026", outline="#1e293b", width=1
+                item = self.canvas.create_oval(
+                    cx - rad,
+                    cy - rad,
+                    cx + rad,
+                    cy + rad,
+                    fill="#0b1026",
+                    outline="#1e293b",
+                    width=1,
                 )
                 self.cell_item_ids.append(item)
         else:
@@ -621,6 +673,37 @@ class ProveNetApp:
                 outline, width = "#1e293b", 1.0
             self.canvas.itemconfigure(item, fill=colors[idx], outline=outline, width=width)
 
+        # Hervorgehobene 6 Nachbar-Kanten des gewählten Mittelknotens
+        for item in self.highlight_edge_ids:
+            self.canvas.delete(item)
+        self.highlight_edge_ids.clear()
+        if isinstance(self.topology, HexGrid2D) and self.cell_item_ids:
+            cid = self.selected_cell
+            x0, y0 = self.cell_centers[cid]
+            edge_limit = self.grid_spacing * 1.18
+            for k in range(6):
+                v = int(self.topology.neighbors[cid, k])
+                x1, y1 = self.cell_centers[v]
+                dist = float(np.hypot(x1 - x0, y1 - y0))
+                if dist <= edge_limit:
+                    eid = self.canvas.create_line(
+                        x0, y0, x1, y1, fill="#60a5fa", width=2.0
+                    )
+                else:
+                    ux, uy = _TRI_UNIT_DIRS[k]
+                    stub = self.grid_spacing * 0.45
+                    eid = self.canvas.create_line(
+                        x0,
+                        y0,
+                        x0 + ux * stub,
+                        y0 + uy * stub,
+                        fill="#60a5fa",
+                        width=2.0,
+                        dash=(2, 2),
+                    )
+                self.canvas.tag_lower(eid, self.cell_item_ids[0])
+                self.highlight_edge_ids.append(eid)
+
         # Pump-Pfeile neu zeichnen (nur für aktive Zellen mit p > 0)
         for item in self.arrow_item_ids:
             self.canvas.delete(item)
@@ -642,7 +725,8 @@ class ProveNetApp:
         if active_idx.size == 0 or self.env.p_max <= 0.0:
             return
 
-        max_dist = self.cell_radius * 3.0
+        is_tri = isinstance(self.topology, HexGrid2D)
+        max_dist = self.grid_spacing * 1.18 if is_tri else self.cell_radius * 3.0
         for idx in active_idx:
             o_word = int(self.stack.o[0, idx])
             mode_str, dir_slot, strength = decode_pump_info(
@@ -659,15 +743,26 @@ class ProveNetApp:
                 continue
 
             if dist > max_dist:
-                # Torus-Rand: kurzer Richtungsstummel
-                ux, uy = dx / dist, dy / dist
-                step_len = self.cell_radius * 0.75
-                sx, sy = x0, y0
-                ex, ey = x0 + ux * step_len, y0 + uy * step_len
+                # Torus-Rand: kurzer Richtungsstummel in Gitterrichtung
+                if is_tri:
+                    ux, uy = _TRI_UNIT_DIRS[dir_slot]
+                    start_off = self.cell_radius * 1.05
+                    end_off = start_off + self.grid_spacing * 0.42
+                else:
+                    ux, uy = dx / dist, dy / dist
+                    start_off = 0.0
+                    end_off = self.cell_radius * 0.75
+                sx, sy = x0 + ux * start_off, y0 + uy * start_off
+                ex, ey = x0 + ux * end_off, y0 + uy * end_off
             else:
                 ux, uy = dx / dist, dy / dist
-                sx, sy = x0 + ux * self.cell_radius * 0.25, y0 + uy * self.cell_radius * 0.25
-                ex, ey = x0 + ux * dist * 0.65, y0 + uy * dist * 0.65
+                if is_tri:
+                    pad = min(self.cell_radius * 1.08, dist * 0.35)
+                    sx, sy = x0 + ux * pad, y0 + uy * pad
+                    ex, ey = x1 - ux * pad, y1 - uy * pad
+                else:
+                    sx, sy = x0 + ux * self.cell_radius * 0.25, y0 + uy * self.cell_radius * 0.25
+                    ex, ey = x0 + ux * dist * 0.65, y0 + uy * dist * 0.65
 
             if mode_str == "PULL":
                 sx, sy, ex, ey = ex, ey, sx, sy
@@ -758,9 +853,9 @@ class ProveNetApp:
         cid = self.selected_cell
         coord_str = ""
         if isinstance(self.topology, HexGrid2D):
-            q = cid % self.topology.width
-            r = cid // self.topology.width
-            coord_str = f" (q={q}, r={r})"
+            col = cid % self.topology.width
+            row = cid // self.topology.width
+            coord_str = f" (col={col}, row={row})"
 
         o0 = int(self.stack.o[0, cid])
         o1 = int(self.stack.o[1, cid])

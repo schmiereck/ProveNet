@@ -42,10 +42,10 @@ def test_conservation_full_closed_loop_stack() -> None:
 
 def test_pumping_conflict_proportional_scaling() -> None:
     """Bei konkurrierenden Abflüssen > R[src] wird proportional und konservativ skaliert."""
-    topo = HexGrid2D(3, 3)  # Zelle 4 ist Zentrum; alle 6 Nachbarn sind verschieden
+    topo = HexGrid2D(4, 4)  # Zelle 5 (col=1, row=1) hat 6 verschiedene Nachbarn
     stack = LayerStack(topo, num_layers=2, rng=np.random.default_rng(1))
-    r_init = np.zeros(9, dtype=np.float64)
-    r_init[4] = 10.0
+    r_init = np.zeros(16, dtype=np.float64)
+    r_init[5] = 10.0
 
     env = Environment(
         topo,
@@ -58,29 +58,29 @@ def test_pumping_conflict_proportional_scaling() -> None:
         R_init=r_init,
     )
 
-    # Alle 6 Nachbarn von Zelle 4 ziehen von Zelle 4 mit maximaler Stärke (p=0.25),
-    # und Zelle 4 schiebt nach N0 (opp=3) ebenfalls mit p=0.25 -> Gesamtbedarf 7 * 0.25 = 1.75 * R[4]
-    o_l0 = np.zeros(9, dtype=np.uint16)
+    # Alle 6 Nachbarn von Zelle 5 ziehen von Zelle 5 mit maximaler Stärke (p=0.25),
+    # und Zelle 5 schiebt nach N0 (opp=3) ebenfalls mit p=0.25 -> Gesamtbedarf 7 * 0.25 = 1.75 * R[5]
+    o_l0 = np.zeros(16, dtype=np.uint16)
     for k in range(6):
-        nbr = int(topo.neighbors[4, k])
+        nbr = int(topo.neighbors[5, k])
         opp_dir = (k + 3) % 6
         # Bit 3 = 0 (ziehen), Bits 4..7 = 15 (p = p_max = 0.25)
         o_l0[nbr] = np.uint16((15 << 4) | opp_dir)
-    # Zelle 4 schiebt (Bit 3 = 1) nach N0 mit Stärke 15
-    o_l0[4] = np.uint16((15 << 4) | (1 << 3) | 0)
+    # Zelle 5 schiebt (Bit 3 = 1) nach N0 mit Stärke 15
+    o_l0[5] = np.uint16((15 << 4) | (1 << 3) | 0)
 
-    active_all = np.ones(9, dtype=np.bool_)
+    active_all = np.ones(16, dtype=np.bool_)
     env.apply_pumping(o_l0, active_all)
 
     assert abs(float(env.R.sum()) - 10.0) < 1e-12
     assert env.R.min() >= 0.0
-    # Zelle 4 wurde bis auf die Sicherheits-Toleranz (1e-12) fast vollständig geleert
-    assert env.R[4] < 1e-9
+    # Zelle 5 wurde bis auf die Sicherheits-Toleranz (1e-12) fast vollständig geleert
+    assert env.R[5] < 1e-9
     # N0 erhält sowohl den Pull-Anteil (1/7) als auch den Push-Anteil (1/7) -> 2/7 von 10
-    n0 = int(topo.neighbors[4, 0])
+    n0 = int(topo.neighbors[5, 0])
     assert abs(env.R[n0] - (20.0 / 7.0)) < 1e-8
     for k in range(1, 6):
-        nk = int(topo.neighbors[4, k])
+        nk = int(topo.neighbors[5, k])
         assert abs(env.R[nk] - (10.0 / 7.0)) < 1e-8
 
 

@@ -45,7 +45,7 @@ Abstrakte Basisklasse `Topology`:
 
 **Zu implementierende Topologien:**
 1. **`Ring1D(size)`**: 1D-Ring, `num_neighbors = 2` (`N0 = links`, `N1 = rechts`, periodisch).
-2. **`HexGrid2D(width, height)`**: 2D-Hexagonalgitter (Axial-Koordinaten, Torus-Topologie), `num_neighbors = 6` (`N0..N5`).
+2. **`HexGrid2D(width, height)`** *(Alias `TriangularGrid2D`)*: 2D-Gleichseitiges-Dreiecksgitter (rechteckiger Odd-r-Zickzack-Torus mit geradem `height`, kompatibel zu einer (111)-Schicht eines 3D-FCC-Gitters), `num_neighbors = 6` (`N0..N5`).
 
 **Topologie-Unabhängigkeit:**
 Die ISA adressiert bis zu 6 Nachbarn (`SRC` 2..7). Bei Topologien mit weniger als 6 Nachbarn wird der Quell-Index per Modulo abgebildet:
