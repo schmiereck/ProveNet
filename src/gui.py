@@ -1,0 +1,760 @@
+"""Leichtgewichtige, speichersparende Tkinter-Observer-GUI für ProveNet."""
+
+from __future__ import annotations
+
+from collections import deque
+from pathlib import Path
+import sys
+import tkinter as tk
+from tkinter import ttk
+
+import numpy as np
+
+# Ermöglicht sowohl `python src/gui.py` als auch `python -m src.gui`
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
+
+from src.env import Environment
+from src.isa import disassemble_instruction
+from src.stack import LayerStack
+from src.topology import HexGrid2D, Ring1D, Topology
+
+VIEW_R = "R (Energie + Pumpen)"
+VIEW_L0 = "L0 (Aktor-Zustand)"
+VIEW_L1 = "L1 (Steuer-Opcode)"
+VIEW_TICKS = "Takte (Rechenzeit)"
+VIEW_MODES: tuple[str, ...] = (VIEW_R, VIEW_L0, VIEW_L1, VIEW_TICKS)
+
+TOPO_PRESETS: dict[str, tuple[str, tuple[int, ...]]] = {
+    "Hex 8x8": ("hex", (8, 8)),
+    "Hex 12x12": ("hex", (12, 12)),
+    "Hex 16x16": ("hex", (16, 16)),
+    "Ring 32": ("ring", (32,)),
+    "Ring 64": ("ring", (64,)),
+}
+
+_RAMP_STOPS: tuple[tuple[float, tuple[int, int, int]], ...] = (
+    (0.00, (11, 16, 38)),     # #0b1026 tiefblau
+    (0.33, (19, 111, 138)),   # #136f8a petrol
+    (0.66, (224, 142, 38)),   # #e08e26 bernstein
+    (1.00, (255, 243, 107)),  # #fff36b hellgelb
+)
+
+_OPCODE_COLORS: tuple[str, ...] = (
+    "#334155",  # 0: NOP (schiefergrau)
+    "#2563eb",  # 1: AND (blau)
+    "#0891b2",  # 2: OR (cyan)
+    "#0d9488",  # 3: XOR (türkis)
+    "#16a34a",  # 4: ADD (grün)
+    "#65a30d",  # 5: SHL (limette)
+    "#ca8a04",  # 6: SHR (oliv/gold)
+    "#d97706",  # 7: ROL (amber)
+    "#ea580c",  # 8: ROR (orange)
+    "#e11d48",  # 9: SET_ONE (karmesin)
+    "#9333ea",  # 10: COND_NZ (violett)
+    "#a855f7",  # 11: COND_EQ (lavendel)
+    "#c026d3",  # 12: COND_LT (magenta)
+    "#0284c7",  # 13: SELECT (himmelblau)
+    "#f43f5e",  # 14: JUMP (koralle)
+    "#facc15",  # 15: MOD (gelb)
+)
+
+
+def value_to_hex_color(val: float, vmax: float) -> str:
+    """Bildet einen nicht-negativen Skalarwert auf eine 4-Stopp-Farbskala ab."""
+    if vmax <= 0.0:
+        t = 0.0
+    else:
+        t = max(0.0, min(1.0, float(val) / float(vmax)))
+
+    for idx in range(len(_RAMP_STOPS) - 1):
+        t0, c0 = _RAMP_STOPS[idx]
+        t1, c1 = _RAMP_STOPS[idx + 1]
+        if t <= t1:
+            local = (t - t0) / (t1 - t0) if t1 > t0 else 0.0
+            r = int(round(c0[0] + local * (c1[0] - c0[0])))
+            g = int(round(c0[1] + local * (c1[1] - c0[1])))
+            b = int(round(c0[2] + local * (c1[2] - c0[2])))
+            return f"#{r:02x}{g:02x}{b:02x}"
+    r, g, b = _RAMP_STOPS[-1][1]
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def opcode_to_hex_color(word: int) -> str:
+    """Liefert eine eindeutige kategoriale Farbe für den Opcode (untere 4 Bit)."""
+    return _OPCODE_COLORS[int(word) & 0x0F]
+
+
+def decode_pump_info(
+    o_word: int, num_neighbors: int, p_max: float
+) -> tuple[str, int, float]:
+    """Dekodiert Modus ('PUSH'/'PULL'), Ziel-Nachbar-Slot und Pumpstärke aus L0.o."""
+    word = int(o_word) & 0xFFFF
+    dir_slot = (word & 0x07) % max(1, int(num_neighbors))
+    is_push = bool((word >> 3) & 0x01)
+    strength = ((word >> 4) & 0x0F) / 15.0 * float(p_max)
+    return ("PUSH" if is_push else "PULL", dir_slot, strength)
+
+
+def compute_hex_layout(
+    width: int, height: int, canvas_w: int, canvas_h: int
+) -> tuple[float, np.ndarray]:
+    """Berechnet Hexagon-Radius und (N, 2)-Zentren für ein axiales 2D-Gitter."""
+    q = np.arange(width, dtype=np.float64)
+    r = np.arange(height, dtype=np.float64)
+    qq, rr = np.meshgrid(q, r, indexing="xy")
+
+    ux = np.sqrt(3.0) * (qq + 0.5 * rr).ravel()
+    uy = (1.5 * rr).ravel()
+
+    span_x = float(ux.max() - ux.min()) + np.sqrt(3.0)
+    span_y = float(uy.max() - uy.min()) + 2.0
+    pad = 16.0
+    avail_w = max(40.0, float(canvas_w) - 2.0 * pad)
+    avail_h = max(40.0, float(canvas_h) - 2.0 * pad)
+    radius = max(4.0, min(avail_w / span_x, avail_h / span_y))
+
+    px = ux * radius
+    py = uy * radius
+    cx = px - 0.5 * (px.min() + px.max()) + canvas_w * 0.5
+    cy = py - 0.5 * (py.min() + py.max()) + canvas_h * 0.5
+    return float(radius), np.column_stack((cx, cy))
+
+
+def compute_ring_layout(
+    size: int, canvas_w: int, canvas_h: int
+) -> tuple[float, np.ndarray]:
+    """Berechnet Zell-Radius und (N, 2)-Zentren für Ring1D in der oberen Canvas-Hälfte."""
+    top_h = max(80.0, float(canvas_h) * 0.50)
+    cx0 = float(canvas_w) * 0.5
+    cy0 = top_h * 0.5
+    ring_r = max(24.0, min(float(canvas_w), top_h) * 0.38)
+    theta = (2.0 * np.pi * np.arange(size, dtype=np.float64) / max(1, size)) - (
+        np.pi * 0.5
+    )
+    cx = cx0 + ring_r * np.cos(theta)
+    cy = cy0 + ring_r * np.sin(theta)
+    cell_r = max(3.0, min(16.0, (np.pi * ring_r / max(1, size)) * 0.85))
+    return float(cell_r), np.column_stack((cx, cy))
+
+
+def _shannon_entropy_field(R: np.ndarray) -> float:
+    total = float(R.sum())
+    if total <= 0.0:
+        return 0.0
+    p = R[R > 0.0] / total
+    return float(-np.sum(p * np.log2(p)))
+
+
+def _shannon_entropy_states(states: np.ndarray) -> float:
+    if states.size == 0:
+        return 0.0
+    _, counts = np.unique(states, return_counts=True)
+    p = counts.astype(np.float64) / float(states.size)
+    return float(-np.sum(p * np.log2(p)))
+
+
+class ProveNetApp:
+    """Ressourcenschonende Live-Beobachtungs-GUI für ProveNet (reines Tkinter)."""
+
+    CANVAS_W = 660
+    CANVAS_H = 620
+    SPARK_W = 320
+    SPARK_H = 100
+    KYMO_ROWS = 120
+
+    def __init__(self, root: tk.Tk) -> None:
+        self.root = root
+        self.root.title("ProveNet Observer")
+        self.root.configure(bg="#0f172a")
+
+        self.running = False
+        self._after_id: str | None = None
+        self.selected_cell = 0
+        self.step_count = 0
+        self.last_active_mask = np.zeros(64, dtype=np.bool_)
+
+        # Gekapselte Historie für Sparklines (kein unbegrenztes RAM-Wachstum)
+        self.hist_hr: deque[float] = deque(maxlen=200)
+        self.hist_rmax: deque[float] = deque(maxlen=200)
+        self.hist_hl0: deque[float] = deque(maxlen=200)
+        self.hist_hl1: deque[float] = deque(maxlen=200)
+        self.kymo_history: deque[list[str]] = deque(maxlen=self.KYMO_ROWS)
+
+        # Tk-Variablen
+        self.topo_var = tk.StringVar(value="Hex 8x8")
+        self.layers_var = tk.IntVar(value=2)
+        self.seed_var = tk.IntVar(value=42)
+        self.speed_var = tk.IntVar(value=1)
+        self.view_var = tk.StringVar(value=VIEW_R)
+
+        self.alpha_var = tk.StringVar(value="0.10")
+        self.pmax_var = tk.StringVar(value="0.25")
+        self.beta_var = tk.StringVar(value="0.02")
+        self.thresh_var = tk.StringVar(value="1.0")
+        self.mut_var = tk.StringVar(value="0.0001")
+
+        self.metrics_var = tk.StringVar(value="")
+        self.status_var = tk.StringVar(value="Bereit")
+
+        self.topology: Topology
+        self.stack: LayerStack
+        self.env: Environment
+        self.initial_sum = 0.0
+        self.cell_radius = 10.0
+        self.cell_centers = np.zeros((1, 2), dtype=np.float64)
+        self.cell_item_ids: list[int] = []
+        self.arrow_item_ids: list[int] = []
+        self.kymo_img: tk.PhotoImage | None = None
+        self.kymo_canvas_id: int | None = None
+
+        self._build_ui()
+        self.reset_sim()
+
+    def _build_ui(self) -> None:
+        main = ttk.Frame(self.root, padding=6)
+        main.pack(fill=tk.BOTH, expand=True)
+
+        # Linker Bereich: Haupt-Canvas + Legende
+        left = ttk.Frame(main)
+        left.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+
+        self.canvas = tk.Canvas(
+            left,
+            width=self.CANVAS_W,
+            height=self.CANVAS_H,
+            bg="#0b1020",
+            highlightthickness=1,
+            highlightbackground="#334155",
+        )
+        self.canvas.pack(fill=tk.BOTH, expand=True)
+        self.canvas.bind("<Button-1>", self._on_canvas_click)
+
+        legend = ttk.Label(
+            left,
+            text=(
+                "Legende: heller Rand = aktive Zelle | Pfeil grün = PULL, "
+                "orange = PUSH | Klick auf Zelle = Inspektor"
+            ),
+        )
+        legend.pack(anchor=tk.W, pady=(4, 0))
+
+        # Rechter Bereich: Steuerung, Metriken, Sparkline, Inspektor
+        right = ttk.Frame(main, padding=(8, 0, 0, 0))
+        right.pack(side=tk.RIGHT, fill=tk.Y)
+
+        # 1. Setup & Simulation
+        setup_box = ttk.LabelFrame(right, text="Setup & Steuerung", padding=6)
+        setup_box.pack(fill=tk.X, pady=(0, 6))
+
+        row0 = ttk.Frame(setup_box)
+        row0.pack(fill=tk.X, pady=2)
+        ttk.Label(row0, text="Gitter:").pack(side=tk.LEFT)
+        topo_cb = ttk.Combobox(
+            row0,
+            textvariable=self.topo_var,
+            values=list(TOPO_PRESETS.keys()),
+            state="readonly",
+            width=11,
+        )
+        topo_cb.pack(side=tk.LEFT, padx=(4, 8))
+        ttk.Label(row0, text="Ebenen:").pack(side=tk.LEFT)
+        ttk.Spinbox(
+            row0, from_=2, to=4, textvariable=self.layers_var, width=3
+        ).pack(side=tk.LEFT, padx=(4, 8))
+        ttk.Label(row0, text="Seed:").pack(side=tk.LEFT)
+        ttk.Entry(row0, textvariable=self.seed_var, width=6).pack(
+            side=tk.LEFT, padx=(4, 0)
+        )
+
+        row1 = ttk.Frame(setup_box)
+        row1.pack(fill=tk.X, pady=4)
+        self.play_btn = ttk.Button(row1, text="Start", command=self.toggle_run, width=8)
+        self.play_btn.pack(side=tk.LEFT, padx=(0, 4))
+        ttk.Button(row1, text="+1", command=lambda: self.step_n(1), width=4).pack(
+            side=tk.LEFT, padx=2
+        )
+        ttk.Button(row1, text="+10", command=lambda: self.step_n(10), width=5).pack(
+            side=tk.LEFT, padx=2
+        )
+        ttk.Button(row1, text="Reset", command=self.reset_sim, width=7).pack(
+            side=tk.RIGHT
+        )
+
+        row2 = ttk.Frame(setup_box)
+        row2.pack(fill=tk.X, pady=2)
+        ttk.Label(row2, text="Ansicht:").pack(side=tk.LEFT)
+        view_cb = ttk.Combobox(
+            row2,
+            textvariable=self.view_var,
+            values=list(VIEW_MODES),
+            state="readonly",
+            width=20,
+        )
+        view_cb.pack(side=tk.LEFT, padx=(4, 8))
+        view_cb.bind("<<ComboboxSelected>>", lambda _e: self._redraw_all())
+        ttk.Label(row2, text="Takt/Bild:").pack(side=tk.LEFT)
+        ttk.Combobox(
+            row2,
+            textvariable=self.speed_var,
+            values=[1, 5, 20, 50],
+            state="readonly",
+            width=4,
+        ).pack(side=tk.LEFT, padx=(4, 0))
+
+        # 2. Live-Parameter
+        param_box = ttk.LabelFrame(right, text="Physik & Evolution", padding=6)
+        param_box.pack(fill=tk.X, pady=(0, 6))
+        params = [
+            ("alpha", self.alpha_var, "p_max", self.pmax_var),
+            ("beta", self.beta_var, "thresh", self.thresh_var),
+        ]
+        for l1, v1, l2, v2 in params:
+            prow = ttk.Frame(param_box)
+            prow.pack(fill=tk.X, pady=1)
+            ttk.Label(prow, text=f"{l1}:", width=6).pack(side=tk.LEFT)
+            ttk.Entry(prow, textvariable=v1, width=8).pack(side=tk.LEFT, padx=(0, 8))
+            ttk.Label(prow, text=f"{l2}:", width=7).pack(side=tk.LEFT)
+            ttk.Entry(prow, textvariable=v2, width=8).pack(side=tk.LEFT)
+
+        mrow = ttk.Frame(param_box)
+        mrow.pack(fill=tk.X, pady=(2, 0))
+        ttk.Label(mrow, text="mut:", width=6).pack(side=tk.LEFT)
+        ttk.Entry(mrow, textvariable=self.mut_var, width=10).pack(side=tk.LEFT)
+        ttk.Button(mrow, text="Übernehmen", command=self.apply_parameters).pack(
+            side=tk.RIGHT
+        )
+
+        # 3. Live-Metriken + Sparklines
+        met_box = ttk.LabelFrame(right, text="Metriken & Verlauf", padding=6)
+        met_box.pack(fill=tk.X, pady=(0, 6))
+        ttk.Label(
+            met_box,
+            textvariable=self.metrics_var,
+            font=("Consolas", 9),
+            justify=tk.LEFT,
+        ).pack(anchor=tk.W)
+
+        self.spark_canvas = tk.Canvas(
+            met_box,
+            width=self.SPARK_W,
+            height=self.SPARK_H,
+            bg="#0b1020",
+            highlightthickness=1,
+            highlightbackground="#334155",
+        )
+        self.spark_canvas.pack(fill=tk.X, pady=(4, 0))
+
+        # 4. Zell-Inspektor
+        insp_box = ttk.LabelFrame(right, text="Zell-Inspektor", padding=6)
+        insp_box.pack(fill=tk.BOTH, expand=True)
+        self.inspector_text = tk.Text(
+            insp_box,
+            width=40,
+            height=16,
+            font=("Consolas", 9),
+            bg="#0b1020",
+            fg="#e2e8f0",
+            relief=tk.FLAT,
+            state=tk.DISABLED,
+        )
+        self.inspector_text.pack(fill=tk.BOTH, expand=True)
+
+        ttk.Label(right, textvariable=self.status_var).pack(anchor=tk.W, pady=(4, 0))
+
+    def _create_topology(self) -> Topology:
+        kind, dims = TOPO_PRESETS.get(self.topo_var.get(), ("hex", (8, 8)))
+        if kind == "ring":
+            return Ring1D(dims[0])
+        return HexGrid2D(dims[0], dims[1])
+
+    def reset_sim(self) -> None:
+        self.pause()
+        self.topology = self._create_topology()
+        seed = int(self.seed_var.get())
+        num_layers = max(2, int(self.layers_var.get()))
+        rng = np.random.default_rng(seed)
+        self.stack = LayerStack(
+            topology=self.topology,
+            num_layers=num_layers,
+            autonomous_top=True,
+            num_mods=4,
+            mod_len=16,
+            rng=rng,
+        )
+        self.env = Environment(
+            topology=self.topology,
+            stack=self.stack,
+            rng=rng,
+        )
+        self.apply_parameters()
+        self.initial_sum = float(self.env.R.sum())
+        self.step_count = 0
+        self.selected_cell = min(self.selected_cell, self.topology.num_cells - 1)
+        self.last_active_mask = np.zeros(self.topology.num_cells, dtype=np.bool_)
+
+        self.hist_hr.clear()
+        self.hist_rmax.clear()
+        self.hist_hl0.clear()
+        self.hist_hl1.clear()
+        self.kymo_history.clear()
+
+        self._rebuild_canvas_geometry()
+        self._record_metrics()
+        self._redraw_all()
+        self.status_var.set("Zurückgesetzt")
+
+    def apply_parameters(self) -> None:
+        try:
+            alpha = float(self.alpha_var.get())
+            p_max = float(self.pmax_var.get())
+            beta = float(self.beta_var.get())
+            thresh = float(self.thresh_var.get())
+            mut = float(self.mut_var.get())
+            if not (0.0 <= alpha < 1.0 and 0.0 <= p_max <= 1.0 and 0.0 <= beta <= 1.0):
+                raise ValueError("alpha/p_max/beta außerhalb [0, 1)")
+            if thresh <= 0.0 or not (0.0 <= mut <= 1.0):
+                raise ValueError("threshold <= 0 oder mut außerhalb [0, 1]")
+        except ValueError as exc:
+            self.status_var.set(f"Ungültige Parameter: {exc}")
+            return
+
+        self.env.alpha = alpha
+        self.env.p_max = p_max
+        self.env.beta = beta
+        self.env.clock_threshold = thresh
+        self.env.mutation_rate = mut
+        self.status_var.set("Parameter aktiv")
+
+    def toggle_run(self) -> None:
+        if self.running:
+            self.pause()
+        else:
+            self.running = True
+            self.play_btn.config(text="Pause")
+            self._schedule_loop()
+
+    def pause(self) -> None:
+        self.running = False
+        self.play_btn.config(text="Start")
+        if self._after_id is not None:
+            self.root.after_cancel(self._after_id)
+            self._after_id = None
+
+    def _schedule_loop(self) -> None:
+        if not self.running:
+            return
+        steps = max(1, int(self.speed_var.get()))
+        self.step_n(steps)
+        self._after_id = self.root.after(40, self._schedule_loop)
+
+    def step_once(self) -> None:
+        self.last_active_mask = self.env.step()
+        self.step_count += 1
+        if isinstance(self.topology, Ring1D):
+            colors = self._compute_cell_colors()
+            self.kymo_history.append(colors)
+        self._record_metrics()
+
+    def step_n(self, count: int) -> None:
+        for _ in range(count):
+            self.last_active_mask = self.env.step()
+            self.step_count += 1
+            if isinstance(self.topology, Ring1D):
+                self.kymo_history.append(self._compute_cell_colors())
+        self._record_metrics()
+        self._redraw_all()
+
+    def set_view_mode(self, mode: str) -> None:
+        if mode in VIEW_MODES:
+            self.view_var.set(mode)
+            self._redraw_all()
+
+    def select_cell(self, cell_id: int) -> None:
+        if 0 <= cell_id < self.topology.num_cells:
+            self.selected_cell = cell_id
+            self._redraw_all()
+
+    def _rebuild_canvas_geometry(self) -> None:
+        self.canvas.delete("all")
+        self.cell_item_ids.clear()
+        self.arrow_item_ids.clear()
+        self.kymo_img = None
+        self.kymo_canvas_id = None
+
+        if isinstance(self.topology, HexGrid2D):
+            rad, centers = compute_hex_layout(
+                self.topology.width,
+                self.topology.height,
+                self.CANVAS_W,
+                self.CANVAS_H,
+            )
+            self.cell_radius = rad
+            self.cell_centers = centers
+            angles = np.deg2rad(np.array([30, 90, 150, 210, 270, 330], dtype=np.float64))
+            dx = rad * 0.96 * np.cos(angles)
+            dy = rad * 0.96 * np.sin(angles)
+            for idx in range(self.topology.num_cells):
+                cx, cy = centers[idx]
+                pts: list[float] = []
+                for vx, vy in zip(dx, dy):
+                    pts.extend((cx + vx, cy + vy))
+                item = self.canvas.create_polygon(
+                    pts, fill="#0b1026", outline="#1e293b", width=1
+                )
+                self.cell_item_ids.append(item)
+        else:
+            rad, centers = compute_ring_layout(
+                self.topology.num_cells, self.CANVAS_W, self.CANVAS_H
+            )
+            self.cell_radius = rad
+            self.cell_centers = centers
+            for idx in range(self.topology.num_cells):
+                cx, cy = centers[idx]
+                item = self.canvas.create_oval(
+                    cx - rad,
+                    cy - rad,
+                    cx + rad,
+                    cy + rad,
+                    fill="#0b1026",
+                    outline="#1e293b",
+                    width=1,
+                )
+                self.cell_item_ids.append(item)
+
+            # Kymograph-Bereich in der unteren Hälfte
+            kymo_w = min(600, max(128, self.topology.num_cells * 8))
+            self.kymo_img = tk.PhotoImage(width=kymo_w, height=self.KYMO_ROWS)
+            kx0 = self.CANVAS_W * 0.5
+            ky0 = self.CANVAS_H * 0.76
+            self.canvas.create_text(
+                kx0,
+                ky0 - self.KYMO_ROWS - 12,
+                text="Raum-Zeit-Kymograph (unten = neu)",
+                fill="#94a3b8",
+                font=("Consolas", 9),
+            )
+            self.kymo_canvas_id = self.canvas.create_image(
+                kx0, ky0, image=self.kymo_img, anchor=tk.CENTER
+            )
+
+    def _compute_cell_colors(self) -> list[str]:
+        mode = self.view_var.get()
+        n = self.topology.num_cells
+        if mode == VIEW_R:
+            vmax = max(2.0, float(self.env.R.max()))
+            return [value_to_hex_color(float(self.env.R[i]), vmax) for i in range(n)]
+        if mode == VIEW_L0:
+            return [
+                value_to_hex_color(float(self.stack.o[0, i]), 65535.0) for i in range(n)
+            ]
+        if mode == VIEW_L1:
+            return [opcode_to_hex_color(int(self.stack.o[1, i])) for i in range(n)]
+        # VIEW_TICKS
+        vmax = max(1.0, float(self.env.total_ticks.max()))
+        return [
+            value_to_hex_color(float(self.env.total_ticks[i]), vmax) for i in range(n)
+        ]
+
+    def _redraw_all(self) -> None:
+        colors = self._compute_cell_colors()
+        for idx, item in enumerate(self.cell_item_ids):
+            if idx == self.selected_cell:
+                outline, width = "#ffffff", 2.5
+            elif self.last_active_mask[idx]:
+                outline, width = "#38bdf8", 1.5
+            else:
+                outline, width = "#1e293b", 1.0
+            self.canvas.itemconfigure(item, fill=colors[idx], outline=outline, width=width)
+
+        # Pump-Pfeile neu zeichnen (nur für aktive Zellen mit p > 0)
+        for item in self.arrow_item_ids:
+            self.canvas.delete(item)
+        self.arrow_item_ids.clear()
+
+        if self.view_var.get() in (VIEW_R, VIEW_L0):
+            self._draw_pump_arrows()
+
+        if isinstance(self.topology, Ring1D) and self.kymo_img is not None:
+            self._update_kymograph()
+
+        self._update_metrics_display()
+        self._redraw_sparklines()
+        self._update_inspector()
+
+    def _draw_pump_arrows(self) -> None:
+        deg = self.topology.num_neighbors
+        active_idx = np.flatnonzero(self.last_active_mask)
+        if active_idx.size == 0 or self.env.p_max <= 0.0:
+            return
+
+        max_dist = self.cell_radius * 3.0
+        for idx in active_idx:
+            o_word = int(self.stack.o[0, idx])
+            mode_str, dir_slot, strength = decode_pump_info(
+                o_word, deg, self.env.p_max
+            )
+            if strength <= 0.0:
+                continue
+            nbr = int(self.topology.neighbors[idx, dir_slot])
+            x0, y0 = self.cell_centers[idx]
+            x1, y1 = self.cell_centers[nbr]
+            dx, dy = x1 - x0, y1 - y0
+            dist = float(np.hypot(dx, dy))
+            if dist < 1e-6:
+                continue
+
+            if dist > max_dist:
+                # Torus-Rand: kurzer Richtungsstummel
+                ux, uy = dx / dist, dy / dist
+                step_len = self.cell_radius * 0.75
+                sx, sy = x0, y0
+                ex, ey = x0 + ux * step_len, y0 + uy * step_len
+            else:
+                ux, uy = dx / dist, dy / dist
+                sx, sy = x0 + ux * self.cell_radius * 0.25, y0 + uy * self.cell_radius * 0.25
+                ex, ey = x0 + ux * dist * 0.65, y0 + uy * dist * 0.65
+
+            if mode_str == "PULL":
+                sx, sy, ex, ey = ex, ey, sx, sy
+                color = "#4ade80"
+            else:
+                color = "#fb923c"
+
+            arrow_id = self.canvas.create_line(
+                sx, sy, ex, ey, fill=color, width=1.6, arrow=tk.LAST, arrowshape=(6, 7, 3)
+            )
+            self.arrow_item_ids.append(arrow_id)
+
+    def _update_kymograph(self) -> None:
+        assert self.kymo_img is not None
+        n = self.topology.num_cells
+        kymo_w = self.kymo_img.width()
+        scale_x = max(1, kymo_w // n)
+        rows = list(self.kymo_history)
+        start_y = self.KYMO_ROWS - len(rows)
+        for row_offset, cell_colors in enumerate(rows):
+            expanded = []
+            for c in cell_colors:
+                expanded.extend([c] * scale_x)
+            row_str = "{" + " ".join(expanded[:kymo_w]) + "}"
+            self.kymo_img.put(row_str, to=(0, start_y + row_offset))
+
+    def _record_metrics(self) -> None:
+        h_r = _shannon_entropy_field(self.env.R)
+        h_max = float(np.log2(max(2, self.topology.num_cells)))
+        self.hist_hr.append(h_r / h_max)
+        self.hist_rmax.append(float(self.env.R.max()))
+        self.hist_hl0.append(_shannon_entropy_states(self.stack.o[0]))
+        self.hist_hl1.append(_shannon_entropy_states(self.stack.o[1]))
+
+    def _update_metrics_display(self) -> None:
+        h_r = _shannon_entropy_field(self.env.R)
+        r_max = float(self.env.R.max())
+        r_var = float(self.env.R.var())
+        t_min = int(self.env.total_ticks.min())
+        t_avg = float(self.env.total_ticks.mean())
+        t_max = int(self.env.total_ticks.max())
+        h_l0 = self.hist_hl0[-1] if self.hist_hl0 else 0.0
+        h_l1 = self.hist_hl1[-1] if self.hist_hl1 else 0.0
+        drift = abs(float(self.env.R.sum()) - self.initial_sum)
+        act_pct = 100.0 * float(np.mean(self.last_active_mask))
+
+        self.metrics_var.set(
+            f"Takt: {self.step_count:>6d} | Aktiv: {act_pct:5.1f}%\n"
+            f"H(R): {h_r:6.3f} Bit | max(R): {r_max:6.3f}\n"
+            f"var(R): {r_var:7.4f} | Drift: {drift:.1e}\n"
+            f"Takte min/avg/max: {t_min}/{t_avg:.1f}/{t_max}\n"
+            f"H(L0): {h_l0:5.2f} Bit | H(L1): {h_l1:5.2f} Bit"
+        )
+
+    def _redraw_sparklines(self) -> None:
+        self.spark_canvas.delete("all")
+        if len(self.hist_hr) < 2:
+            return
+        w = self.SPARK_W - 8
+        h = self.SPARK_H - 8
+        n_pts = len(self.hist_hr)
+
+        def draw_series(vals: list[float], vmax: float, color: str) -> None:
+            pts: list[float] = []
+            scale = max(1e-9, vmax)
+            for i, v in enumerate(vals):
+                x = 4.0 + (i / max(1, n_pts - 1)) * w
+                y = 4.0 + (1.0 - min(1.0, max(0.0, v / scale))) * h
+                pts.extend((x, y))
+            self.spark_canvas.create_line(pts, fill=color, width=1.5)
+
+        draw_series(list(self.hist_hr), 1.0, "#38bdf8")
+        draw_series(list(self.hist_rmax), max(4.0, max(self.hist_rmax)), "#facc15")
+        h_state_max = float(np.log2(max(2, self.topology.num_cells)))
+        draw_series(list(self.hist_hl0), h_state_max, "#4ade80")
+        draw_series(list(self.hist_hl1), h_state_max, "#e879f9")
+        self.spark_canvas.create_text(
+            6,
+            6,
+            anchor=tk.NW,
+            text="H(R)  max(R)  H(L0)  H(L1)",
+            fill="#94a3b8",
+            font=("Consolas", 8),
+        )
+
+    def _update_inspector(self) -> None:
+        cid = self.selected_cell
+        coord_str = ""
+        if isinstance(self.topology, HexGrid2D):
+            q = cid % self.topology.width
+            r = cid // self.topology.width
+            coord_str = f" (q={q}, r={r})"
+
+        o0 = int(self.stack.o[0, cid])
+        o1 = int(self.stack.o[1, cid])
+        mode_str, dir_slot, strength = decode_pump_info(
+            o0, self.topology.num_neighbors, self.env.p_max
+        )
+        pc = int(self.stack.pc[cid]) if self.stack.pc is not None else 0
+        mod = int(self.stack.mod[cid]) if self.stack.mod is not None else 0
+        cond_top = bool(self.stack.cond[-1, cid])
+
+        lines = [
+            f"Zelle {cid}{coord_str} | aktiv={bool(self.last_active_mask[cid])}",
+            f"R={self.env.R[cid]:.4f} | clock={self.env.clock_acc[cid]:.3f} | Takte={int(self.env.total_ticks[cid])}",
+            f"L0.o=0x{o0:04X} ({mode_str} N{dir_slot} p={strength:.3f})",
+            f"L0 Opcode (von L1): {disassemble_instruction(o1)}",
+            f"L1.o=0x{o1:04X} | cond={cond_top} | mod={mod} pc={pc}",
+        ]
+        if self.stack.memory is not None:
+            lines.append(f"--- L_top Modul {mod} ---")
+            mem_mod = self.stack.memory[cid, mod]
+            for pos in range(self.stack.mod_len):
+                marker = "->" if pos == pc else "  "
+                word = int(mem_mod[pos])
+                lines.append(
+                    f"{marker}{pos:02d}: 0x{word:03X} {disassemble_instruction(word)}"
+                )
+
+        self.inspector_text.configure(state=tk.NORMAL)
+        self.inspector_text.delete("1.0", tk.END)
+        self.inspector_text.insert("1.0", "\n".join(lines))
+        self.inspector_text.configure(state=tk.DISABLED)
+
+    def _on_canvas_click(self, event: tk.Event) -> None:
+        if self.cell_centers.size == 0:
+            return
+        d2 = (self.cell_centers[:, 0] - event.x) ** 2 + (
+            self.cell_centers[:, 1] - event.y
+        ) ** 2
+        nearest = int(np.argmin(d2))
+        if d2[nearest] <= (self.cell_radius * 1.4) ** 2:
+            self.select_cell(nearest)
+
+
+def main() -> None:
+    root = tk.Tk()
+    ProveNetApp(root)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()

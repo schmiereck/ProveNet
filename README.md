@@ -34,4 +34,10 @@ python -m venv --system-site-packages .venv
 
 # Baseline-Experiment starten
 .\.venv\Scripts\python.exe experiments/baseline.py --epochs 10 --steps-per-epoch 100
+
+# Kleine Beobachtungsexperimente starten
+.\.venv\Scripts\python.exe experiments/observe_small.py
+
+# Leichtgewichtige Observer-GUI (Tkinter) starten
+.\.venv\Scripts\python.exe -m src.gui
 ```

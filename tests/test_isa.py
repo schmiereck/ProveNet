@@ -2,7 +2,14 @@
 
 import numpy as np
 
-from src.isa import Op, Src, decode_instructions, encode_instruction, step_layer
+from src.isa import (
+    Op,
+    Src,
+    decode_instructions,
+    disassemble_instruction,
+    encode_instruction,
+    step_layer,
+)
 from src.topology import HexGrid2D, Ring1D
 
 
@@ -68,6 +75,30 @@ def test_encode_decode_roundtrip() -> None:
     assert bool(na[0]) is True
     assert sb[0] == Src.DOWN
     assert bool(nb[0]) is False
+
+
+def test_disassemble_instruction() -> None:
+    assert disassemble_instruction(encode_instruction(Op.NOP) | 0xF000) == "NOP"
+    assert disassemble_instruction(encode_instruction(Op.SET_ONE)) == "SET_ONE"
+    assert (
+        disassemble_instruction(encode_instruction(Op.COND_NZ, Src.DOWN, 1))
+        == "COND_NZ(~down)"
+    )
+    assert (
+        disassemble_instruction(encode_instruction(Op.JUMP, Src.N2, 0))
+        == "JUMP(N2)"
+    )
+    assert (
+        disassemble_instruction(encode_instruction(Op.MOD, Src.N5, 1))
+        == "MOD(~N5)"
+    )
+    assert (
+        disassemble_instruction(encode_instruction(Op.ADD, Src.O, 0, Src.N1, 1))
+        == "ADD(o, ~N1)"
+    )
+    for op in Op:
+        text = disassemble_instruction(encode_instruction(op, Src.N0, 0, Src.N3, 0))
+        assert text.startswith(op.name)
 
 
 def test_all_16_opcodes_semantics() -> None:

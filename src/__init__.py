@@ -1,7 +1,14 @@
 """ProveNet: Hierarchische Zellular-Architektur mit thermodynamischer Selektion."""
 
 from src.env import Environment
-from src.isa import Op, Src, decode_instructions, encode_instruction, step_layer
+from src.isa import (
+    Op,
+    Src,
+    decode_instructions,
+    disassemble_instruction,
+    encode_instruction,
+    step_layer,
+)
 from src.stack import LayerStack
 from src.topology import HexGrid2D, Ring1D, Topology
 
@@ -14,6 +21,7 @@ __all__ = [
     "Src",
     "Topology",
     "decode_instructions",
+    "disassemble_instruction",
     "encode_instruction",
     "step_layer",
 ]

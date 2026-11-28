@@ -75,6 +75,29 @@ def decode_instructions(
     return op, src_a, neg_a, src_b, neg_b
 
 
+_SRC_NAMES: tuple[str, ...] = ("o", "down", "N0", "N1", "N2", "N3", "N4", "N5")
+_ZERO_ARG_OPS = {Op.NOP, Op.SET_ONE}
+_ONE_ARG_OPS = {Op.COND_NZ, Op.JUMP, Op.MOD}
+
+
+def disassemble_instruction(word: int) -> str:
+    """Dekodiert ein einzelnes 12-Bit-Befehlswort in lesbaren Assembler-Text."""
+    instr = int(word) & 0x0FFF
+    op = Op(instr & 0x0F)
+    src_a = (instr >> 4) & 0x07
+    neg_a = bool((instr >> 7) & 0x01)
+    src_b = (instr >> 8) & 0x07
+    neg_b = bool((instr >> 11) & 0x01)
+
+    if op in _ZERO_ARG_OPS:
+        return op.name
+    arg_a = f"{'~' if neg_a else ''}{_SRC_NAMES[src_a]}"
+    if op in _ONE_ARG_OPS:
+        return f"{op.name}({arg_a})"
+    arg_b = f"{'~' if neg_b else ''}{_SRC_NAMES[src_b]}"
+    return f"{op.name}({arg_a}, {arg_b})"
+
+
 def step_layer(
     o: np.ndarray,
     cond: np.ndarray,
