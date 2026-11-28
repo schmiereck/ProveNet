@@ -2,8 +2,56 @@
 
 import numpy as np
 
-from src.isa import step_layer
+from src.isa import Op, Src, encode_instruction, step_layer
 from src.topology import Topology
+
+
+def build_harvester_genome(num_mods: int = 4, mod_len: int = 16) -> np.ndarray:
+    """Erzeugt ein reines Zero-Immediate-Minimalgenom zum Energie-Pumpen (PULL N0).
+
+    Modul 0 treibt ``L0.o`` in 16 Takten unabhängig vom Vorzustand auf ``0xFFF0``
+    (Bit 3 = 0 PULL, Bits 4..7 = 15 max. Stärke, Bits 0..2 = 0 -> N0) und
+    springt via ``MOD(~0x0004)`` in Modul ``65531 % num_mods != 0``, das ``L1.o``
+    auf ``0x0000`` (``NOP``) hält, sodass ``L0.o = 0xFFF0`` dauerhaft stabil bleibt.
+    """
+    if num_mods < 2 or mod_len < 16:
+        raise ValueError(
+            f"Harvester genome requires num_mods >= 2 and mod_len >= 16, got {num_mods}, {mod_len}"
+        )
+    if 65531 % num_mods == 0:
+        raise ValueError(
+            f"num_mods={num_mods} divides 65531; cannot tail-call out of module 0"
+        )
+
+    genome = np.full(
+        (num_mods, mod_len), encode_instruction(Op.NOP), dtype=np.uint16
+    )
+
+    # Modul 0: Bootstrap 0x0001 -> 0x0010 -> 0xFFDE -> 0x0021 -> 0x0084 (ADD(~o, o))
+    # -> L0.o wird 0xFFFF -> 4x ADD(o, o) (0x0004) liefert L0.o = 0xFFF0 + MOD(~4)
+    mod0_prog = (
+        encode_instruction(Op.SET_ONE),                      # 00: L1.o = 0x0001
+        encode_instruction(Op.ADD, Src.O, 0, Src.O, 0),      # 01: L1.o = 0x0002
+        encode_instruction(Op.ADD, Src.O, 0, Src.O, 0),      # 02: L1.o = 0x0004
+        encode_instruction(Op.ADD, Src.O, 0, Src.O, 0),      # 03: L1.o = 0x0008
+        encode_instruction(Op.ADD, Src.O, 0, Src.O, 0),      # 04: L1.o = 0x0010
+        encode_instruction(Op.ADD, Src.O, 1, Src.O, 1),      # 05: L1.o = 0xFFDE
+        encode_instruction(Op.OR, Src.O, 1, Src.O, 1),       # 06: L1.o = 0x0021
+        encode_instruction(Op.ADD, Src.O, 0, Src.O, 0),      # 07: L1.o = 0x0042
+        encode_instruction(Op.ADD, Src.O, 0, Src.O, 0),      # 08: L1.o = 0x0084 = ADD(~o, o)
+        encode_instruction(Op.SET_ONE),                      # 09: L1.o = 0x0001 (L0.o -> 0xFFFF)
+        encode_instruction(Op.ADD, Src.O, 0, Src.O, 0),      # 10: L1.o = 0x0002
+        encode_instruction(Op.ADD, Src.O, 0, Src.O, 0),      # 11: L1.o = 0x0004 = ADD(o, o)
+        encode_instruction(Op.COND_NZ, Src.O, 0),            # 12: cond = True (L0.o -> 0xFFFE)
+        encode_instruction(Op.NOP),                          # 13: (L0.o -> 0xFFFC)
+        encode_instruction(Op.MOD, Src.O, 1),                # 14: MOD(65531) (L0.o -> 0xFFF8)
+    )
+    genome[0, : len(mod0_prog)] = mod0_prog
+
+    # Ziel-Module 1..num_mods-1: L1.o sofort auf 0 (NOP) setzen und halten
+    hold_instr = encode_instruction(Op.AND, Src.O, 0, Src.O, 1)
+    genome[1:, 0] = hold_instr
+    return genome
 
 
 class LayerStack:
@@ -13,8 +61,8 @@ class LayerStack:
       (für L_0: übergebenes ``i_down_bottom``).
     - Abwärts (Steuerung): ``i_up`` von L_m erhält ``o`` von L_{m+1}.
     - Oberste Ebene L_{K-1}: arbeitet im autonomen PC/MOD-Modus auf
-      schreibgeschütztem ``memory[num_cells, num_mods, mod_len]`` (außer
-      Mutationen via ``mutation_rate``) oder optional extern gesteuert.
+      ``memory[num_cells, num_mods, mod_len]`` (schreibgeschützt bzgl. ISA,
+      veränderbar nur über Mutationen und horizontale Übernahmen).
     """
 
     def __init__(
@@ -24,6 +72,8 @@ class LayerStack:
         autonomous_top: bool = True,
         num_mods: int = 4,
         mod_len: int = 16,
+        init_mode: str = "random",
+        seed_positions: tuple[int, ...] | list[int] | None = None,
         rng: np.random.Generator | None = None,
     ) -> None:
         if num_layers < 1:
@@ -32,16 +82,26 @@ class LayerStack:
             raise ValueError(
                 f"num_mods and mod_len must be >= 1, got {num_mods}, {mod_len}"
             )
+        if init_mode not in ("random", "seeded", "zero"):
+            raise ValueError(
+                f"init_mode must be 'random', 'seeded', or 'zero', got {init_mode!r}"
+            )
 
         self.topology = topology
         self.num_layers = int(num_layers)
         self.autonomous_top = bool(autonomous_top)
         self.num_mods = int(num_mods)
         self.mod_len = int(mod_len)
+        self.init_mode = init_mode
         self.rng = np.random.default_rng() if rng is None else rng
 
         n = topology.num_cells
-        self.o = np.zeros((self.num_layers, n), dtype=np.uint16)
+        if init_mode == "zero":
+            self.o = np.zeros((self.num_layers, n), dtype=np.uint16)
+        else:
+            self.o = self.rng.integers(
+                0, 65536, size=(self.num_layers, n), dtype=np.uint16
+            )
         self.cond = np.zeros((self.num_layers, n), dtype=np.bool_)
 
         if self.autonomous_top:
@@ -54,6 +114,63 @@ class LayerStack:
             self.pc = None
             self.mod = None
             self.memory = None
+
+        if init_mode == "seeded":
+            if seed_positions is None:
+                positions = (0,) if n < 8 else (0, n // 2)
+            else:
+                positions = tuple(int(p) for p in seed_positions)
+            for p in positions:
+                if not (0 <= p < n):
+                    raise ValueError(f"seed position {p} out of range [0, {n})")
+            self.seed_positions: tuple[int, ...] = positions
+            if self.autonomous_top and self.memory is not None:
+                harvester = build_harvester_genome(self.num_mods, self.mod_len)
+                assert self.pc is not None and self.mod is not None
+                for p in positions:
+                    self.memory[p] = harvester
+                    self.o[-1, p] = np.uint16(0)
+                    self.pc[p] = np.uint16(0)
+                    self.mod[p] = np.uint16(0)
+                    self.cond[:, p] = False
+        else:
+            self.seed_positions = ()
+
+    def apply_horizontal_takeovers(
+        self,
+        target_cells: np.ndarray,
+        parent_cells: np.ndarray,
+        copy_mutation_rate: float = 0.1,
+        rng: np.random.Generator | None = None,
+    ) -> int:
+        """Kopiert Genome von parent_cells nach target_cells und setzt Zustand zurück."""
+        if not self.autonomous_top or self.memory is None:
+            return 0
+        targets = np.asarray(target_cells, dtype=np.intp)
+        parents = np.asarray(parent_cells, dtype=np.intp)
+        if targets.size == 0:
+            return 0
+
+        copied = self.memory[parents].copy()
+        if copy_mutation_rate > 0.0:
+            active_rng = self.rng if rng is None else rng
+            mut_mask = active_rng.random(targets.size) < copy_mutation_rate
+            mut_idx = np.flatnonzero(mut_mask)
+            if mut_idx.size > 0:
+                rand_mod = active_rng.integers(0, self.num_mods, size=mut_idx.size)
+                rand_pos = active_rng.integers(0, self.mod_len, size=mut_idx.size)
+                rand_bit = active_rng.integers(
+                    0, 12, size=mut_idx.size, dtype=np.uint16
+                )
+                copied[mut_idx, rand_mod, rand_pos] ^= np.uint16(1) << rand_bit
+
+        self.memory[targets] = copied
+        assert self.pc is not None and self.mod is not None
+        self.pc[targets] = np.uint16(0)
+        self.mod[targets] = np.uint16(0)
+        self.cond[:, targets] = False
+        self.o[-1, targets] = np.uint16(0)
+        return int(targets.size)
 
     def step(
         self,

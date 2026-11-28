@@ -27,6 +27,9 @@ class Environment:
         beta: float = 0.02,
         mutation_rate: float = 1e-4,
         sensor_scale: float = 1000.0,
+        r_starve: float = 0.25,
+        gamma: float = 2.0,
+        copy_mutation_rate: float = 0.1,
         R_init: np.ndarray | None = None,
         rng: np.random.Generator | None = None,
     ) -> None:
@@ -42,6 +45,14 @@ class Environment:
             raise ValueError(f"mutation_rate must be in [0, 1], got {mutation_rate}")
         if sensor_scale <= 0.0:
             raise ValueError(f"sensor_scale must be > 0, got {sensor_scale}")
+        if r_starve < 0.0:
+            raise ValueError(f"r_starve must be >= 0, got {r_starve}")
+        if gamma <= 0.0:
+            raise ValueError(f"gamma must be > 0, got {gamma}")
+        if not (0.0 <= copy_mutation_rate <= 1.0):
+            raise ValueError(
+                f"copy_mutation_rate must be in [0, 1], got {copy_mutation_rate}"
+            )
 
         self.topology = topology
         self.stack = stack
@@ -51,6 +62,9 @@ class Environment:
         self.beta = float(beta)
         self.mutation_rate = float(mutation_rate)
         self.sensor_scale = float(sensor_scale)
+        self.r_starve = float(r_starve)
+        self.gamma = float(gamma)
+        self.copy_mutation_rate = float(copy_mutation_rate)
         self.rng = np.random.default_rng() if rng is None else rng
 
         n = topology.num_cells
@@ -67,6 +81,10 @@ class Environment:
 
         self.clock_acc = np.zeros(n, dtype=np.float64)
         self.total_ticks = np.zeros(n, dtype=np.int64)
+        self.lineage = np.arange(n, dtype=np.int32)
+        self.total_takeovers = 0
+        self.cell_takeovers = np.zeros(n, dtype=np.int64)
+        self.last_takeover_mask = np.zeros(n, dtype=np.bool_)
 
     def quantize_reality(self) -> np.ndarray:
         """Quantisiert R(x) mit sensor_scale auf uint16 für i_down von L0."""
@@ -143,6 +161,41 @@ class Environment:
         )
         self.R = self.R - outflow + inflow
 
+    def apply_selection(self) -> np.ndarray:
+        """Lokale horizontale Genom-Übernahme bei Verhungern (R[x] < r_starve)."""
+        self.last_takeover_mask.fill(False)
+        if self.r_starve <= 0.0 or not self.stack.autonomous_top:
+            return self.last_takeover_mask
+
+        starved_idx = np.flatnonzero(self.R < self.r_starve)
+        if starved_idx.size == 0:
+            return self.last_takeover_mask
+
+        nbrs = self.topology.neighbors[starved_idx]
+        nbr_r = self.R[nbrs]
+        best_slot = np.argmax(nbr_r, axis=1)
+        rows = np.arange(starved_idx.size, dtype=np.intp)
+        best_nbr = nbrs[rows, best_slot]
+        best_r = nbr_r[rows, best_slot]
+
+        takeover = best_r > (self.gamma * self.R[starved_idx])
+        targets = starved_idx[takeover]
+        parents = best_nbr[takeover]
+
+        if targets.size > 0:
+            self.lineage[targets] = self.lineage[parents].copy()
+            self.stack.apply_horizontal_takeovers(
+                target_cells=targets,
+                parent_cells=parents,
+                copy_mutation_rate=self.copy_mutation_rate,
+                rng=self.rng,
+            )
+            self.total_takeovers += int(targets.size)
+            self.cell_takeovers[targets] += 1
+            self.last_takeover_mask[targets] = True
+
+        return self.last_takeover_mask
+
     def step(self, override_l0_output: np.ndarray | None = None) -> np.ndarray:
         """Führt einen vollständigen Realitäts-Takt aus und liefert active_mask."""
         self.apply_diffusion()
@@ -163,4 +216,5 @@ class Environment:
             mutation_rate=self.mutation_rate,
             rng=self.rng,
         )
+        self.apply_selection()
         return active_mask

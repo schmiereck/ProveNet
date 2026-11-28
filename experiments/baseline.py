@@ -42,8 +42,12 @@ def run_baseline(
     epochs: int,
     steps_per_epoch: int,
     seed: int,
+    init_mode: str = "random",
+    r_starve: float = 0.25,
+    gamma: float = 2.0,
+    copy_mutation_rate: float = 0.1,
 ) -> None:
-    """Führt ein 2-Ebenen-Baseline-Experiment mit thermodynamischer Selektion aus."""
+    """Führt ein 2-Ebenen-Baseline-Experiment mit thermodynamischer & genetischer Selektion aus."""
     rng = np.random.default_rng(seed)
     stack = LayerStack(
         topology=topology,
@@ -51,6 +55,7 @@ def run_baseline(
         autonomous_top=True,
         num_mods=4,
         mod_len=16,
+        init_mode=init_mode,
         rng=rng,
     )
     env = Environment(
@@ -62,17 +67,21 @@ def run_baseline(
         beta=0.02,
         mutation_rate=1e-4,
         sensor_scale=1000.0,
+        r_starve=r_starve,
+        gamma=gamma,
+        copy_mutation_rate=copy_mutation_rate,
         rng=rng,
     )
     initial_sum = float(env.R.sum())
 
     print(
-        f"\n=== {name} | Zellen={topology.num_cells} | "
+        f"\n=== {name} | Zellen={topology.num_cells} | init={init_mode} | "
         f"Epochen={epochs} x {steps_per_epoch} Takte | Seed={seed} ==="
     )
     header = (
         f"{'Epoche':>6} | {'H(R) [Bit]':>10} | {'max(R)':>8} | {'var(R)':>10} | "
-        f"{'Takte/Zelle (avg/min/max)':>25} | {'H(L0)':>7} | {'H(L1)':>7} | {'|sum(R)-N|':>11}"
+        f"{'Takte/Zelle (avg/min/max)':>25} | {'H(L0)':>7} | {'H(L1)':>7} | "
+        f"{'Übern.':>7} | {'Linien':>6} | {'|sum(R)-N|':>11}"
     )
     print(header)
     print("-" * len(header))
@@ -89,12 +98,14 @@ def run_baseline(
         t_max = int(env.total_ticks.max())
         h_l0 = shannon_entropy_states(stack.o[0])
         h_l1 = shannon_entropy_states(stack.o[1])
+        n_lin = int(np.unique(env.lineage).size)
         drift = abs(float(env.R.sum()) - initial_sum)
 
         ticks_str = f"{t_mean:6.1f} / {t_min:4d} / {t_max:5d}"
         print(
             f"{epoch:6d} | {h_r:10.4f} | {r_max:8.4f} | {r_var:10.6f} | "
-            f"{ticks_str:>25} | {h_l0:7.3f} | {h_l1:7.3f} | {drift:11.3e}"
+            f"{ticks_str:>25} | {h_l0:7.3f} | {h_l1:7.3f} | "
+            f"{env.total_takeovers:7d} | {n_lin:6d} | {drift:11.3e}"
         )
 
 
@@ -107,6 +118,17 @@ def parse_args() -> argparse.Namespace:
         "--steps-per-epoch", type=int, default=100, help="Realitäts-Takte pro Epoche"
     )
     parser.add_argument("--seed", type=int, default=42, help="RNG-Seed")
+    parser.add_argument(
+        "--init-mode",
+        choices=("random", "seeded"),
+        default="random",
+        help="Initialisierungsmodus",
+    )
+    parser.add_argument("--r-starve", type=float, default=0.25, help="Hungerschwelle")
+    parser.add_argument("--gamma", type=float, default=2.0, help="Übernahme-Faktor")
+    parser.add_argument(
+        "--copy-mut", type=float, default=0.1, help="Kopier-Mutationsrate"
+    )
     return parser.parse_args()
 
 
@@ -118,6 +140,10 @@ def main() -> None:
         epochs=args.epochs,
         steps_per_epoch=args.steps_per_epoch,
         seed=args.seed,
+        init_mode=args.init_mode,
+        r_starve=args.r_starve,
+        gamma=args.gamma,
+        copy_mutation_rate=args.copy_mut,
     )
     run_baseline(
         name="HexGrid2D(16, 16)",
@@ -125,6 +151,10 @@ def main() -> None:
         epochs=args.epochs,
         steps_per_epoch=args.steps_per_epoch,
         seed=args.seed,
+        init_mode=args.init_mode,
+        r_starve=args.r_starve,
+        gamma=args.gamma,
+        copy_mutation_rate=args.copy_mut,
     )
 
 

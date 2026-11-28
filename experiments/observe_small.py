@@ -12,7 +12,6 @@ if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
 
 from src.env import Environment
-from src.isa import Op, encode_instruction
 from src.stack import LayerStack
 from src.topology import HexGrid2D, Ring1D, Topology
 
@@ -46,11 +45,13 @@ def gini_coefficient(values: np.ndarray) -> float:
 def run_scenario(
     label: str,
     topo: Topology,
-    steps: int = 2000,
+    steps: int = 1200,
     seed: int = 42,
+    init_mode: str = "random",
+    r_starve: float = 0.25,
+    gamma: float = 2.0,
+    copy_mutation_rate: float = 0.1,
     mutation_rate: float = 1e-4,
-    homogeneous_genome: bool = False,
-    seed_harvester: bool = False,
 ) -> dict[str, float]:
     rng = np.random.default_rng(seed)
     stack = LayerStack(
@@ -59,21 +60,9 @@ def run_scenario(
         autonomous_top=True,
         num_mods=4,
         mod_len=16,
+        init_mode=init_mode,
         rng=rng,
     )
-    assert stack.memory is not None
-
-    if homogeneous_genome:
-        stack.memory[:] = stack.memory[0:1]
-
-    if seed_harvester:
-        # Zelle 0 erhält einen statischen Max-Pull-Zustand:
-        # L0.o[0] = 0xFFF7 (Bit 3 = 0 PULL, Bits 4..7 = 15 max p_max, dir = 7 % deg)
-        # L1 führt dauerhaft NOP aus -> L1.o[0] = 0 (NOP für L0) -> L0.o[0] bleibt 0xFFF7
-        stack.o[0, 0] = np.uint16(0xFFF7)
-        stack.o[1, 0] = encode_instruction(Op.NOP)
-        stack.memory[0, :, :] = encode_instruction(Op.NOP)
-
     env = Environment(
         topology=topo,
         stack=stack,
@@ -83,6 +72,9 @@ def run_scenario(
         beta=0.02,
         mutation_rate=mutation_rate,
         sensor_scale=1000.0,
+        r_starve=r_starve,
+        gamma=gamma,
+        copy_mutation_rate=copy_mutation_rate,
         rng=rng,
     )
     initial_sum = float(env.R.sum())
@@ -92,6 +84,11 @@ def run_scenario(
 
     h_max = float(np.log2(topo.num_cells))
     h_r_ratio = shannon_entropy_field(env.R) / h_max
+    seeded_cells = (
+        int(np.sum(np.isin(env.lineage, stack.seed_positions)))
+        if stack.seed_positions
+        else 0
+    )
     metrics: dict[str, float] = {
         "h_r_ratio": h_r_ratio,
         "r_max": float(env.R.max()),
@@ -104,57 +101,31 @@ def run_scenario(
         "gini_t": gini_coefficient(env.total_ticks),
         "h_l0": shannon_entropy_states(stack.o[0]),
         "h_l1": shannon_entropy_states(stack.o[1]),
+        "takeovers": float(env.total_takeovers),
+        "lineages": float(np.unique(env.lineage).size),
+        "seeded_cells": float(seeded_cells),
         "drift": abs(float(env.R.sum()) - initial_sum),
     }
 
-    if seed_harvester:
-        rank = int(np.sum(env.R > env.R[0])) + 1
-        others_ticks = float(env.total_ticks[1:].mean())
-        metrics["harv_r0"] = float(env.R[0])
-        metrics["harv_rank"] = float(rank)
-        metrics["harv_t0"] = float(env.total_ticks[0])
-        metrics["harv_t_others"] = others_ticks
-
     print(
         f"{label:<36} | H/Hm={metrics['h_r_ratio']:.4f} | "
-        f"R=[{metrics['r_min']:.3f}, {metrics['r_max']:.3f}] | "
-        f"GiniR={metrics['gini_r']:.3f} | "
-        f"Takte={metrics['t_min']:.0f}/{metrics['t_avg']:.1f}/{metrics['t_max']:.0f} | "
-        f"GiniT={metrics['gini_t']:.3f} | H0={metrics['h_l0']:.2f} H1={metrics['h_l1']:.2f} | "
-        f"drift={metrics['drift']:.1e}"
+        f"var={metrics['r_var']:.3f} | Rmax={metrics['r_max']:.3f} | "
+        f"GiniR={metrics['gini_r']:.3f} | Takte={metrics['t_min']:.0f}/{metrics['t_avg']:.0f}/{metrics['t_max']:.0f} | "
+        f"Üb={int(metrics['takeovers']):3d} | Lin={int(metrics['lineages']):2d} | "
+        f"SeedZ={int(metrics['seeded_cells']):2d} | drift={metrics['drift']:.1e}"
     )
-    if seed_harvester:
-        print(
-            f"   -> Harvester Zelle 0: R[0]={metrics['harv_r0']:.4f} "
-            f"(Rang {int(metrics['harv_rank'])}/{topo.num_cells}), "
-            f"Takte[0]={int(metrics['harv_t0'])} vs. Rest-Ø={metrics['harv_t_others']:.1f}"
-        )
     return metrics
 
 
 def main() -> None:
-    steps = 2000
+    steps = 1200
     seed = 42
     for topo_name, topo in (("Ring1D(32)", Ring1D(32)), ("HexGrid2D(8, 8)", HexGrid2D(8, 8))):
         print(f"\n=== Beobachtung: {topo_name} über {steps} Takte (Seed={seed}) ===")
-        run_scenario("A. Random Soup (mut=1e-4)", topo, steps=steps, seed=seed, mutation_rate=1e-4)
-        run_scenario("B. Random Soup (mut=0.0)", topo, steps=steps, seed=seed, mutation_rate=0.0)
-        run_scenario(
-            "C. Homogenes Genom (mut=0.0)",
-            topo,
-            steps=steps,
-            seed=seed,
-            mutation_rate=0.0,
-            homogeneous_genome=True,
-        )
-        run_scenario(
-            "D. Seeded Harvester vs Soup (mut=0)",
-            topo,
-            steps=steps,
-            seed=seed,
-            mutation_rate=0.0,
-            seed_harvester=True,
-        )
+        run_scenario("A. Random, ohne Selektion", topo, steps=steps, seed=seed, init_mode="random", r_starve=0.0)
+        run_scenario("B. Random, mit Selektion", topo, steps=steps, seed=seed, init_mode="random", r_starve=0.25)
+        run_scenario("C. Seeded, ohne Selektion", topo, steps=steps, seed=seed, init_mode="seeded", r_starve=0.0)
+        run_scenario("D. Seeded, mit Selektion", topo, steps=steps, seed=seed, init_mode="seeded", r_starve=0.25)
 
 
 if __name__ == "__main__":

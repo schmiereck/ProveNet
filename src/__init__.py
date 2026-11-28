@@ -9,7 +9,7 @@ from src.isa import (
     encode_instruction,
     step_layer,
 )
-from src.stack import LayerStack
+from src.stack import LayerStack, build_harvester_genome
 from src.topology import HexGrid2D, Ring1D, Topology
 
 __all__ = [
@@ -20,6 +20,7 @@ __all__ = [
     "Ring1D",
     "Src",
     "Topology",
+    "build_harvester_genome",
     "decode_instructions",
     "disassemble_instruction",
     "encode_instruction",

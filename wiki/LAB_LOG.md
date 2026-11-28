@@ -38,3 +38,41 @@
    - Laut `SPEC.md` und `DECISIONS.md` existieren aktuell **keine** Kopier-/Selektionsmechanismen für die Programmspeicher `Memory[x]` (abgesehen von zufälliger Bit-Flip-Mutation `mutation_rate`).
    - Ein erfolgreicher `Memory`-Zustand in Zelle `0` (Szenario D) kann zwar lokal Energie bündeln und mehr Takte erwerben, sein Programm aber nicht an Nachbarn vererben, und ausgehungerte Zellen behalten ihr unproduktives `Memory`.
    - Auch für **Initialisierung** und **Genetische Selektion** (z. B. lokales `Memory`-Überschreiben/Crossover bei Energiedifferenz, oder äußere GA-Evaluierungsschleife über `Homogeneous`/`Population`-Runs) gibt es in `SPEC.md` noch keine Festlegung.
+
+---
+
+## 2026-11-28 – Beobachtungslauf 2: Lokale horizontale Vererbung & Strukturierte Initialisierung
+
+### Setup & Umgebung
+- **Neue Mechanismen (Spec Abschnitt 8):**
+  - Lokale horizontale Übernahme bei $R[x] < 0.25$ und $R[n^*] > 2.0 \cdot R[x]$ mit `copy_mutation_rate = 0.1` und Reset von `pc`, `mod`, `cond`, `o[-1]`.
+  - Strukturierte Initialisierung (`init_mode="random"` mit `o ~ Uniform(0..65535)` als neuem Default sowie `init_mode="seeded"` mit 2 Start-Positionen des reinen 12-Bit-ISA-Harvester-Genoms `build_harvester_genome` -> `L0.o = 0xFFF0`).
+- **Skripte:** `experiments/observe_small.py` (`1200` Takte, Seed `42`) und `experiments/baseline.py --init-mode seeded --epochs 5 --steps-per-epoch 100 --seed 42`.
+
+### Gemessene Ergebnisse: `observe_small.py` (`1200` Takte, Seed `42`)
+
+#### 1. `Ring1D(32)`
+| Szenario | $H(R)/H_{\max}$ | $\text{var}(R)$ | $\max(R)$ | $\text{Gini}(R)$ | Takte (min/avg/max) | Übernahmen | Linien | Seed-Zellen | $\lvert \sum R - N \rvert$ |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| A. Random, ohne Selektion (`r_starve=0.0`) | `0.9077` | `0.674` | `2.601` | `0.439` | `591 / 974 / 1200` | `0` | `32` | `0` | `6.4e-14` |
+| B. Random, mit Selektion (`r_starve=0.25`) | `0.8414` | `1.614` | `6.232` | `0.550` | `258 / 896 / 1200` | `2389` | `18` | `0` | `1.4e-13` |
+| C. Seeded, ohne Selektion (`r_starve=0.0`) | `0.9429` | `0.431` | `2.880` | `0.354` | `402 / 901 / 1200` | `0` | `32` | `2` | `7.1e-14` |
+| D. Seeded, mit Selektion (`r_starve=0.25`) | `0.9293` | `0.517` | `2.832` | `0.392` | `451 / 927 / 1200` | `3766` | `14` | `3` | `8.5e-14` |
+
+#### 2. `HexGrid2D(8, 8)`
+| Szenario | $H(R)/H_{\max}$ | $\text{var}(R)$ | $\max(R)$ | $\text{Gini}(R)$ | Takte (min/avg/max) | Übernahmen | Linien | Seed-Zellen | $\lvert \sum R - N \rvert$ |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| A. Random, ohne Selektion (`r_starve=0.0`) | `0.9445` | `0.560` | `4.377` | `0.372` | `478 / 974 / 1200` | `0` | `64` | `0` | `1.1e-13` |
+| B. Random, mit Selektion (`r_starve=0.25`) | `0.9752` | `0.202` | `1.940` | `0.255` | `605 / 1047 / 1200` | `2004` | `29` | `0` | `1.3e-13` |
+| C. Seeded, ohne Selektion (`r_starve=0.0`) | `0.9433` | `0.597` | `5.225` | `0.371` | `447 / 985 / 1200` | `0` | `64` | `2` | `1.4e-13` |
+| D. Seeded, mit Selektion (`r_starve=0.25`) | `0.9232` | `0.758` | `4.072` | `0.438` | `362 / 921 / 1199` | `5482` | `29` | `9` | `1.3e-13` |
+
+### Gemessene Ergebnisse: `baseline.py --init-mode seeded` (`500` Takte, Seed `42`)
+- **`Ring1D(64)` nach 5 Epochen:** `H(R)=5.4481` Bit, `max(R)=6.2151`, `var(R)=1.053219`, Takte `154 / 388.1 / 500`, `1395` Übernahmen, `42` von `64` Linien verblieben, Drift `7.105e-14`.
+- **`HexGrid2D(16, 16)` nach 5 Epochen:** `H(R)=7.7333` Bit, `max(R)=4.1527`, `var(R)=0.417845`, Takte `184 / 420.1 / 500`, `2582` Übernahmen, `175` von `256` Linien verblieben, Drift `2.274e-13`.
+
+### Erkenntnisse
+1. **Spontane Selektion bereits in der Ursuppe (`Random, mit Selektion`):** In `Ring1D(32)` (Szenario B) konsolidierten `32` Start-Linien auf `18`, die Varianz stieg auf `1.614` (`max(R)=6.232`, `Gini(R)=0.550`) — allein durch horizontale Vererbung von Zufallsprogrammen ohne Seed.
+2. **Vermehrung gesäter Genome:** In `HexGrid2D(8, 8)` (Szenario D) breitete sich die gesäte Harvester-Linie über `5482` Übernahme-Ereignisse von `2` auf `9` Zellen aus und erzeugte eine `3.75x` höhere Energie-Varianz (`0.758` vs. `0.202` in Szenario B).
+3. **Nächster Forschungsfokus:** Untersuchen, warum die Übernahme-Zahl hoch ist (`2000..5482` in `1200` Takten): Wenn zwei gleich starke Puller sich gegenseitig leersaugen oder an einem Rand oszillieren, wechseln verhungerte Randzellen häufig ihren Besitzer (`pc=0` Reset). Interessant für weitere Experimente ist die Beobachtung längerer Läufe in der GUI (`Linien (Genom-Ausbreitung)`).
+

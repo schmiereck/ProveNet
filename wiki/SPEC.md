@@ -157,3 +157,29 @@ Der Coding-Agent soll in dieser Reihenfolge implementieren und verifizieren:
 4. **`experiments/baseline.py`**:
    - Ein 2-Ebenen-System ($L_0, L_1$) auf `Ring1D(64)` und `HexGrid2D(16, 16)` starten.
    - Logging pro Epoche: Shannon-Entropie von $R$, Maximum/Varianz von $R$, ausgeführte Takte pro Zelle, sowie Zustands-Entropie von $L_0$ vs. $L_1$.
+
+---
+
+## 8. Genetische Selektion & Initialisierung
+
+### 8.1 Lokale horizontale Vererbung (`env.py` / `stack.py`)
+Statt einer äußeren GA-Schleife erfolgt die Selektion direkt auf dem Gitter über Energiegefälle (Verhungern & Übernahme):
+- **Bedingung pro Realitäts-Takt:** Für jede Zelle $x$ mit $R[x] < R_{\text{starve}}$ wird der energiereichste direkte Nachbar $n^* = \arg\max_{n \in N(x)} R[n]$ geprüft.
+- **Übernahme:** Wenn $R[n^*] > \gamma \cdot R[x]$ gilt, überschreibt der Nachbar $n^*$ die Zelle $x$:
+  - `Memory[x] = Memory[n*].copy()`
+  - **Kopier-Mutation:** Mit Wahrscheinlichkeit `copy_mutation_rate` wird dabei sofort ein zufälliges Bit in `Memory[x]` geflippt (zusätzlich zur laufenden `mutation_rate`).
+  - **Reset der übernommenen Zelle:** `pc[x] = 0`, `mod[x] = 0`, `cond[x] = False` und `o[-1, x] = 0` auf $L_{K-1}$, damit das neue Genom sauber startet.
+- **Default-Parameter:**
+  - `R_starve = 0.25` *(bei Startwert $R \approx 1.0$)*
+  - `gamma = 2.0` *(Nachbar muss mindestens doppelt so viel Energie haben)*
+  - `copy_mutation_rate = 0.1` *(10 % Chance auf 1 Bit-Flip bei jeder Replikation)*
+
+### 8.2 Strukturierte Initialisierung (`init_mode`)
+`stack.py` und `baseline.py` unterstützen zwei Hauptmodi:
+1. **`init_mode = "random"` (Ursuppe / Default):**
+   - `Memory`: `Uniform(0..4095)`
+   - `o`: `Uniform(0..65535)` *(Startrauschen auf allen Ebenen)*
+   - `cond`: `False`
+2. **`init_mode = "seeded"` (Sanity-Check für Selektion):**
+   - Wie `random`, aber an 1–2 Startpositionen wird ein handgeschriebenes Minimal-Genom in `Memory` gesetzt, das $L_0$ gezielt Energie von Nachbarn ziehen lässt.
+   - **Abnahmetest (`tests/test_selection.py`):** Im `seeded`-Modus muss nach einigen Hundert Takten messbar sein, dass sich das gesäte Genom über die lokale Vererbung auf Nachbarzellen ausbreitet und die Energie-Varianz gegenüber reinem Rauschen deutlich ansteigt.

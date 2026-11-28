@@ -8,12 +8,14 @@ import pytest
 from src.gui import (
     VIEW_L0,
     VIEW_L1,
+    VIEW_LINEAGE,
     VIEW_R,
     VIEW_TICKS,
     ProveNetApp,
     compute_hex_layout,
     compute_ring_layout,
     decode_pump_info,
+    lineage_to_hex_color,
     opcode_to_hex_color,
     value_to_hex_color,
 )
@@ -37,6 +39,11 @@ def test_color_and_pump_helpers() -> None:
     assert mode2 == "PUSH"
     assert slot2 == 0
     assert strength2 == 0.0
+
+    assert lineage_to_hex_color(0, (0, 32)) == "#facc15"
+    assert lineage_to_hex_color(32, (0, 32)) == "#f43f5e"
+    c_other = lineage_to_hex_color(5, (0, 32))
+    assert c_other.startswith("#") and len(c_other) == 7
 
 
 def test_layout_helpers() -> None:
@@ -63,11 +70,13 @@ def test_gui_smoke_hex_and_ring() -> None:
         root.withdraw()
         app = ProveNetApp(root)
 
-        # Hex 8x8 prüfen
+        # Hex 8x8 prüfen (inkl. seeded + Lineage-Ansicht)
+        app.init_var.set("seeded")
+        app.reset_sim()
         app.step_n(5)
         assert app.step_count == 5
         app.select_cell(10)
-        for mode in (VIEW_L0, VIEW_L1, VIEW_TICKS, VIEW_R):
+        for mode in (VIEW_L0, VIEW_L1, VIEW_TICKS, VIEW_LINEAGE, VIEW_R):
             app.set_view_mode(mode)
 
         # Ring 32 inkl. Kymograph prüfen

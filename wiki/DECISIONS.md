@@ -41,3 +41,13 @@ Dieses Dokument hält die verbindlichen Implementierungsentscheidungen fest, die
   - `beta` (Stoffwechsel-Wärmeverlust pro aktivem Takt): `0.02`
   - `mutation_rate`: `1e-4`
   - `sensor_scale`: `1000.0`
+
+## 7. Genetische Selektion & Initialisierung
+- **Lokale horizontale Übernahme (`apply_selection` / `apply_horizontal_takeovers`):**
+  - Synchroner Snapshot-Mechanismus am Ende jedes `Environment.step()` (verändert `R` nicht; Massenerhaltung bleibt exakt gewahrt).
+  - Bei $R[x] < r_{\text{starve}}$ und $R[n^*] > \gamma \cdot R[x]$ werden `Memory[x]` (mit optionaler Kopier-Mutation `copy_mutation_rate`) sowie `lineage[x]` von $n^*$ übernommen; gleichzeitig werden `pc[x] = 0`, `mod[x] = 0`, `cond[:, x] = False` und `o[-1, x] = 0` zurückgesetzt.
+- **Initialisierungsmodi (`init_mode`):**
+  - `"random"` (Default): `Memory ~ Uniform(0..4095)`, `o ~ Uniform(0..65535)`, `cond = False`.
+  - `"seeded"`: Wie `"random"`, jedoch erhalten `seed_positions` (Default `(0,)` für `< 8` Zellen bzw. `(0, num_cells // 2)` sonst) ein reines 12-Bit-Zero-Immediate-Minimalgenom (`build_harvester_genome`), das `L0.o` in 16 Takten von jedem Startzustand auf `0xFFF0` (`PULL` von `N0` mit maximaler Pumpstärke) treibt und über `MOD(~0x0004)` in ein `NOP`-Haltemodul springt.
+  - `"zero"`: Optionaler Modus für deterministische Einzel- und Kopplungstests (`o = 0`).
+

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import deque
+import colorsys
 from pathlib import Path
 import sys
 import tkinter as tk
@@ -24,7 +25,8 @@ VIEW_R = "R (Energie + Pumpen)"
 VIEW_L0 = "L0 (Aktor-Zustand)"
 VIEW_L1 = "L1 (Steuer-Opcode)"
 VIEW_TICKS = "Takte (Rechenzeit)"
-VIEW_MODES: tuple[str, ...] = (VIEW_R, VIEW_L0, VIEW_L1, VIEW_TICKS)
+VIEW_LINEAGE = "Linien (Genom-Ausbreitung)"
+VIEW_MODES: tuple[str, ...] = (VIEW_R, VIEW_L0, VIEW_L1, VIEW_TICKS, VIEW_LINEAGE)
 
 TOPO_PRESETS: dict[str, tuple[str, tuple[int, ...]]] = {
     "Hex 8x8": ("hex", (8, 8)),
@@ -84,6 +86,21 @@ def value_to_hex_color(val: float, vmax: float) -> str:
 def opcode_to_hex_color(word: int) -> str:
     """Liefert eine eindeutige kategoriale Farbe für den Opcode (untere 4 Bit)."""
     return _OPCODE_COLORS[int(word) & 0x0F]
+
+
+_SEED_LINEAGE_COLORS: tuple[str, ...] = ("#facc15", "#f43f5e", "#22d3ee", "#a3e635")
+
+
+def lineage_to_hex_color(
+    lineage_id: int, seed_positions: tuple[int, ...] = ()
+) -> str:
+    """Liefert eine unterscheidbare Linien-Farbe; gesäte Linien leuchten besonders hell."""
+    lid = int(lineage_id)
+    if seed_positions and lid in seed_positions:
+        return _SEED_LINEAGE_COLORS[seed_positions.index(lid) % len(_SEED_LINEAGE_COLORS)]
+    hue = (lid * 0.618033988749895) % 1.0
+    r, g, b = colorsys.hsv_to_rgb(hue, 0.62, 0.72)
+    return f"#{int(round(r * 255)):02x}{int(round(g * 255)):02x}{int(round(b * 255)):02x}"
 
 
 def decode_pump_info(
@@ -184,6 +201,7 @@ class ProveNetApp:
 
         # Tk-Variablen
         self.topo_var = tk.StringVar(value="Hex 8x8")
+        self.init_var = tk.StringVar(value="random")
         self.layers_var = tk.IntVar(value=2)
         self.seed_var = tk.IntVar(value=42)
         self.speed_var = tk.IntVar(value=1)
@@ -194,6 +212,9 @@ class ProveNetApp:
         self.beta_var = tk.StringVar(value="0.02")
         self.thresh_var = tk.StringVar(value="1.0")
         self.mut_var = tk.StringVar(value="0.0001")
+        self.starve_var = tk.StringVar(value="0.25")
+        self.gamma_var = tk.StringVar(value="2.0")
+        self.copymut_var = tk.StringVar(value="0.10")
 
         self.metrics_var = tk.StringVar(value="")
         self.status_var = tk.StringVar(value="Bereit")
@@ -234,8 +255,8 @@ class ProveNetApp:
         legend = ttk.Label(
             left,
             text=(
-                "Legende: heller Rand = aktive Zelle | Pfeil grün = PULL, "
-                "orange = PUSH | Klick auf Zelle = Inspektor"
+                "Legende: blau = aktiv | rot = Übernahme | Pfeil grün = PULL, "
+                "orange = PUSH | Klick = Inspektor"
             ),
         )
         legend.pack(anchor=tk.W, pady=(4, 0))
@@ -256,16 +277,24 @@ class ProveNetApp:
             textvariable=self.topo_var,
             values=list(TOPO_PRESETS.keys()),
             state="readonly",
-            width=11,
+            width=10,
         )
-        topo_cb.pack(side=tk.LEFT, padx=(4, 8))
-        ttk.Label(row0, text="Ebenen:").pack(side=tk.LEFT)
+        topo_cb.pack(side=tk.LEFT, padx=(4, 6))
+        ttk.Label(row0, text="Init:").pack(side=tk.LEFT)
+        ttk.Combobox(
+            row0,
+            textvariable=self.init_var,
+            values=["random", "seeded"],
+            state="readonly",
+            width=7,
+        ).pack(side=tk.LEFT, padx=(4, 6))
+        ttk.Label(row0, text="Eb:").pack(side=tk.LEFT)
         ttk.Spinbox(
-            row0, from_=2, to=4, textvariable=self.layers_var, width=3
-        ).pack(side=tk.LEFT, padx=(4, 8))
+            row0, from_=2, to=4, textvariable=self.layers_var, width=2
+        ).pack(side=tk.LEFT, padx=(2, 6))
         ttk.Label(row0, text="Seed:").pack(side=tk.LEFT)
-        ttk.Entry(row0, textvariable=self.seed_var, width=6).pack(
-            side=tk.LEFT, padx=(4, 0)
+        ttk.Entry(row0, textvariable=self.seed_var, width=5).pack(
+            side=tk.LEFT, padx=(2, 0)
         )
 
         row1 = ttk.Frame(setup_box)
@@ -290,7 +319,7 @@ class ProveNetApp:
             textvariable=self.view_var,
             values=list(VIEW_MODES),
             state="readonly",
-            width=20,
+            width=22,
         )
         view_cb.pack(side=tk.LEFT, padx=(4, 8))
         view_cb.bind("<<ComboboxSelected>>", lambda _e: self._redraw_all())
@@ -304,24 +333,27 @@ class ProveNetApp:
         ).pack(side=tk.LEFT, padx=(4, 0))
 
         # 2. Live-Parameter
-        param_box = ttk.LabelFrame(right, text="Physik & Evolution", padding=6)
+        param_box = ttk.LabelFrame(right, text="Physik & Selektion", padding=6)
         param_box.pack(fill=tk.X, pady=(0, 6))
         params = [
             ("alpha", self.alpha_var, "p_max", self.pmax_var),
             ("beta", self.beta_var, "thresh", self.thresh_var),
+            ("starve", self.starve_var, "gamma", self.gamma_var),
         ]
         for l1, v1, l2, v2 in params:
             prow = ttk.Frame(param_box)
             prow.pack(fill=tk.X, pady=1)
-            ttk.Label(prow, text=f"{l1}:", width=6).pack(side=tk.LEFT)
+            ttk.Label(prow, text=f"{l1}:", width=7).pack(side=tk.LEFT)
             ttk.Entry(prow, textvariable=v1, width=8).pack(side=tk.LEFT, padx=(0, 8))
             ttk.Label(prow, text=f"{l2}:", width=7).pack(side=tk.LEFT)
             ttk.Entry(prow, textvariable=v2, width=8).pack(side=tk.LEFT)
 
         mrow = ttk.Frame(param_box)
         mrow.pack(fill=tk.X, pady=(2, 0))
-        ttk.Label(mrow, text="mut:", width=6).pack(side=tk.LEFT)
-        ttk.Entry(mrow, textvariable=self.mut_var, width=10).pack(side=tk.LEFT)
+        ttk.Label(mrow, text="mut:", width=5).pack(side=tk.LEFT)
+        ttk.Entry(mrow, textvariable=self.mut_var, width=7).pack(side=tk.LEFT, padx=(0, 6))
+        ttk.Label(mrow, text="cmut:", width=5).pack(side=tk.LEFT)
+        ttk.Entry(mrow, textvariable=self.copymut_var, width=6).pack(side=tk.LEFT)
         ttk.Button(mrow, text="Übernehmen", command=self.apply_parameters).pack(
             side=tk.RIGHT
         )
@@ -381,6 +413,7 @@ class ProveNetApp:
             autonomous_top=True,
             num_mods=4,
             mod_len=16,
+            init_mode=self.init_var.get(),
             rng=rng,
         )
         self.env = Environment(
@@ -412,10 +445,19 @@ class ProveNetApp:
             beta = float(self.beta_var.get())
             thresh = float(self.thresh_var.get())
             mut = float(self.mut_var.get())
+            starve = float(self.starve_var.get())
+            gamma = float(self.gamma_var.get())
+            cmut = float(self.copymut_var.get())
             if not (0.0 <= alpha < 1.0 and 0.0 <= p_max <= 1.0 and 0.0 <= beta <= 1.0):
                 raise ValueError("alpha/p_max/beta außerhalb [0, 1)")
-            if thresh <= 0.0 or not (0.0 <= mut <= 1.0):
-                raise ValueError("threshold <= 0 oder mut außerhalb [0, 1]")
+            if (
+                thresh <= 0.0
+                or not (0.0 <= mut <= 1.0)
+                or starve < 0.0
+                or gamma <= 0.0
+                or not (0.0 <= cmut <= 1.0)
+            ):
+                raise ValueError("ungültige Selektions-/Mutationsparameter")
         except ValueError as exc:
             self.status_var.set(f"Ungültige Parameter: {exc}")
             return
@@ -425,6 +467,9 @@ class ProveNetApp:
         self.env.beta = beta
         self.env.clock_threshold = thresh
         self.env.mutation_rate = mut
+        self.env.r_starve = starve
+        self.env.gamma = gamma
+        self.env.copy_mutation_rate = cmut
         self.status_var.set("Parameter aktiv")
 
     def toggle_run(self) -> None:
@@ -551,6 +596,12 @@ class ProveNetApp:
             ]
         if mode == VIEW_L1:
             return [opcode_to_hex_color(int(self.stack.o[1, i])) for i in range(n)]
+        if mode == VIEW_LINEAGE:
+            seeds = self.stack.seed_positions
+            return [
+                lineage_to_hex_color(int(self.env.lineage[i]), seeds)
+                for i in range(n)
+            ]
         # VIEW_TICKS
         vmax = max(1.0, float(self.env.total_ticks.max()))
         return [
@@ -562,6 +613,8 @@ class ProveNetApp:
         for idx, item in enumerate(self.cell_item_ids):
             if idx == self.selected_cell:
                 outline, width = "#ffffff", 2.5
+            elif self.env.last_takeover_mask[idx]:
+                outline, width = "#f43f5e", 2.0
             elif self.last_active_mask[idx]:
                 outline, width = "#38bdf8", 1.5
             else:
@@ -660,13 +713,14 @@ class ProveNetApp:
         h_l1 = self.hist_hl1[-1] if self.hist_hl1 else 0.0
         drift = abs(float(self.env.R.sum()) - self.initial_sum)
         act_pct = 100.0 * float(np.mean(self.last_active_mask))
+        n_lineages = int(np.unique(self.env.lineage).size)
 
         self.metrics_var.set(
             f"Takt: {self.step_count:>6d} | Aktiv: {act_pct:5.1f}%\n"
             f"H(R): {h_r:6.3f} Bit | max(R): {r_max:6.3f}\n"
             f"var(R): {r_var:7.4f} | Drift: {drift:.1e}\n"
             f"Takte min/avg/max: {t_min}/{t_avg:.1f}/{t_max}\n"
-            f"H(L0): {h_l0:5.2f} Bit | H(L1): {h_l1:5.2f} Bit"
+            f"H(L0): {h_l0:5.2f} | H(L1): {h_l1:5.2f} | Lin: {n_lineages} | Üb: {self.env.total_takeovers}"
         )
 
     def _redraw_sparklines(self) -> None:
@@ -720,6 +774,7 @@ class ProveNetApp:
         lines = [
             f"Zelle {cid}{coord_str} | aktiv={bool(self.last_active_mask[cid])}",
             f"R={self.env.R[cid]:.4f} | clock={self.env.clock_acc[cid]:.3f} | Takte={int(self.env.total_ticks[cid])}",
+            f"Linie={int(self.env.lineage[cid])} | Übernommen={int(self.env.cell_takeovers[cid])}x",
             f"L0.o=0x{o0:04X} ({mode_str} N{dir_slot} p={strength:.3f})",
             f"L0 Opcode (von L1): {disassemble_instruction(o1)}",
             f"L1.o=0x{o1:04X} | cond={cond_top} | mod={mod} pc={pc}",
