@@ -32,9 +32,15 @@ TOPO_PRESETS: dict[str, tuple[str, tuple[int, ...]]] = {
     "Tri 8x8": ("hex", (8, 8)),
     "Tri 12x12": ("hex", (12, 12)),
     "Tri 16x16": ("hex", (16, 16)),
+    "Tri 32x32": ("hex", (32, 32)),
+    "Tri 64x64": ("hex", (64, 64)),
+    "Tri 128x128": ("hex", (128, 128)),
+    "Tri 256x256": ("hex", (256, 256)),
     "Ring 32": ("ring", (32,)),
     "Ring 64": ("ring", (64,)),
 }
+
+RASTER_CELL_THRESHOLD = 1024
 
 _TRI_UNIT_DIRS: tuple[tuple[float, float], ...] = (
     (1.0, 0.0),                        # N0: Ost (0°)
@@ -126,7 +132,7 @@ def decode_pump_info(
 def compute_hex_layout(
     width: int, height: int, canvas_w: int, canvas_h: int
 ) -> tuple[float, np.ndarray]:
-    """Berechnet Knoten-Radius und (N, 2)-Zentren für ein Odd-r Zickzack-Dreiecksgitter."""
+    """Berechnet Hexagon-Radius und (N, 2)-Zentren für ein Odd-r Zickzack-Dreiecksgitter."""
     cols = np.arange(width, dtype=np.float64)
     rows = np.arange(height, dtype=np.float64)
     cc, rr = np.meshgrid(cols, rows, indexing="xy")
@@ -136,21 +142,125 @@ def compute_hex_layout(
     uy = (rr * (np.sqrt(3.0) / 2.0)).ravel()
 
     span_x = float(width) + 0.5
-    span_y = max(1.0, float(height - 1) * (np.sqrt(3.0) / 2.0) + 1.0)
+    span_y = max(1.0, float(height - 1) * (np.sqrt(3.0) / 2.0) + 2.0 / np.sqrt(3.0))
     pad = 18.0
     avail_w = max(40.0, float(canvas_w) - 2.0 * pad)
     avail_h = max(40.0, float(canvas_h) - 2.0 * pad)
-    spacing = max(12.0, min(avail_w / span_x, avail_h / span_y))
+    spacing = max(6.0, min(avail_w / span_x, avail_h / span_y))
+    hex_r = spacing / np.sqrt(3.0)
 
     px = ux * spacing
     py = uy * spacing
     cx = px - 0.5 * (px.min() + px.max()) + canvas_w * 0.5
     cy = py - 0.5 * (py.min() + py.max()) + canvas_h * 0.5
-    node_r = max(4.0, min(spacing * 0.28, 20.0))
-    return float(node_r), np.column_stack((cx, cy))
+    return float(hex_r), np.column_stack((cx, cy))
 
 
 compute_triangular_layout = compute_hex_layout
+
+
+def _hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
+    h = hex_color.lstrip("#")
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+
+
+_RAMP_LUT = np.array(
+    [_hex_to_rgb(value_to_hex_color(i, 255.0)) for i in range(256)], dtype=np.uint8
+)
+_OPCODE_RGB_LUT = np.array(
+    [_hex_to_rgb(c) for c in _OPCODE_COLORS], dtype=np.uint8
+)
+_SEED_LINEAGE_RGB = np.array(
+    [_hex_to_rgb(c) for c in _SEED_LINEAGE_COLORS], dtype=np.uint8
+)
+_LINEAGE_RGB_LUT = np.array(
+    [
+        [
+            int(round(c * 255))
+            for c in colorsys.hsv_to_rgb((i * 0.618033988749895) % 1.0, 0.62, 0.72)
+        ]
+        for i in range(1024)
+    ],
+    dtype=np.uint8,
+)
+
+
+def render_grid_rgb(
+    env: Environment, stack: LayerStack, mode: str
+) -> np.ndarray:
+    """Erzeugt ein vektorisiertes (height, width, 3) uint8-Farbbild für große Gitter."""
+    topo = env.topology
+    if not isinstance(topo, HexGrid2D):
+        raise TypeError("render_grid_rgb requires HexGrid2D")
+    h, w = topo.height, topo.width
+
+    if mode == VIEW_R:
+        vmax = max(2.0, float(env.R.max()))
+        idx = np.clip((env.R / vmax) * 255.0, 0, 255).astype(np.intp)
+        rgb = _RAMP_LUT[idx]
+    elif mode == VIEW_L0:
+        idx = np.clip(
+            (stack.o[0].astype(np.float64) / 65535.0) * 255.0, 0, 255
+        ).astype(np.intp)
+        rgb = _RAMP_LUT[idx]
+    elif mode == VIEW_L1:
+        idx = (stack.o[1] & np.uint16(0x0F)).astype(np.intp)
+        rgb = _OPCODE_RGB_LUT[idx]
+    elif mode == VIEW_LINEAGE:
+        rgb = _LINEAGE_RGB_LUT[env.lineage % len(_LINEAGE_RGB_LUT)].copy()
+        for k, seed_id in enumerate(stack.seed_positions):
+            rgb[env.lineage == seed_id] = _SEED_LINEAGE_RGB[
+                k % len(_SEED_LINEAGE_RGB)
+            ]
+    else:
+        vmax = max(1.0, float(env.total_ticks.max()))
+        idx = np.clip(
+            (env.total_ticks.astype(np.float64) / vmax) * 255.0, 0, 255
+        ).astype(np.intp)
+        rgb = _RAMP_LUT[idx]
+
+    return rgb.reshape(h, w, 3)
+
+
+def build_raster_ppm(
+    rgb: np.ndarray, scale: int, selected_cell: int | None = None
+) -> tuple[bytes, int, int]:
+    """Skaliert (H, W, 3) mit Zickzack-Zeilenversatz in ein binäres PPM-Bild."""
+    h, w, _ = rgb.shape
+    s = max(1, int(scale))
+    up = np.repeat(np.repeat(rgb, s, axis=0), s, axis=1)
+    half = s // 2
+
+    if half > 0:
+        img_h = h * s
+        img_w = w * s + half
+        out = np.empty((img_h, img_w, 3), dtype=np.uint8)
+        out[:] = np.array([11, 16, 32], dtype=np.uint8)
+        out_v = out.reshape(h, s, img_w, 3)
+        up_v = up.reshape(h, s, w * s, 3)
+        out_v[0::2, :, : w * s, :] = up_v[0::2]
+        out_v[1::2, :, half : half + w * s, :] = up_v[1::2]
+    else:
+        img_h = h * s
+        img_w = w * s
+        out = np.ascontiguousarray(up)
+
+    if selected_cell is not None and 0 <= selected_cell < h * w:
+        sr, sc = divmod(int(selected_cell), w)
+        y0 = sr * s
+        y1 = y0 + s
+        x0 = sc * s + (half if (sr & 1) else 0)
+        x1 = x0 + s
+        if s >= 3:
+            out[y0:y1, x0, :] = 255
+            out[y0:y1, x1 - 1, :] = 255
+            out[y0, x0:x1, :] = 255
+            out[y1 - 1, x0:x1, :] = 255
+        else:
+            out[y0:y1, x0:x1, :] = 255
+
+    header = f"P6\n{img_w} {img_h}\n255\n".encode("ascii")
+    return header + out.tobytes(), img_w, img_h
 
 
 def compute_ring_layout(
@@ -241,8 +351,12 @@ class ProveNetApp:
         self.grid_spacing = 24.0
         self.cell_centers = np.zeros((1, 2), dtype=np.float64)
         self.cell_item_ids: list[int] = []
-        self.highlight_edge_ids: list[int] = []
         self.arrow_item_ids: list[int] = []
+        self.raster_mode = False
+        self.raster_scale = 1
+        self.raster_origin = (0.0, 0.0)
+        self.raster_img: tk.PhotoImage | None = None
+        self.raster_canvas_id: int | None = None
         self.kymo_img: tk.PhotoImage | None = None
         self.kymo_canvas_id: int | None = None
 
@@ -271,7 +385,7 @@ class ProveNetApp:
         legend = ttk.Label(
             left,
             text=(
-                "Dreiecksgitter (6 Nachbarn, zyklischer Torus): blau = aktiv | rot = Übernahme | "
+                "Sechseck-Zellen (Dreiecksgitter-Torus, 6 Nachbarn): blau = aktiv | rot = Übernahme | "
                 "grün = PULL, orange = PUSH | Klick = Inspektor"
             ),
         )
@@ -540,67 +654,60 @@ class ProveNetApp:
     def _rebuild_canvas_geometry(self) -> None:
         self.canvas.delete("all")
         self.cell_item_ids.clear()
-        self.highlight_edge_ids.clear()
         self.arrow_item_ids.clear()
+        self.raster_mode = False
+        self.raster_img = None
+        self.raster_canvas_id = None
         self.kymo_img = None
         self.kymo_canvas_id = None
 
         if isinstance(self.topology, HexGrid2D):
-            rad, centers = compute_hex_layout(
-                self.topology.width,
-                self.topology.height,
-                self.CANVAS_W,
-                self.CANVAS_H,
-            )
-            self.cell_radius = rad
-            self.cell_centers = centers
-            spacing = (
-                float(centers[1, 0] - centers[0, 0])
-                if self.topology.width > 1
-                else rad / 0.28
-            )
-            self.grid_spacing = spacing
-            edge_limit = spacing * 1.18
-
-            # Kanten des gleichseitigen Dreiecksgitters zuerst zeichnen (unter Knoten)
-            nbrs = self.topology.neighbors
-            for u in range(self.topology.num_cells):
-                x0, y0 = centers[u]
-                for k in range(6):
-                    v = int(nbrs[u, k])
-                    x1, y1 = centers[v]
-                    dist = float(np.hypot(x1 - x0, y1 - y0))
-                    if dist <= edge_limit:
-                        if u < v:
-                            self.canvas.create_line(
-                                x0, y0, x1, y1, fill="#26354d", width=1.2
-                            )
-                    else:
-                        ux, uy = _TRI_UNIT_DIRS[k]
-                        stub = spacing * 0.42
-                        self.canvas.create_line(
-                            x0,
-                            y0,
-                            x0 + ux * stub,
-                            y0 + uy * stub,
-                            fill="#334155",
-                            width=1.0,
-                            dash=(2, 2),
-                        )
-
-            # Knoten als Kreise auf den Gitterpunkten
-            for idx in range(self.topology.num_cells):
-                cx, cy = centers[idx]
-                item = self.canvas.create_oval(
-                    cx - rad,
-                    cy - rad,
-                    cx + rad,
-                    cy + rad,
-                    fill="#0b1026",
-                    outline="#1e293b",
-                    width=1,
+            if self.topology.num_cells > RASTER_CELL_THRESHOLD:
+                self.raster_mode = True
+                self.raster_scale = max(
+                    1,
+                    min(
+                        (self.CANVAS_W - 24) // max(1, self.topology.width),
+                        (self.CANVAS_H - 24) // max(1, self.topology.height),
+                    ),
                 )
-                self.cell_item_ids.append(item)
+                rgb = render_grid_rgb(self.env, self.stack, self.view_var.get())
+                ppm, img_w, img_h = build_raster_ppm(
+                    rgb, self.raster_scale, self.selected_cell
+                )
+                self.raster_img = tk.PhotoImage(data=ppm, format="PPM")
+                ox = (self.CANVAS_W - img_w) * 0.5
+                oy = (self.CANVAS_H - img_h) * 0.5
+                self.raster_origin = (ox, oy)
+                self.raster_canvas_id = self.canvas.create_image(
+                    ox, oy, image=self.raster_img, anchor=tk.NW
+                )
+                self.cell_centers = np.zeros((0, 2), dtype=np.float64)
+            else:
+                rad, centers = compute_hex_layout(
+                    self.topology.width,
+                    self.topology.height,
+                    self.CANVAS_W,
+                    self.CANVAS_H,
+                )
+                self.cell_radius = rad
+                self.cell_centers = centers
+                self.grid_spacing = rad * np.sqrt(3.0)
+
+                angles = np.deg2rad(
+                    np.array([30, 90, 150, 210, 270, 330], dtype=np.float64)
+                )
+                dx = rad * 0.96 * np.cos(angles)
+                dy = rad * 0.96 * np.sin(angles)
+                for idx in range(self.topology.num_cells):
+                    cx, cy = centers[idx]
+                    pts: list[float] = []
+                    for vx, vy in zip(dx, dy):
+                        pts.extend((cx + vx, cy + vy))
+                    item = self.canvas.create_polygon(
+                        pts, fill="#0b1026", outline="#1e293b", width=1
+                    )
+                    self.cell_item_ids.append(item)
         else:
             rad, centers = compute_ring_layout(
                 self.topology.num_cells, self.CANVAS_W, self.CANVAS_H
@@ -661,59 +768,38 @@ class ProveNetApp:
         ]
 
     def _redraw_all(self) -> None:
-        colors = self._compute_cell_colors()
-        for idx, item in enumerate(self.cell_item_ids):
-            if idx == self.selected_cell:
-                outline, width = "#ffffff", 2.5
-            elif self.env.last_takeover_mask[idx]:
-                outline, width = "#f43f5e", 2.0
-            elif self.last_active_mask[idx]:
-                outline, width = "#38bdf8", 1.5
-            else:
-                outline, width = "#1e293b", 1.0
-            self.canvas.itemconfigure(item, fill=colors[idx], outline=outline, width=width)
-
-        # Hervorgehobene 6 Nachbar-Kanten des gewählten Mittelknotens
-        for item in self.highlight_edge_ids:
-            self.canvas.delete(item)
-        self.highlight_edge_ids.clear()
-        if isinstance(self.topology, HexGrid2D) and self.cell_item_ids:
-            cid = self.selected_cell
-            x0, y0 = self.cell_centers[cid]
-            edge_limit = self.grid_spacing * 1.18
-            for k in range(6):
-                v = int(self.topology.neighbors[cid, k])
-                x1, y1 = self.cell_centers[v]
-                dist = float(np.hypot(x1 - x0, y1 - y0))
-                if dist <= edge_limit:
-                    eid = self.canvas.create_line(
-                        x0, y0, x1, y1, fill="#60a5fa", width=2.0
-                    )
+        if self.raster_mode and self.raster_canvas_id is not None:
+            rgb = render_grid_rgb(self.env, self.stack, self.view_var.get())
+            ppm, _w, _h = build_raster_ppm(
+                rgb, self.raster_scale, self.selected_cell
+            )
+            self.raster_img = tk.PhotoImage(data=ppm, format="PPM")
+            self.canvas.itemconfigure(self.raster_canvas_id, image=self.raster_img)
+        else:
+            colors = self._compute_cell_colors()
+            for idx, item in enumerate(self.cell_item_ids):
+                if idx == self.selected_cell:
+                    outline, width = "#ffffff", 2.5
+                elif self.env.last_takeover_mask[idx]:
+                    outline, width = "#f43f5e", 2.0
+                elif self.last_active_mask[idx]:
+                    outline, width = "#38bdf8", 1.5
                 else:
-                    ux, uy = _TRI_UNIT_DIRS[k]
-                    stub = self.grid_spacing * 0.45
-                    eid = self.canvas.create_line(
-                        x0,
-                        y0,
-                        x0 + ux * stub,
-                        y0 + uy * stub,
-                        fill="#60a5fa",
-                        width=2.0,
-                        dash=(2, 2),
-                    )
-                self.canvas.tag_lower(eid, self.cell_item_ids[0])
-                self.highlight_edge_ids.append(eid)
+                    outline, width = "#1e293b", 1.0
+                self.canvas.itemconfigure(
+                    item, fill=colors[idx], outline=outline, width=width
+                )
 
-        # Pump-Pfeile neu zeichnen (nur für aktive Zellen mit p > 0)
-        for item in self.arrow_item_ids:
-            self.canvas.delete(item)
-        self.arrow_item_ids.clear()
+            # Pump-Pfeile neu zeichnen (nur für aktive Zellen mit p > 0)
+            for item in self.arrow_item_ids:
+                self.canvas.delete(item)
+            self.arrow_item_ids.clear()
 
-        if self.view_var.get() in (VIEW_R, VIEW_L0):
-            self._draw_pump_arrows()
+            if self.view_var.get() in (VIEW_R, VIEW_L0):
+                self._draw_pump_arrows()
 
-        if isinstance(self.topology, Ring1D) and self.kymo_img is not None:
-            self._update_kymograph()
+            if isinstance(self.topology, Ring1D) and self.kymo_img is not None:
+                self._update_kymograph()
 
         self._update_metrics_display()
         self._redraw_sparklines()
@@ -743,11 +829,10 @@ class ProveNetApp:
                 continue
 
             if dist > max_dist:
-                # Torus-Rand: kurzer Richtungsstummel in Gitterrichtung
                 if is_tri:
                     ux, uy = _TRI_UNIT_DIRS[dir_slot]
-                    start_off = self.cell_radius * 1.05
-                    end_off = start_off + self.grid_spacing * 0.42
+                    start_off = self.grid_spacing * 0.12
+                    end_off = self.grid_spacing * 0.48
                 else:
                     ux, uy = dx / dist, dy / dist
                     start_off = 0.0
@@ -757,9 +842,8 @@ class ProveNetApp:
             else:
                 ux, uy = dx / dist, dy / dist
                 if is_tri:
-                    pad = min(self.cell_radius * 1.08, dist * 0.35)
-                    sx, sy = x0 + ux * pad, y0 + uy * pad
-                    ex, ey = x1 - ux * pad, y1 - uy * pad
+                    sx, sy = x0 + ux * dist * 0.15, y0 + uy * dist * 0.15
+                    ex, ey = x0 + ux * dist * 0.72, y0 + uy * dist * 0.72
                 else:
                     sx, sy = x0 + ux * self.cell_radius * 0.25, y0 + uy * self.cell_radius * 0.25
                     ex, ey = x0 + ux * dist * 0.65, y0 + uy * dist * 0.65
@@ -840,14 +924,20 @@ class ProveNetApp:
         h_state_max = float(np.log2(max(2, self.topology.num_cells)))
         draw_series(list(self.hist_hl0), h_state_max, "#4ade80")
         draw_series(list(self.hist_hl1), h_state_max, "#e879f9")
-        self.spark_canvas.create_text(
-            6,
-            6,
-            anchor=tk.NW,
-            text="H(R)  max(R)  H(L0)  H(L1)",
-            fill="#94a3b8",
-            font=("Consolas", 8),
-        )
+        for lx, lbl, col in (
+            (6, "H(R)", "#38bdf8"),
+            (54, "max(R)", "#facc15"),
+            (114, "H(L0)", "#4ade80"),
+            (170, "H(L1)", "#e879f9"),
+        ):
+            self.spark_canvas.create_text(
+                lx,
+                6,
+                anchor=tk.NW,
+                text=lbl,
+                fill=col,
+                font=("Consolas", 8, "bold"),
+            )
 
     def _update_inspector(self) -> None:
         cid = self.selected_cell
@@ -875,7 +965,7 @@ class ProveNetApp:
             f"L1.o=0x{o1:04X} | cond={cond_top} | mod={mod} pc={pc}",
         ]
         if self.stack.memory is not None:
-            lines.append(f"--- L_top Modul {mod} ---")
+            lines.append(f"--- Genom-Speicher L_top Modul {mod} (ROM) ---")
             mem_mod = self.stack.memory[cid, mod]
             for pos in range(self.stack.mod_len):
                 marker = "->" if pos == pc else "  "
@@ -890,6 +980,18 @@ class ProveNetApp:
         self.inspector_text.configure(state=tk.DISABLED)
 
     def _on_canvas_click(self, event: tk.Event) -> None:
+        if self.raster_mode and isinstance(self.topology, HexGrid2D):
+            ox, oy = self.raster_origin
+            s = max(1, self.raster_scale)
+            rx = int(event.x - ox)
+            ry = int(event.y - oy)
+            row = ry // s
+            if 0 <= row < self.topology.height:
+                half = s // 2
+                col = (rx - (half if (row & 1) else 0)) // s
+                if 0 <= col < self.topology.width:
+                    self.select_cell(row * self.topology.width + col)
+            return
         if self.cell_centers.size == 0:
             return
         d2 = (self.cell_centers[:, 0] - event.x) ** 2 + (

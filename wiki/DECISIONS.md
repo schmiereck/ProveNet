@@ -53,6 +53,8 @@ Dieses Dokument hält die verbindlichen Implementierungsentscheidungen fest, die
 
 ## 8. Gleichseitiges Dreiecksgitter (Zickzack-Torus & FCC-Vorbereitung)
 - **Topologie (`HexGrid2D` / Alias `TriangularGrid2D`):** Rechteckiges Odd-r-Zickzack-Gitter mit 6 Nachbarn (`N0..N5`) in gleichseitigen Dreiecks-Abständen (entspricht einer (111)-Schicht eines späteren 3D-FCC-Gitters). Ungerade Zeilen (`row & 1 == 1`) sind um `+0.5` nach rechts eingerückt; `height` muss gerade und $\ge 2$ sein, damit der obere und untere Torus-Rand streng reziprok anschließen.
-- **GUI-Darstellung (`src/gui.py`):** Knoten-und-Kanten-Darstellung (Mittelknoten mit 6 Kanten zu den Außenknoten, Zickzack am linken/rechten Rand ohne diagonale Gesamtverschiebung; zyklische Torus-Randverbindungen als kurze gestrichelte Randstummel angedeutet).
+- **GUI-Darstellung (`src/gui.py`):**
+  - Bis `1024` Zellen (`<= 32x32`): nahtlose Pointy-Top-Sechseck-Voronoi-Zellen im kompakten Odd-r-Zickzack-Rechteck (linker/rechter Rand ohne diagonale Gesamtverschiebung) inkl. aktiver/übernommener Ränder und Pump-Pfeile.
+  - Ab `> 1024` Zellen (`64x64`, `128x128`, `256x256`): vektorisierter NumPy->PPM-Raster-Renderer (`tk.PhotoImage`) für flüssige Darstellung großer Netze bei geringem RAM-Verbrauch.
 
 

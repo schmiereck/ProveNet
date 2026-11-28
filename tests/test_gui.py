@@ -5,20 +5,25 @@ import tkinter as tk
 import numpy as np
 import pytest
 
+from src.env import Environment
 from src.gui import (
     VIEW_L0,
     VIEW_L1,
     VIEW_LINEAGE,
+    VIEW_MODES,
     VIEW_R,
     VIEW_TICKS,
     ProveNetApp,
+    build_raster_ppm,
     compute_hex_layout,
     compute_ring_layout,
     decode_pump_info,
     lineage_to_hex_color,
     opcode_to_hex_color,
+    render_grid_rgb,
     value_to_hex_color,
 )
+from src.stack import LayerStack
 from src.topology import HexGrid2D
 
 
@@ -48,8 +53,8 @@ def test_color_and_pump_helpers() -> None:
 
 
 def test_layout_helpers() -> None:
-    node_r, centers_h = compute_hex_layout(8, 8, 660, 620)
-    assert node_r >= 4.0
+    hex_r, centers_h = compute_hex_layout(8, 8, 660, 620)
+    assert hex_r >= 3.0
     assert centers_h.shape == (64, 2)
     assert np.all(centers_h[:, 0] > 0) and np.all(centers_h[:, 0] < 660)
     assert np.all(centers_h[:, 1] > 0) and np.all(centers_h[:, 1] < 620)
@@ -59,7 +64,7 @@ def test_layout_helpers() -> None:
     assert abs(centers_h[8, 0] - centers_h[24, 0]) < 1e-9
     assert centers_h[8, 0] > centers_h[0, 0]
 
-    # Gleichseitige Dreiecks-Abstände zu allen 6 inneren Nachbarn von (col=2, row=2) == ID 18
+    # Gleichseitige Dreiecks-Abstände zu allen 6 inneren Nachbarn & nahtloser Pointy-Top-Radius
     topo = HexGrid2D(8, 8)
     center_xy = centers_h[18]
     dists = [
@@ -67,11 +72,30 @@ def test_layout_helpers() -> None:
         for nbr in topo.neighbors[18]
     ]
     assert max(dists) - min(dists) < 1e-9
+    assert abs(hex_r * np.sqrt(3.0) - dists[0]) < 1e-9
 
     rad_r, centers_r = compute_ring_layout(32, 660, 620)
     assert rad_r >= 3.0
     assert centers_r.shape == (32, 2)
     assert np.all(centers_r[:, 1] < 320)
+
+
+def test_raster_ppm_builder() -> None:
+    rng = np.random.default_rng(7)
+    topo = HexGrid2D(64, 64)
+    stack = LayerStack(topo, num_layers=2, init_mode="seeded", rng=rng)
+    env = Environment(topo, stack, rng=rng)
+    env.step()
+
+    for mode in VIEW_MODES:
+        rgb = render_grid_rgb(env, stack, mode)
+        assert rgb.shape == (64, 64, 3)
+        assert rgb.dtype == np.uint8
+
+    ppm, w, h = build_raster_ppm(rgb, scale=8, selected_cell=130)
+    assert w == 64 * 8 + 4
+    assert h == 64 * 8
+    assert ppm.startswith(f"P6\n{w} {h}\n255\n".encode("ascii"))
 
 
 def test_gui_smoke_hex_and_ring() -> None:
@@ -85,14 +109,23 @@ def test_gui_smoke_hex_and_ring() -> None:
         root.withdraw()
         app = ProveNetApp(root)
 
-        # Tri 8x8 prüfen (inkl. seeded + Lineage-Ansicht)
+        # Tri 8x8 prüfen (Sechseck-Zellen + seeded + Lineage-Ansicht)
         app.init_var.set("seeded")
         app.reset_sim()
+        assert not app.raster_mode
         app.step_n(5)
         assert app.step_count == 5
         app.select_cell(10)
         for mode in (VIEW_L0, VIEW_L1, VIEW_TICKS, VIEW_LINEAGE, VIEW_R):
             app.set_view_mode(mode)
+
+        # Großes Gitter Tri 64x64 prüfen (Raster-Modus)
+        app.topo_var.set("Tri 64x64")
+        app.reset_sim()
+        assert app.raster_mode
+        app.step_n(2)
+        app.set_view_mode(VIEW_LINEAGE)
+        app.select_cell(100)
 
         # Ring 32 inkl. Kymograph prüfen
         app.topo_var.set("Ring 32")

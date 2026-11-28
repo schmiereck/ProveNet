@@ -76,3 +76,29 @@
 2. **Vermehrung gesäter Genome:** In `HexGrid2D(8, 8)` (Szenario D) breitete sich die gesäte Harvester-Linie über `5482` Übernahme-Ereignisse von `2` auf `9` Zellen aus und erzeugte eine `3.75x` höhere Energie-Varianz (`0.758` vs. `0.202` in Szenario B).
 3. **Nächster Forschungsfokus:** Untersuchen, warum die Übernahme-Zahl hoch ist (`2000..5482` in `1200` Takten): Wenn zwei gleich starke Puller sich gegenseitig leersaugen oder an einem Rand oszillieren, wechseln verhungerte Randzellen häufig ihren Besitzer (`pc=0` Reset). Interessant für weitere Experimente ist die Beobachtung längerer Läufe in der GUI (`Linien (Genom-Ausbreitung)`).
 
+---
+
+## 2026-11-28 – Beobachtungslauf 3: Skalierungs-Benchmark (RAM & CPU)
+
+### Setup
+- **Skript:** `experiments/benchmark_scale.py` (`HexGrid2D`, 2 Ebenen, `num_mods=4`, `mod_len=16`, `init_mode="seeded"`).
+- **GUI-Modus:** `<= 1024` Zellen (`Tri 8x8` .. `Tri 32x32`) als Sechseck-Polygone im Odd-r-Zickzack-Rechteck; `> 1024` Zellen (`Tri 64x64` .. `Tri 256x256`) als vektorisierter NumPy->PPM-Raster-Renderer (`tk.PhotoImage`).
+
+### Gemessene Werte auf diesem Rechner
+
+| Gitter | Zellen | Array-RAM (MiB) | Delta-RSS (MiB) | ms / Takt | Takte / s | Mio Zellen / s | Raster ms | Drift |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `16x16` | `256` | `0.05` | `0.30` | `0.49` | `2032.4` | `0.52` | `n/a` | `1.1e-13` |
+| `32x32` | `1.024` | `0.22` | `0.30` | `0.77` | `1301.5` | `1.33` | `n/a` | `4.5e-13` |
+| `64x64` | `4.096` | `0.87` | `0.69` | `1.58` | `631.1` | `2.58` | `3.46` | `1.8e-12` |
+| `128x128` | `16.384` | `3.48` | `3.59` | `6.85` | `146.0` | `2.39` | `2.95` | `0.0e+00` |
+| `256x256` | `65.536` | `13.94` | `14.46` | `24.61` | `40.6` | `2.66` | `3.11` | `0.0e+00` |
+| `512x512` | `262.144` | `55.75` | `49.84` | `103.57` | `9.7` | `2.53` | `5.34` | `0.0e+00` |
+
+### Erkenntnisse zu RAM- & CPU-Grenzen
+1. **Sehr geringer RAM-Bedarf (~223 Bytes/Zelle):** Selbst `512x512` (262.144 Zellen) belegt nur `55.75 MiB` in persistenten NumPy-Arrays (`49.84 MiB` Delta-RSS). Auf diesem System (~2,3 GiB freies RAM) sind **1–2 Mio. Zellen** speicherseitig problemlos möglich.
+2. **CPU ist die primäre Grenze (~2,5 Mio. Zellen/s single-threaded):** Ab `64x64` sättigt die vektorisierte NumPy-Schleife konstant bei ca. `2,4–2,7 Mio. Zellen/s`.
+   - **Interaktiv in der GUI (`>= 25 FPS`):** Bis **`256x256` (65.536 Zellen)** flüssig (`24.6 ms` Simulation + `3.1 ms` Raster-Rendering ≈ `36 FPS`, `14 MiB` RAM).
+   - **Headless Langläufe (10.000 Takte):** `64x64` ≈ `16 s`, `128x128` ≈ `69 s`, `256x256` ≈ `4 min`, `512x512` ≈ `17 min`.
+
+
