@@ -331,6 +331,7 @@ class ProveNetApp:
         self.seed_var = tk.IntVar(value=42)
         self.speed_var = tk.IntVar(value=1)
         self.view_var = tk.StringVar(value=VIEW_R)
+        self.show_active_border_var = tk.BooleanVar(value=False)
 
         self.alpha_var = tk.StringVar(value="0.10")
         self.pmax_var = tk.StringVar(value="0.25")
@@ -388,7 +389,7 @@ class ProveNetApp:
         legend = ttk.Label(
             left,
             text=(
-                "Sechseck-Zellen (Dreiecksgitter-Torus, 6 Nachbarn): blau = aktiv | rot = Übernahme | "
+                "Sechseck-Zellen (Dreiecksgitter-Torus, 6 Nachbarn): rot = Übernahme | "
                 "grün = PULL, orange = PUSH | Klick = Inspektor"
             ),
         )
@@ -455,18 +456,24 @@ class ProveNetApp:
             textvariable=self.view_var,
             values=list(VIEW_MODES),
             state="readonly",
-            width=22,
+            width=18,
         )
-        view_cb.pack(side=tk.LEFT, padx=(4, 8))
+        view_cb.pack(side=tk.LEFT, padx=(4, 6))
         view_cb.bind("<<ComboboxSelected>>", lambda _e: self._redraw_all())
-        ttk.Label(row2, text="Takt/Bild:").pack(side=tk.LEFT)
+        ttk.Label(row2, text="Takt:").pack(side=tk.LEFT)
         ttk.Combobox(
             row2,
             textvariable=self.speed_var,
             values=[1, 5, 20, 50],
             state="readonly",
-            width=4,
-        ).pack(side=tk.LEFT, padx=(4, 0))
+            width=3,
+        ).pack(side=tk.LEFT, padx=(2, 6))
+        ttk.Checkbutton(
+            row2,
+            text="Aktiv-Rand",
+            variable=self.show_active_border_var,
+            command=self._redraw_all,
+        ).pack(side=tk.LEFT)
 
         # 2. Live-Parameter
         param_box = ttk.LabelFrame(right, text="Physik & Selektion", padding=6)
@@ -759,7 +766,7 @@ class ProveNetApp:
                     for vx, vy in zip(dx, dy):
                         pts.extend((cx + vx, cy + vy))
                     item = self.canvas.create_polygon(
-                        pts, fill="#0b1026", outline="#1e293b", width=1
+                        pts, fill="#0b1026", outline="#141d31", width=1
                     )
                     self.cell_item_ids.append(item)
         else:
@@ -831,15 +838,16 @@ class ProveNetApp:
             self.canvas.itemconfigure(self.raster_canvas_id, image=self.raster_img)
         else:
             colors = self._compute_cell_colors()
+            show_active = self.show_active_border_var.get()
             for idx, item in enumerate(self.cell_item_ids):
                 if idx == self.selected_cell:
                     outline, width = "#ffffff", 2.5
                 elif self.env.last_takeover_mask[idx]:
                     outline, width = "#f43f5e", 2.0
-                elif self.last_active_mask[idx]:
+                elif show_active and self.last_active_mask[idx]:
                     outline, width = "#38bdf8", 1.5
                 else:
-                    outline, width = "#1e293b", 1.0
+                    outline, width = "#141d31", 1.0
                 self.canvas.itemconfigure(
                     item, fill=colors[idx], outline=outline, width=width
                 )
