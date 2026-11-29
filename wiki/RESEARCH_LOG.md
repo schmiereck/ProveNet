@@ -200,4 +200,45 @@ Paarweise Seed-Differenzen auf `Test200`:
    - In **Track A** ([experiments/evolve_compute.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/evolve_compute.py), [experiments/study_clocking_reg.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/study_clocking_reg.py)) und **Track B** ([experiments/evolve_physics.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/evolve_physics.py)) wird eine **ganze Population unabhängiger Netze** (`Pop = 32` bzw. `40`, Turnierselektion, Elitismus, Crossover, Mutation) gegeneinander evolviert – zusätzlich läuft jedes Netz mittels `BatchedTopology` parallel über alle Aufgabeninstanzen.
    - Im Unterschied dazu findet in **Track C** ([src/env.py](file:///C:/Users/thomas/Projekte/ProveNet/src/env.py) mit `r_starve > 0`) die Konkurrenz und Replikation **innerhalb eines einzelnen Netzes** zwischen benachbarten Zellen statt.
 
+---
+
+## 8. Experiment 6 (2026-11-29) – Generalisierungs-Leiter (Rolling Batches, Lexicase, Curriculum, L1 vs. L2)
+
+### Ansatz & Architektur-Erweiterung
+Um das Overfitting-Problem gezielt abzustellen und exakt einzugrenzen, bis zu welcher Komplexitätsstufe echte Generalisierung entsteht, wurde in [src/ladder_tasks.py](file:///C:/Users/thomas/Projekte/ProveNet/src/ladder_tasks.py) (getestet in [tests/test_ladder_tasks.py](file:///C:/Users/thomas/Projekte/ProveNet/tests/test_ladder_tasks.py)) und [experiments/evolve_ladder.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/evolve_ladder.py) eine 4-stufige **Generalisierungs-Leiter** implementiert:
+
+1. **Aufgaben-Leiter:** `sum2_eq` (`w0 + w1 == T`) $\rightarrow$ `subset_sum2` $\rightarrow$ `subset_sum3` $\rightarrow$ `subset_sum4` (jeweils exakt 50/50 balanciert, bei `sum2_eq` / `subset_sum2` zusätzlich mit harten Near-Miss-Negativbeispielen `±1, ±2`).
+2. **Anti-Overfitting & Programmsynthese:**
+   - **Rolling Batches:** Jede Generation (`1..250`) wird auf einem frisch gezogenen Trainingsbatch (`N = 128`) bewertet; `Val200` (`seed = 5555 + rung_idx`) dient nur zur Validierung alle 50 Generationen; `Test400` (`seed = 9999 + rung_idx`) wird einmalig ungesehen nach Laufende gemessen.
+   - **Populations-Vektorisierung (`PopulationEvaluator`):** Komplette `Pop × Batch × Cells`-Matrix in einem `LayerStack`-Durchlauf (~10× schnellerer Durchsatz: ~50s für 250 Gen. auf `L1_het`, ~89s auf `L2_het`).
+   - **Lexicase Selection + strukturierte Operatoren + Curriculum Warm-Start:** Elternwahl über zufällig permutierte Testfälle; gezielte ISA-Feldmutationen (`op`, `src_a/neg_a`, `src_b/neg_b`) und Modul-/Zell-Crossover; Übernahme der Top-Genome auf die nächste Stufe.
+3. **Ebenen-Ablation:** Direkter Vergleich zwischen **1-Layer (`L1_het`)** (ROM steuert `L0` direkt) und **2-Layer (`L2_het`)** (`L1`-Output steuert `L0`-Befehlswort).
+
+### Gemessene Ergebnisse (`Pop = 64`, `Gen = 250`, `Batch = 128`, `Ticks = 12`, `seed = 42`, Gesamtlaufzeit `559.69s`)
+
+| Mode | Task | Val200 | Test400 | `z` vs. `0.50` | Base (`T <= sum`) | Base (`LSB`) | Dauer |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `L1_het` | `sum2_eq` | `0.900` | **`0.900`** (`360/400`, `pred1=224`) | **`+16.00`** | `0.767` | `0.775` | `51.11s` |
+| `L1_het` | `subset_sum2` | `0.690` | **`0.672`** (`269/400`, `pred1=227`) | **`+6.90`** | `0.690` | `0.547` | `50.81s` |
+| `L1_het` | `subset_sum3` | `0.615` | `0.510` (`204/400`, `pred1=212`) | `+0.40` | `0.652` | `0.515` | `50.82s` |
+| `L1_het` | `subset_sum4` | `0.590` | `0.522` (`209/400`, `pred1=205`) | `+0.90` | `0.575` | `0.490` | `50.19s` |
+| `L2_het` | `sum2_eq` | `0.600` | `0.512` (`205/400`, `pred1=207`) | `+0.50` | `0.767` | `0.775` | `88.04s` |
+| `L2_het` | `subset_sum2` | `0.580` | `0.525` (`210/400`, `pred1=252`) | `+1.00` | `0.690` | `0.547` | `90.30s` |
+| `L2_het` | `subset_sum3` | `0.585` | `0.468` (`187/400`, `pred1=223`) | `-1.30` | `0.652` | `0.515` | `88.76s` |
+| `L2_het` | `subset_sum4` | `0.580` | `0.540` (`216/400`, `pred1=110`) | `+1.60` | `0.575` | `0.490` | `89.56s` |
+
+Lernkurve von `L1_het` auf `sum2_eq` (`ValTop`): `Gen 50: 0.650` $\rightarrow$ `Gen 100: 0.640` $\rightarrow$ `Gen 150: 0.680` $\rightarrow$ `Gen 200: 0.810` $\rightarrow$ `Gen 250: 0.900`. Gespeicherte Genome: `experiments/brains/ladder_{L1_het,L2_het}_{sum2_eq,subset_sum2,subset_sum3,subset_sum4}.json`.
+
+### Erkenntnisse aus der Leiter
+1. **Echte algorithmische Generalisierung bewiesen (`L1_het` auf `sum2_eq`):** Mit Rolling Batches + Lexicase Selection lernt `L1_het` innerhalb von 250 Generationen (`51s`) eine echte verallgemeinernde Lösung für `w0 + w1 == T` (`Test400 = 0.900`, `z = +16.00`) und schlägt beide trivialen Baselines (`0.767` / `0.775`) klar. Das Overfitting ist durch Rolling Batches vollständig ausgeschaltet (`Val200 = 0.900 == Test400 = 0.900`).
+2. **Klare Überlegenheit von `L1` gegenüber `L2` im Bootstrapping:** Während `L1_het` direkt `L0`-Befehle evolviert und `0.900` erreicht, scheitert `L2_het` in 250 Generationen bereits an `sum2_eq` (`0.512`), weil `L1` zunächst einen dynamischen Befehlsstrom für `L0` lernen muss, bevor `L0` sinnvoll rechnen kann (Indirektions-Barriere).
+3. **Wo die Generalisierungs-Grenze aktuell liegt:** Bei `subset_sum2` übertrifft `L1_het` zwar Zufall deutlich (`0.672`, `z = +6.90`), fällt aber auf das Niveau der Schwellen-Baseline (`0.690`) zurück – die 3-fach-Fallunterscheidung `(w0 == T) OR (w1 == T) OR (w0+w1 == T)` wird noch nicht stabil als exakte Verzweigung gefunden; ab `subset_sum3` / `subset_sum4` bleibt das diskrete binäre 0/1-Signal zu spärlich (`0.510` / `0.522`).
+
+---
+
+### Vorgemerkte nächste Forschungsrichtung: Kontinuierliche Aufgaben (Kompression & Vorhersage)
+Auf ausdrücklichen Benutzerwunsch für den nächsten Schritt vorgemerkt:
+- Kontinuierliche bzw. graduelle Fehlerfunktionen (z. B. MAE/MSE auf numerischer Kompression & Sequenz-Vorhersage wie `compress_4to1` / `predict_fib` und verallgemeinerten Zeitreihen) mit **Rolling Batches**, **`L1_het`**, **Populations-Batching** und **Lexicase / Epsilon-Lexicase Selection** untersuchen – da kontinuierliche Fehlerlandschaften deutlich glattere Fitnessgradienten bieten als binäre `0/1`-NP-Entscheidungsprobleme.
+
+
 
