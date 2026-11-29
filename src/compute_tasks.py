@@ -48,6 +48,9 @@ def _make_runner(
     base_topo: Topology,
     batch_size: int,
     use_clocking: bool = False,
+    alpha: float = 0.05,
+    p_max: float = 0.25,
+    beta: float = 0.01,
 ) -> tuple[LayerStack, Environment | None]:
     num_mods, mod_len, mem = _tile_genome_memory(
         genome, base_topo.num_cells, batch_size
@@ -76,10 +79,10 @@ def _make_runner(
     env = Environment(
         topology=btopo,
         stack=stack,
-        alpha=0.05,
-        p_max=0.25,
+        alpha=alpha,
+        p_max=p_max,
         clock_threshold=1.0,
-        beta=0.01,
+        beta=beta,
         mutation_rate=0.0,
         sensor_scale=1000.0,
         r_starve=0.0,
@@ -344,10 +347,21 @@ def _run_subset_sum_split(
     y_data: np.ndarray,
     ticks: int,
     use_clocking: bool,
+    alpha: float = 0.05,
+    p_max: float = 0.25,
+    beta: float = 0.01,
 ) -> tuple[float, np.ndarray]:
     batch_size = x_data.shape[0]
     n_cells = base_topo.num_cells
-    stack, env = _make_runner(genome, base_topo, batch_size, use_clocking=use_clocking)
+    stack, env = _make_runner(
+        genome,
+        base_topo,
+        batch_size,
+        use_clocking=use_clocking,
+        alpha=alpha,
+        p_max=p_max,
+        beta=beta,
+    )
 
     i_down = np.zeros((batch_size, n_cells), dtype=np.uint16)
     i_down[:, :5] = x_data
@@ -363,6 +377,9 @@ def _run_subset_sum_split(
     pred = stack.o[0, out_idx] & np.uint16(1)
     acc = float(np.mean(pred == y_data))
     return acc, pred
+
+
+build_subset_sum_dataset = _build_subset_sum_dataset
 
 
 def eval_subset_sum4(

@@ -155,4 +155,49 @@ Die Ergebnisse legen eine klare Grenze zwischen **Ein-Feld-** und **Mehr-Feld-Mo
 3. **Echte Generalisierung bei rekurrenter Vorhersage (`predict_fib`):** Ohne Zurücksetzen des Zellzustands zwischen Zeitschritten schlugen sowohl `hom` (`0.679`) als auch `het` (`0.704`, `12 %` exakte Treffer auf dem völlig disjunkten Test-Zyklus `(1, 3)` vs. `0 %` naiv) die Persistenz-Baseline (`0.654`).
 4. **Overfitting vs. Energy-Clocking bei `subset_sum4`:** Mit `40` Trainingsbeispielen überfitteten `hom` (`0.775 -> 0.458`) und `het` (`0.750 -> 0.375`) klassisch. Auffällig: `het_clock` erreichte `0.775` Train und `0.667` Test (`16/24` korrekt, ausgeglichene Klassen) – ein erster Hinweis darauf, dass Energy-Clocking auf kleinem Datensatz regulierend bzw. schwellen-heuristisch wirken kann (statistische Überprüfung auf größerem Test-Split als nächster Schritt sinnvoll).
 
+---
+
+## 7. Experiment 5 (2026-11-29) – Statistische Ablationsstudie: Wirkt Energy-Clocking als Regularisierer?
+
+### Ausgangshypothese & Versuchsaufbau
+In Experiment 4 erreichte `het_clock` auf dem kleinen Test-Split (`N = 24`) `0.667` (`16/24`), während `hom` (`0.458`) und `het` (`0.375`) unter Zufallsniveau lagen. Um zu prüfen, ob Energy-Clocking tatsächlich als Regularisierer (ähnlich Dropout/Stochastic-Depth) Generalisierung auf `subset_sum4` verbessert oder ob `16/24` Kleinstichproben-Rauschen war, wurde [experiments/study_clocking_reg.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/study_clocking_reg.py) mit zwei Kontrollen erstellt (Implementierungs-Unterstützung in [src/compute_tasks.py](file:///C:/Users/thomas/Projekte/ProveNet/src/compute_tasks.py) durch Parametrisierung von `alpha`, `p_max`, `beta`):
+
+1. **Re-Evaluation der gespeicherten Experiment-4-Gehirne** (`experiments/brains/subset_sum4_{hom,het,het_clock}.json`) auf einem frischen, balancierten Test-Split mit `N_test = 200` (`seed = 2026`, `pos = 0.500`).
+2. **5-Seed × 5-Condition Ablationsstudie** (`seeds = (11, 22, 33, 44, 55)`, `Pop = 32`, `Gen = 40`, `Ticks = 10`, `Train = 60`, `Test = 200`, `N_pooled = 1000` je Bedingung):
+   - `hom` (`(2, 8)`, ohne Clocking)
+   - `hom_clock` (`(2, 8)`, `alpha = 0.05, p_max = 0.25, beta = 0.01`)
+   - `het` (`(16, 2, 8)`, ohne Clocking)
+   - `het_clock_static` (`(16, 2, 8)`, Clocking aktiviert, aber `alpha = 0.0, p_max = 0.0, beta = 0.0`)
+   - `het_clock` (`(16, 2, 8)`, `alpha = 0.05, p_max = 0.25, beta = 0.01`)
+   - Referenz-Heuristik auf `Test200`: `T <= sum(w)` (`Acc = 0.555`, `pred1 = 189/200`, `z = +1.56`).
+
+### Ergebnisse 1: Re-Evaluation der Experiment-4-Gehirne auf `Test200`
+| Modell | Exp4 Train (`N=40`) | Exp4 Test (`N=24`) | Frischer Test (`N=200`) | `pred1 / 200` | `z` vs. `0.50` |
+|---|---|---|---|---|---|
+| `subset_sum4_hom.json` | `0.775` | `0.458` | `0.550` (`110/200`) | `88/200` | `+1.41` |
+| `subset_sum4_het.json` | `0.750` | `0.375` | `0.535` (`107/200`) | `99/200` | `+0.99` |
+| `subset_sum4_het_clock.json` | `0.775` | `0.667` | **`0.460`** (`92/200`) | `100/200` | `-1.13` |
+
+Der vermeintliche Vorsprung von `het_clock` auf `N = 24` (`0.667`) bricht auf `N = 200` vollständig auf `0.460` zusammen – ein klarer Nachweis für Kleinstichproben-Varianz bei `N = 24` (`SE ≈ 0.102`).
+
+### Ergebnisse 2: 5-Seed × 5-Condition Ablation (`Train = 60`, `Test = 200`)
+| Condition | Train (`mean ± std`) | Test200 (`mean ± std`) | Gap (`Train - Test`) | Best Test200 | Pooled `z` (`N=1000`) |
+|---|---|---|---|---|---|
+| `hom` | `0.653 ± 0.024` | `0.504 ± 0.037` | `+0.149` | `0.575` | `+0.25` |
+| `hom_clock` | `0.660 ± 0.031` | `0.518 ± 0.034` | `+0.142` | `0.560` | `+1.14` |
+| `het` | `0.687 ± 0.027` | `0.519 ± 0.031` | `+0.168` | `0.575` | `+1.20` |
+| `het_clock_static` | `0.663 ± 0.024` | `0.501 ± 0.029` | `+0.162` | `0.545` | `+0.06` |
+| `het_clock` | `0.667 ± 0.024` | `0.534 ± 0.047` | `+0.133` | `0.585` | `+2.15` |
+
+Paarweise Seed-Differenzen auf `Test200`:
+- `hom_clock - hom`: `mean = +0.0140 ± 0.0451` (pro Seed: `[+0.095, +0.030, -0.030, -0.015, -0.010]`)
+- `het_clock - het`: `mean = +0.0150 ± 0.0459` (pro Seed: `[+0.100, +0.005, -0.040, +0.005, +0.005]`)
+
+### Ehrliche wissenschaftliche Einordnung
+1. **Kein belastbarer Regularisierungs-Nachweis:** Alle 5 Bedingungen überfitten die `60` Trainingsinstanzen massiv (Generalisierungs-Gap `+0.133` bis `+0.168`) und landen im Testmittel bei `0.501`–`0.534` – durchweg unterhalb der trivialen Heuristik `T <= sum(w)` (`0.555`).
+2. **Marginaler Shift durch Clocking im Rauschen:** `het_clock` erreicht zwar das höchste Einzel-Testmittel (`0.534`, gepooltes `z = +2.15`) und den kleinsten Gap (`+0.133`), die paarweise Verbesserung über `het` (`+0.015 ± 0.046`) wird jedoch fast vollständig von einem einzigen Ausreißer (`seed = 11`: `+0.100`) getragen (3 von 5 Seeds zeigen nur `+0.005`, 1 Seed `-0.040`).
+3. **Methodische Klarstellung (Population vs. Einzelnetz):**
+   - In **Track A** ([experiments/evolve_compute.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/evolve_compute.py), [experiments/study_clocking_reg.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/study_clocking_reg.py)) und **Track B** ([experiments/evolve_physics.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/evolve_physics.py)) wird eine **ganze Population unabhängiger Netze** (`Pop = 32` bzw. `40`, Turnierselektion, Elitismus, Crossover, Mutation) gegeneinander evolviert – zusätzlich läuft jedes Netz mittels `BatchedTopology` parallel über alle Aufgabeninstanzen.
+   - Im Unterschied dazu findet in **Track C** ([src/env.py](file:///C:/Users/thomas/Projekte/ProveNet/src/env.py) mit `r_starve > 0`) die Konkurrenz und Replikation **innerhalb eines einzelnen Netzes** zwischen benachbarten Zellen statt.
+
 
