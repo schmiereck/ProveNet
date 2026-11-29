@@ -50,12 +50,31 @@ def _eval_multi_seed(
     window: int,
     seed: int,
     mode: str,
+    alpha: float,
+    beta: float,
+    p_max: float,
 ) -> tuple[float, UniverseMetrics]:
     m1 = evaluate_universe(
-        genome, topology, warmup=warmup, window=window, seed=seed, mode=mode
+        genome,
+        topology,
+        warmup=warmup,
+        window=window,
+        seed=seed,
+        alpha=alpha,
+        beta=beta,
+        p_max=p_max,
+        mode=mode,
     )
     m2 = evaluate_universe(
-        genome, topology, warmup=warmup, window=window, seed=seed + 101, mode=mode
+        genome,
+        topology,
+        warmup=warmup,
+        window=window,
+        seed=seed + 101,
+        alpha=alpha,
+        beta=beta,
+        p_max=p_max,
+        mode=mode,
     )
     avg_fit = 0.5 * (m1.fitness + m2.fitness)
     rep = m1 if m1.fitness <= m2.fitness else m2
@@ -73,6 +92,9 @@ def run_evolution(
     generations: int = 25,
     warmup: int = 60,
     window: int = 140,
+    alpha: float = 0.10,
+    beta: float = 0.02,
+    p_max: float = 0.25,
     seed: int = 42,
 ) -> None:
     rng = np.random.default_rng(seed)
@@ -84,10 +106,11 @@ def run_evolution(
 
     print(
         f"\n=== Prio 1 Evolution ({mode}): {label} | Pop={pop_size} | Gen={generations} | "
-        f"Warmup={warmup}, Window={window} | Seed={seed} ===",
+        f"alpha={alpha}, beta={beta}, p_max={p_max} | Warmup={warmup}, Window={window} | Seed={seed} ===",
         flush=True,
     )
-    if mode == "soliton":
+    is_transport = mode in ("soliton", "soliton_strict")
+    if is_transport:
         header = (
             f"{'Gen':>3} | {'BestFit':>7} | {'MeanFit':>7} | {'Struct':>6} | "
             f"{'Act':>6} | {'Comp':>6} | {'Crit':>6} | {'Motion':>6} | {'ShCorr':>6} | {'Shift':>7}"
@@ -109,7 +132,9 @@ def run_evolution(
         scores: list[float] = []
         reps: list[UniverseMetrics] = []
         for g in population:
-            fit, rep = _eval_multi_seed(g, topology, warmup, window, seed, mode)
+            fit, rep = _eval_multi_seed(
+                g, topology, warmup, window, seed, mode, alpha, beta, p_max
+            )
             scores.append(fit)
             reps.append(rep)
 
@@ -122,7 +147,7 @@ def run_evolution(
 
         top_rep = reps[top_idx]
         mean_fit = float(np.mean(scores))
-        if mode == "soliton":
+        if is_transport:
             shift_lbl = (
                 f"N{top_rep.shift_dir}*{top_rep.shift_dist}"
                 if top_rep.shift_dir >= 0
@@ -169,6 +194,7 @@ def run_evolution(
         name=f"Best {mode} {label} (Fit={best_fit:.3f})",
         topology_hint=topology_hint,
         metrics=best_metrics,
+        physics={"alpha": alpha, "beta": beta, "p_max": p_max},
     )
     print(f"\nGespeichert: {out_path} (Laufzeit: {elapsed:.1f}s)", flush=True)
 
@@ -186,6 +212,9 @@ def run_evolution(
         warmup=80,
         window=160,
         seed=seed + 777,
+        alpha=alpha,
+        beta=beta,
+        p_max=p_max,
         mode=mode,
     )
     print(
@@ -212,14 +241,17 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--mode",
-        choices=("edge_of_chaos", "soliton"),
+        choices=("edge_of_chaos", "soliton", "soliton_strict"),
         default="edge_of_chaos",
-        help="Bewertungsmodus (edge_of_chaos oder soliton)",
+        help="Bewertungsmodus (edge_of_chaos, soliton oder soliton_strict)",
     )
     parser.add_argument("--pop", type=int, default=24, help="Populationsgröße")
     parser.add_argument("--gens", type=int, default=25, help="Generationen")
     parser.add_argument("--warmup", type=int, default=60, help="Warmup-Takte")
     parser.add_argument("--window", type=int, default=140, help="Messfenster-Takte")
+    parser.add_argument("--alpha", type=float, default=0.10, help="Diffusionsrate")
+    parser.add_argument("--beta", type=float, default=0.02, help="Stoffwechselrate")
+    parser.add_argument("--p-max", type=float, default=0.25, help="Max. Pumpstärke")
     parser.add_argument("--seed", type=int, default=42, help="RNG-Seed")
     parser.add_argument(
         "--out-dir",
@@ -232,7 +264,11 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    prefix = "soliton" if args.mode == "soliton" else "best"
+    prefix = {
+        "edge_of_chaos": "best",
+        "soliton": "soliton",
+        "soliton_strict": "strict_soliton",
+    }[args.mode]
     if args.topology in ("ring", "both"):
         run_evolution(
             label="Ring1D(32)",
@@ -245,6 +281,9 @@ def main() -> None:
             generations=args.gens,
             warmup=args.warmup,
             window=args.window,
+            alpha=args.alpha,
+            beta=args.beta,
+            p_max=args.p_max,
             seed=args.seed,
         )
     if args.topology in ("tri", "both"):
@@ -259,6 +298,9 @@ def main() -> None:
             generations=args.gens,
             warmup=args.warmup,
             window=args.window,
+            alpha=args.alpha,
+            beta=args.beta,
+            p_max=args.p_max,
             seed=args.seed,
         )
 

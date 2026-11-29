@@ -128,8 +128,10 @@ def evaluate_universe(
     mode: str = "edge_of_chaos",
 ) -> UniverseMetrics:
     """Simuliert ein homogenes Universum und bewertet Struktur, Dynamik, Komplexität & Transport."""
-    if mode not in ("edge_of_chaos", "soliton"):
-        raise ValueError(f"mode must be 'edge_of_chaos' or 'soliton', got {mode!r}")
+    if mode not in ("edge_of_chaos", "soliton", "soliton_strict"):
+        raise ValueError(
+            f"mode must be 'edge_of_chaos', 'soliton', or 'soliton_strict', got {mode!r}"
+        )
 
     g_arr = np.asarray(genome, dtype=np.uint16) & np.uint16(0x0FFF)
     num_mods, mod_len = g_arr.shape
@@ -211,16 +213,22 @@ def evaluate_universe(
             drift=drift,
         )
 
+    lag = 8 if mode == "soliton_strict" else 6
     corr_0, shifted_corr, shift_dir, shift_dist = _shifted_lag_correlation(
-        r_hist, topology, lag=6, max_steps=6
+        r_hist, topology, lag=lag, max_steps=6
     )
     coherent_transport = max(0.0, shifted_corr)
     net_gain = max(0.0, shifted_corr - max(0.0, corr_0))
-    motion = float(
-        coherent_transport * (0.15 + 0.85 * (1.0 - np.exp(-net_gain / 0.20)))
-    )
+    if mode == "soliton_strict":
+        motion = float(coherent_transport * (1.0 - np.exp(-net_gain / 0.15)))
+        early_stop = motion < 1e-4
+    else:
+        motion = float(
+            coherent_transport * (0.15 + 0.85 * (1.0 - np.exp(-net_gain / 0.20)))
+        )
+        early_stop = mode == "soliton" and motion < 0.05
 
-    if mode == "soliton" and motion < 0.05:
+    if early_stop:
         return UniverseMetrics(
             fitness=0.0,
             structure=structure,
@@ -287,7 +295,7 @@ def evaluate_universe(
         np.exp(-0.5 * ((np.log10(max(damage, 1e-6)) - (-0.82)) / 0.80) ** 2)
     )
 
-    if mode == "soliton":
+    if mode in ("soliton", "soliton_strict"):
         core = structure * activity * complexity * criticality * motion
         fitness = float(core ** 0.20)
     else:

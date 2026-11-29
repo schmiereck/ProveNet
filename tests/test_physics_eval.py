@@ -101,3 +101,34 @@ def test_soliton_shifted_correlation_and_mode() -> None:
     m_t = evaluate_universe(harv, HexGrid2D(4, 4), warmup=20, window=40, seed=5, mode="soliton")
     assert 0.0 <= m_t.fitness <= 1.0
     assert m_t.drift < 1e-10
+
+    # 4) mode="soliton_strict": stationäres Genom (NOP / best_ring1d) -> 0.0;
+    #    echte Wanderwelle (harv bei niedriger Diffusion alpha=0.02) -> motion > 0.5
+    nop = np.zeros((4, 16), dtype=np.uint16)
+    m_nop = evaluate_universe(
+        nop, Ring1D(16), warmup=20, window=40, seed=5, mode="soliton_strict"
+    )
+    assert m_nop.fitness == 0.0
+
+    best_r1 = Path(__file__).resolve().parent.parent / "experiments" / "genomes" / "best_ring1d.json"
+    if best_r1.exists():
+        g_stat = load_universe_genome(best_r1)["genome"]
+        m_stat = evaluate_universe(
+            g_stat, Ring1D(32), warmup=40, window=80, seed=42, mode="soliton_strict"
+        )
+        assert m_stat.fitness == 0.0
+
+    m_strict = evaluate_universe(
+        harv,
+        Ring1D(16),
+        warmup=30,
+        window=60,
+        seed=5,
+        alpha=0.02,
+        beta=0.005,
+        mode="soliton_strict",
+    )
+    assert m_strict.fitness > 0.5
+    assert m_strict.motion > 0.5
+    assert m_strict.shifted_corr > 0.8
+    assert m_strict.drift < 1e-10

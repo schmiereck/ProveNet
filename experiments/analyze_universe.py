@@ -36,6 +36,7 @@ def analyze_genome(
     topo: Topology,
     steps: int = 300,
     warmup: int = 100,
+    lag: int = 6,
     seed: int = 42,
 ) -> None:
     data = load_universe_genome(json_path)
@@ -105,7 +106,7 @@ def analyze_genome(
     peaks = np.flatnonzero((r_last > nbr_max) & (r_last > 1.5))
 
     corr_0, sh_corr, sh_dir, sh_dist = _shifted_lag_correlation(
-        r_arr, topo, lag=6, max_steps=6
+        r_arr, topo, lag=lag, max_steps=6
     )
 
     print(
@@ -138,9 +139,9 @@ def analyze_genome(
         f"Energie-Schaltung: R>=1.2 -> {100*p_hi_pull/tot_hi:.1f}% PULL / {100*p_hi_push/tot_hi:.1f}% PUSH | "
         f"R<=0.8 -> {100*p_lo_pull/tot_lo:.1f}% PULL / {100*p_lo_push/tot_lo:.1f}% PUSH"
     )
-    speed = sh_dist / 6.0 if sh_dist > 0 else 0.0
+    speed = sh_dist / float(lag) if sh_dist > 0 else 0.0
     print(
-        f"Transport (Lag=6): corr_0={corr_0:.3f} | max_shifted_corr={sh_corr:.3f} "
+        f"Transport (Lag={lag}): corr_0={corr_0:.3f} | max_shifted_corr={sh_corr:.3f} "
         f"@ Richtung N{sh_dir}, Distanz={sh_dist} Zellen ({speed:.2f} Zellen/Takt)"
     )
     pcell = int(np.argmax(r_arr.mean(axis=0)))
@@ -164,6 +165,7 @@ def main() -> None:
     )
     parser.add_argument("--steps", type=int, default=300, help="Gesamttakte")
     parser.add_argument("--warmup", type=int, default=100, help="Warmup-Takte")
+    parser.add_argument("--lag", type=int, default=6, help="Zeit-Lag für Transport-Korrelation")
     parser.add_argument("--seed", type=int, default=42, help="RNG-Seed")
     args = parser.parse_args()
     analyze_genome(
@@ -171,6 +173,7 @@ def main() -> None:
         _make_topology(args.topology),
         steps=args.steps,
         warmup=args.warmup,
+        lag=args.lag,
         seed=args.seed,
     )
 

@@ -93,3 +93,32 @@ Die Ergebnisse legen eine klare Grenze zwischen **Ein-Feld-** und **Mehr-Feld-Mo
      - eine **erweiterte Daten-/Opcode-Struktur** (z. B. `32-Bit`-Wort mit getrennten Teilfeldern für lokale „Ladung/Masse“ und „Spin/Impuls“ sowie niedrigere Hintergrund-Diffusion $\alpha \approx 0.01\text{–}0.02$), ohne die Totalität und lokale Erhaltung zu verletzen.
 3. **Nächster naheliegender Test (vor einer großen Architektur-Änderung):**
    - Prüfen, ob mit niedrigerer Diffusion ($\alpha = 0.02, \beta = 0.005$) und strengerem Transport-Kriterium (`motion` nur positiv bei `shifted_corr > corr_0`) bereits **echte Wander-Solitonen** in der aktuellen 12-Bit-ISA entstehen, oder ob genau dort die Ausdrucksgrenze des Ein-Feld-Modells liegt.
+
+---
+
+## 5. Experiment 3 (2026-11-29) – Strenger Ballistik-Check bei niedriger Diffusion (`soliton_strict`)
+
+### Setup
+- **Hypothese:** Bei niedriger Diffusion ($\alpha = 0.02, \beta = 0.005$) und strengem Transport-Kriterium (`soliton_strict`: `motion = 0`, sobald `shifted_corr <= corr_0`, `lag = 8`) findet die Suche kohärent wandernde Pakete; parallel wird `build_harvester_genome` (`PULL N0`) als Existenzbeweis geprüft.
+- **Skript:** `experiments/evolve_physics.py --mode soliton_strict --topology both --pop 48 --gens 30 --warmup 50 --window 120 --alpha 0.02 --beta 0.005 --seed 101`
+
+### Quantitative Ergebnisse
+
+| Lauf / Check | Gitter (Zellen) | Fit | Struct | Act | Comp | Crit | Motion | `corr_0` | `ShCorr` (`Shift`) | $\max(R)$ |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Evolution (30 Gen.) | `Ring1D(32)` | `0.0000` | `0.809` | `0.903` | `0.974` | `0.000` | `0.000` | `—` | `0.038` (`N1*4`) | `—` |
+| Skalierung | `Ring1D(64)` | `0.0000` | `0.775` | `0.854` | `0.948` | `0.000` | `0.000` | `0.950` | `0.079` (`N1*2`) | `3.764` |
+| Evolution (30 Gen.) | `Tri2D(8x8)` (`64`) | `0.0000` | `0.855` | `0.963` | `0.859` | `0.000` | `0.000` | `—` | `0.145` (`N0*4`) | `—` |
+| Skalierung | `Tri2D(32x32)` (`1024`) | `0.0000` | `0.847` | `0.911` | `0.912` | `0.000` | `0.000` | `0.883` | `0.165` (`N0*1`) | `7.981` |
+| **Referenz: Harvester (`PULL N0`)** | `Ring1D(64)` | **`0.7584`** | `0.510` | `0.820` | `0.710` | `0.917` | **`0.921`** | `0.330` | **`0.937` (`N1*2`)** | `5.010` |
+| **Referenz: Harvester (`PULL N0`)** | `Tri2D(32x32)` | **`0.4282`** | `0.203` | `0.403` | `0.630` | `0.302` | **`0.927`** | `0.223` | **`0.935` (`N3*2`)** | `2.766` |
+
+- **Artefakte:** `experiments/genomes/strict_soliton_ring1d.json`, `experiments/genomes/strict_soliton_tri2d.json`.
+
+### Zentrale Erkenntnisse aus Experiment 3
+1. **Das Modell *kann* echte Wanderwellen in 1D und 2D (`ShCorr = 0.937` / `0.935`):** Bei $\alpha = 0.02, \beta = 0.005$ erzeugt bereits das 16-Befehle-Programm `build_harvester_genome` (`PULL N0` überall) kohärente Dichtewellen, die mit `0,25 Zellen/Takt` über den Torus laufen (`ShCorr = 0.937` in 1D, `0.935` in 2D vs. `corr_0 = 0.330` bzw. `0.223`). Ursache ist das Energy-Clocking: Die leergesaugte Rückseite der Welle verliert Rechenzeit, während die Vorderseite weiter taktet und anzieht.
+2. **Warum die evolutionäre Suche scheiterte (`Fit = 0.0000` über 30 Generationen):** Die harte `0.0`-Klippe in `soliton_strict` (sobald `shifted_corr <= corr_0`) erzeugt eine flache **Fitness-Wüste ohne Gradienten** – alle 1.440 getesteten Zufalls-/Mutations-Genome blieben im stationären Regime (`corr_0 = 0.88–0.95`), sodass die Turnierselektion blind driftete.
+3. **Konsequenz für Physik-Suche & Mehr-Feld-Erweiterung:**
+   - Um ein einzelnes gerichtetes Soliton evolutionär zu finden, braucht es entweder eine glatte Zielfunktion ohne `0`-Klippe (oder Curriculum-Lernen).
+   - Zugleich zeigt der Harvester-Befund die physikalische Grenze des Ein-Feld-Modells: Eine fest verdrahtete `PULL N0`-Welle bewegt sich nur **unidirektional** entlang einer Gitterachse. **Kollidierende Teilchen mit entgegengesetzten Impulsen und Impulserhaltung** erfordern entweder komplexe lokale Richtungs-Zustände (im `12-Bit`-Raum extrem schmales Nadelöhr) oder **explizite Mehr-Feld- / Austausch-Variablen mit eigenem Erhaltungssatz**.
+
