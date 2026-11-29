@@ -1,0 +1,153 @@
+{
+  "game": "capture_go5",
+  "mode": "L1_hom",
+  "num_layers": 1,
+  "is_het": false,
+  "shape": [
+    2,
+    8
+  ],
+  "pop_size": 32,
+  "generations": 80,
+  "ticks_per_move": 6,
+  "seed": 242,
+  "reference_elos": {
+    "random": 1000.0,
+    "heuristic": 1646.8,
+    "alphabeta_d2": 1873.8,
+    "alphabeta_d3": 1873.8
+  },
+  "checkpoints": [
+    {
+      "gen": 1,
+      "elo": 1031.7,
+      "bot_results": {
+        "random": {
+          "wins": 11.0,
+          "draws": 0.0,
+          "losses": 9.0,
+          "games": 20.0,
+          "score_rate": 0.55
+        },
+        "heuristic": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        },
+        "alphabeta_d2": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        },
+        "alphabeta_d3": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        }
+      },
+      "self_fit": 0.886,
+      "time_sec": 10.95
+    },
+    {
+      "gen": 40,
+      "elo": 1031.7,
+      "bot_results": {
+        "random": {
+          "wins": 11.0,
+          "draws": 0.0,
+          "losses": 9.0,
+          "games": 20.0,
+          "score_rate": 0.55
+        },
+        "heuristic": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        },
+        "alphabeta_d2": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        },
+        "alphabeta_d3": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        }
+      },
+      "self_fit": 0.8456,
+      "time_sec": 57.22
+    },
+    {
+      "gen": 80,
+      "elo": 1212.8,
+      "bot_results": {
+        "random": {
+          "wins": 16.0,
+          "draws": 0.0,
+          "losses": 4.0,
+          "games": 20.0,
+          "score_rate": 0.8
+        },
+        "heuristic": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        },
+        "alphabeta_d2": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        },
+        "alphabeta_d3": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        }
+      },
+      "self_fit": 0.8431,
+      "time_sec": 111.23
+    }
+  ],
+  "runtime_sec": 111.23,
+  "genome": [
+    [
+      399,
+      399,
+      2162,
+      621,
+      1637,
+      3867,
+      3370,
+      1111
+    ],
+    [
+      898,
+      2710,
+      2710,
+      912,
+      576,
+      2961,
+      2965,
+      61
+    ]
+  ]
+}

@@ -407,6 +407,52 @@ Um die konkrete Speicher-Mechanik des `83,5 %`-Erfolgs von `L1_hom` auf `tmaze_m
   2. `5×5` / `6×6` *Breakthrough* oder *Mini-Dame* (Alpha-Beta Tiefe `1..4` als Elo-Skala).
   3. `5×5` *Atari-Go / Capture-Go* (Umzingeln & Fangen direkt über lokale Zellnachbarschaft).
 
+---
+
+## 14. Experiment 11 (2026-11-29) – Kompetitive Co-Evolution-Arena (`tictactoe`, `breakthrough5`, `capture_go5`)
+
+### Aufbau & Methodik (`src/board_games.py`, `src/coevolution.py`, `experiments/evolve_arena.py`)
+Umgesetzt in [src/board_games.py](file:///C:/Users/thomas/Projekte/ProveNet/src/board_games.py), [src/coevolution.py](file:///C:/Users/thomas/Projekte/ProveNet/src/coevolution.py), getestet in [tests/test_coevolution.py](file:///C:/Users/thomas/Projekte/ProveNet/tests/test_coevolution.py) und ausgeführt über [experiments/evolve_arena.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/evolve_arena.py):
+
+- **Gitter-Isomorphie (`1 Brettfeld = 1 Gitterzelle`):**
+  - `tictactoe` (`3×3` in `HexGrid2D(4, 4)`, `max_plies = 9`).
+  - `breakthrough5` (`5×5` in `HexGrid2D(6, 6)`, `max_plies = 40`, spielerzentriert gespiegelte kanonische Sicht `rf -> rf - 1`).
+  - `capture_go5` (*Atari-Go / First-Capture* auf `5×5` in `HexGrid2D(6, 6)`, `max_plies = 25`).
+  - Zell-Kodierung: `0 = leer`, `1 = eigener Stein`, `16 = Gegnerstein`, `255 = Brettrand`; Zugauswahl per `argmax` über legale Zielzellen in `L0.o` nach `Ticks = 6`.
+- **Reines Self-Play ohne Bot-Supervision (`Pop = 32`, `Gen = 80`, `seed = 42`):**
+  Jedes Genom spielt je Generation `6` symmetrische Partien gegen Populations-Peers plus bis zu `6` Partien gegen ein **Hall-of-Fame-Archiv** (max. `10` frühere Generationen-Champions, Update alle `10` Generationen).
+- **Externe Kalibrierungs-Leiter (Bradley-Terry-Elo mit Bayes-Prior, verankert auf `Random = 1000.0`):**
+  `10` deterministische Eröffnungen in beiden Farben (`20` Partien je Paar) gegen `random`, `heuristic`, `alphabeta_d2` sowie `perfect` (`tictactoe`) bzw. `alphabeta_d3` (`breakthrough5`, `capture_go5`).
+
+### Kalibrierte Referenz-Bot-Elo-Leiter
+
+| Spiel | `random` | `heuristic` | `alphabeta_d2` | `TopBot` (`perfect` / `alphabeta_d3`) |
+|---|---:|---:|---:|---:|
+| `tictactoe` | `1000.0` | `1423.3` | `1465.0` | `1470.3` (`perfect`) |
+| `breakthrough5` | `1000.0` | `1621.2` | `1879.0` | `2005.8` (`alphabeta_d3`) |
+| `capture_go5` | `1000.0` | `1646.8` | `1873.8` | `1873.8` (`alphabeta_d3`) |
+
+### Co-Evolutions-Ergebnisse (`Gen 1 -> Gen 40 -> Gen 80`, Gesamtlaufzeit `323.42 s`)
+
+| Spiel | Mode | Gen 1 Elo | Gen 40 Elo | Gen 80 Elo | `vs Random` | `vs Heuristic` | `vs AB(d=2)` | `vs TopBot` | Dauer |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `tictactoe` | `L1_hom` | `1131.8` | `1108.9` | `974.7` | `0.47` (`9W-1D-10L`) | `0.05` (`0W-2D-18L`) | `0.03` (`0W-1D-19L`) | `0.05` (`0W-2D-18L`) | `5.2s` |
+| `tictactoe` | `L1_het` | `1027.0` | `1058.2` | **`1141.5`** | **`0.75`** (`14W-2D-4L`) | `0.05` (`0W-2D-18L`) | `0.15` (`0W-6D-14L`) | `0.05` (`0W-2D-18L`) | `5.9s` |
+| `breakthrough5` | `L1_hom` | `1212.9` | `1670.9` | **`1670.9`** | **`1.00`** (`20W-0D-0L`) | **`0.65`** (`13W-0D-7L`) | **`0.05`** (`1W-0D-19L`) | `0.00` (`0W-0D-20L`) | `24.9s` |
+| `breakthrough5` | `L1_het` | `1321.0` | `1529.4` | `1529.4` | **`1.00`** (`20W-0D-0L`) | `0.00` (`0W-0D-20L`) | `0.00` (`0W-0D-20L`) | `0.00` (`0W-0D-20L`) | `18.1s` |
+| `capture_go5` | `L1_hom` | `1031.7` | `1031.7` | **`1212.8`** | **`0.80`** (`16W-0D-4L`) | `0.00` (`0W-0D-20L`) | `0.00` (`0W-0D-20L`) | `0.00` (`0W-0D-20L`) | `111.2s` |
+| `capture_go5` | `L1_het` | `919.5` | `1045.7` | `1181.5` | `0.75` (`15W-0D-5L`) | `0.05` (`1W-0D-19L`) | `0.00` (`0W-0D-20L`) | `0.00` (`0W-0D-20L`) | `112.2s` |
+
+Gespeicherte Champions: `experiments/brains/arena_{L1_hom,L1_het}_{tictactoe,breakthrough5,capture_go5}.json`.
+
+### Erkenntnisse aus Experiment 11
+1. **Durchbruch auf `breakthrough5` (`L1_hom` = `1670.9 Elo`, `+458 Elo` durch reines Self-Play):** Mit nur **16 geteilten 12-Bit-Befehlen** (`24 Bytes`!) schlägt `L1_hom` ohne jemals einen Bot im Training gesehen zu haben sowohl `Random` zu **`100 %` (`20–0`)** als auch den handgebauten 1-Ply-Lookahead `HeuristicBot` (`1621.2 Elo`) zu **`65 %` (`13W–7L`)** und nimmt `AlphaBeta(d=2)` bereits eine Partie ab (`1W–19L`).
+2. **Warum Gewichtsteilung (`L1_hom`) bei Brettspielen dominiert:** Im Gegensatz zu asymmetrischen Schaltkreisen (`sum2_eq`, `forage`) gilt bei *Breakthrough* und *Capture-Go* auf jedem Brettfeld dasselbe lokale Muster-Gesetz – genau hier schlägt `L1_hom` im `16–36×` kleineren Suchraum das heterogene `L1_het` deutlich (`1670.9` vs. `1529.4` auf `breakthrough5`, `1212.8` vs. `1181.5` auf `capture_go5`).
+3. **Wo die aktuellen Grenzen liegen:**
+   - Auf `tictactoe` erfordert perfektes Spiel globale 3-in-a-Reihe-Projektion über 8 Linien (`L1_het` steigt auf `1141.5 Elo`, `75 %` vs. `Random`, `6` Remis gegen `AlphaBeta(d=2)`).
+   - Auf `capture_go5` steigen beide Modi sauber über `Random` (`1000 -> 1212.8` bzw. `1181.5`), erreichen in `80` Generationen / `6` Ticks ohne gezieltes Takt- und Freiheits-Zählen aber noch nicht die taktische Lookahead-Stärke (`1647+`).
+
+
 
 
 

@@ -1,0 +1,153 @@
+{
+  "game": "tictactoe",
+  "mode": "L1_hom",
+  "num_layers": 1,
+  "is_het": false,
+  "shape": [
+    2,
+    8
+  ],
+  "pop_size": 32,
+  "generations": 80,
+  "ticks_per_move": 6,
+  "seed": 42,
+  "reference_elos": {
+    "random": 1000.0,
+    "heuristic": 1423.3,
+    "alphabeta_d2": 1465.0,
+    "perfect": 1470.3
+  },
+  "checkpoints": [
+    {
+      "gen": 1,
+      "elo": 1131.8,
+      "bot_results": {
+        "random": {
+          "wins": 15.0,
+          "draws": 2.0,
+          "losses": 3.0,
+          "games": 20.0,
+          "score_rate": 0.8
+        },
+        "heuristic": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        },
+        "alphabeta_d2": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        },
+        "perfect": {
+          "wins": 0.0,
+          "draws": 2.0,
+          "losses": 18.0,
+          "games": 20.0,
+          "score_rate": 0.05
+        }
+      },
+      "self_fit": 0.8833,
+      "time_sec": 0.27
+    },
+    {
+      "gen": 40,
+      "elo": 1108.9,
+      "bot_results": {
+        "random": {
+          "wins": 14.0,
+          "draws": 1.0,
+          "losses": 5.0,
+          "games": 20.0,
+          "score_rate": 0.725
+        },
+        "heuristic": {
+          "wins": 2.0,
+          "draws": 1.0,
+          "losses": 17.0,
+          "games": 20.0,
+          "score_rate": 0.125
+        },
+        "alphabeta_d2": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        },
+        "perfect": {
+          "wins": 0.0,
+          "draws": 1.0,
+          "losses": 19.0,
+          "games": 20.0,
+          "score_rate": 0.025
+        }
+      },
+      "self_fit": 0.7167,
+      "time_sec": 2.55
+    },
+    {
+      "gen": 80,
+      "elo": 974.7,
+      "bot_results": {
+        "random": {
+          "wins": 9.0,
+          "draws": 1.0,
+          "losses": 10.0,
+          "games": 20.0,
+          "score_rate": 0.475
+        },
+        "heuristic": {
+          "wins": 0.0,
+          "draws": 2.0,
+          "losses": 18.0,
+          "games": 20.0,
+          "score_rate": 0.05
+        },
+        "alphabeta_d2": {
+          "wins": 0.0,
+          "draws": 1.0,
+          "losses": 19.0,
+          "games": 20.0,
+          "score_rate": 0.025
+        },
+        "perfect": {
+          "wins": 0.0,
+          "draws": 2.0,
+          "losses": 18.0,
+          "games": 20.0,
+          "score_rate": 0.05
+        }
+      },
+      "self_fit": 0.8798,
+      "time_sec": 5.19
+    }
+  ],
+  "runtime_sec": 5.19,
+  "genome": [
+    [
+      161,
+      2945,
+      2637,
+      2632,
+      2270,
+      1619,
+      600,
+      3148
+    ],
+    [
+      258,
+      1322,
+      3685,
+      1295,
+      1798,
+      1286,
+      2164,
+      2053
+    ]
+  ]
+}
