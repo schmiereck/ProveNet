@@ -276,6 +276,57 @@ Hinweis zu `autoenc_4to1`: Sowohl bei `L1_het` als auch bei `L2_het` kollabierte
 3. **Konstant-Attraktor- und Engpass-Kollaps ohne Struktur-Anreize:** Unter reiner MAE-Minimierung konvergieren `predict_fib_online` (stark oszillierend durch `mod 256`) und `autoenc_4to1` (`z_uniq = 1/256`) auf sichere Mittelwert-Attraktoren (`~128`, `R² ≈ 0`). Beim Autoencoder verhindert die fehlende Entropie-/Code-Nutzungs-Belohnung auf `z`, dass Encoder und Decoder einen gemeinsamen Code aufbauen.
 4. **Kern-Unterschied zu klassischen NNs:** Eine kontinuierliche Fehlerfunktion im *Output* macht die **Genom-Landschaft eines diskreten 12-Bit-ISA-Rechners nicht glatt** – einzelne Opcode- oder Bit-Mutationen springen diskontinuierlich zwischen Operationen (`ADD`, `XOR`, `SHR`, `MOD`), sodass evolutionäre Suche hier fundamental anders arbeitet als Gradientenabstieg auf differenzierbaren Gewichten.
 
+---
+
+## 10. Experiment 8 (2026-11-29) – Mechanistische Sezierung von `ladder_L1_het_sum2_eq.json` & Vergleich `L1_hom` vs. `L1_het`
+
+### Werkzeuge & Umfang
+Für die kausale Analyse zellulärer Gehirne wurden [src/dissect.py](file:///C:/Users/thomas/Projekte/ProveNet/src/dissect.py), [tests/test_dissect.py](file:///C:/Users/thomas/Projekte/ProveNet/tests/test_dissect.py) und [experiments/dissect_sum2_eq.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/dissect_sum2_eq.py) implementiert (inkl. erschöpfender Prüfung aller `15 × 15 × 29 = 6.525` Eingabetripel von `sum2_eq`). Zusätzlich wurde `L1_hom` (`16` geteilte 12-Bit-Wörter über alle 16 Zellen) über [experiments/evolve_ladder.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/evolve_ladder.py) (`--modes L1_hom --tasks sum2_eq --pop 64 --gens 250 --batch 128 --ticks 12 --seed 42`) gegen `L1_het` (`256` Wörter) verglichen.
+
+### Befunde der Sezierung (`ladder_L1_het_sum2_eq.json`)
+1. **Späte Kipp-Konvergenz über 12 Takte (`Test400`, `seed = 9999`):**
+   - In den Takten `1..11` bleibt Ausgangszelle `15` auf konstant `0/400` (`t = 1..3, 9..11`) bzw. `400/400` (`t = 4..8`) = jeweils `0.5000` Accuracy.
+   - Erst bei **Takt `12`** schlägt `Zelle 15` über `0:3 OR(down, N1)` (`N1(15) = Zelle 8`) auf **`0.9000`** (`360/400`, `pred1 = 224/400`) um.
+2. **Erschöpfende Wahrheitstabelle (`6.525` Tripel):**
+   - `OverallAcc = 0.8095` (`5282/6525`), **`TPR = 0.9289`** (`209/225` Treffer auf echten Summen `T == w0 + w1`), **`TNR = 0.8052`** (`5073/6300`), `BalancedAcc = 0.8671`.
+   - **`P(pred=1)` als Funktion von `diff = T - (w0 + w1)`:**
+     - **Perfekte Paritäts-Trennung:** Über **alle** ungeraden `diff` (`±1, ±3, ±5, ±7` sowie beide Ränder `odd: 0/781` bzw. `0/781`) beträgt `P(pred=1)` exakt **`0.000`**!
+     - **`diff = 0`:** `0.929` (`209/225`).
+     - **Aliasing bei `diff = ±8`:** **`diff = -8 -> 0.931` (`176/189`)** und **`diff = +8 -> 0.921` (`174/189`)**! Gerade Zwischenwerte (`±2, ±4, ±6`) liegen bei `0.176..0.405`; beide Außenbereiche (`|diff| > 8`, gerade) bei `0.411` (`< -8`) und `0.347` (`> +8`).
+   - **Systematische `16` False Negatives (`T == w0 + w1, pred = 0`):** Alle gemeldeten Fälle erfüllen exakt `w0 ≡ 1 (mod 4)` und `w1 ≡ 1 (mod 4)` (z. B. `(1, 1, T=2)`, `(1, 5, T=6)`, …, `(13, 9, T=22)`).
+3. **Kausale Mechanismus-Erklärung (`51 / 256` Befehle nach exaktem Pruning):**
+   - **15 von 16 Zellen aktiv:** Nur `Zelle 3` ist `unused` (gleichzeitiges Stummschalten auf allen `6.525` Tripeln ergibt `Diff = 0.000000`); `0` `const_anchor`-Zellen. Exaktes Pruning ([ladder_L1_het_sum2_eq_pruned.json](file:///C:/Users/thomas/Projekte/ProveNet/experiments/brains/ladder_L1_het_sum2_eq_pruned.json)) reduziert das Programm von `256` auf **`51` Nicht-NOP-Befehle (`19.9 %`)** bei bitgenau identischen `6.525` Ausgaben.
+   - **Wie die Verzweigung entsteht:** In `Zelle 8` entscheidet `0:4 JUMP(~N0)` über den Nachbarwert `N0(8) = Zelle 9` (in Takt `6`/`7`). Weil `JUMP` mit `offset = int16(~Zelle 9)` modulo **`mod_len = 8`** rechnet, landet z. B. `(5, 8, T=13)` (`~Zelle 9 = 0xF743`, `-2237`) und `(1, 1, T=8)` (`~Zelle 9 = 0xF74B`, `-2229`) auf `pc = 7`, überspringt `0:6 ADD(N1, ~N5)` und hält `Zelle 8 = 0xFFFF` (`pred = 1`), während `(5, 8, T=15)` (`~Zelle 9 = 0xF741`, `-2239`) auf `pc = 5` landet, `0:6 ADD` ausführt und `0x0000` (`pred = 0`) liefert. **Die modulare `JUMP % 8`-Arithmetik erklärt das `±8`-Aliasing direkt kausal.**
+4. **Geteiltes vs. individuelles ROM (`L1_hom` vs. `L1_het` auf `sum2_eq`):**
+   - `L1_hom` (`16` Befehle = `24 Bytes` geteilt über alle 16 Zellen) erreicht `Val200 = 0.815`, **`Test400 = 0.810`** (`324/400`, `pred1 = 256/400`, **`z = +12.40`**, `42.07s`) – übertrifft beide Trivial-Baselines (`0.767` / `0.775`), liegt aber `9,0` Prozentpunkte hinter `L1_het` (`0.900`, `z = +16.00`). Artefakt: [ladder_L1_hom_sum2_eq.json](file:///C:/Users/thomas/Projekte/ProveNet/experiments/brains/ladder_L1_hom_sum2_eq.json).
+
+---
+
+## 11. Architektur-Synthese & Verbindungspunkte zu `NetResearch` + Roadmap
+
+Die parallele Einsicht in `C:\Users\thomas\Projekte\NetResearch\` (`README.md`, `STAND.md`, `PHASE_D.md`, `netresearch/spec.py`, `netresearch/models/grid.py`) zeigt sechs unmittelbare strukturelle Brücken zwischen den beiden Plattformen:
+
+1. **Geteilte vs. individuelle Gittermodule (`layer_s` vs. `layer_i` $\leftrightarrow$ `L1_hom` vs. `L1_het`):**
+   - In `NetResearch` erreicht ein geteiltes Modul (`layer_s`, `101k` Param.) dieselbe Leistung wie ein gleich breites individuelles Netz (`layer_iw`, `1879k` Param.), weil jede Zelle einen breiten Zustandsvektor (`52`/`26` Floats) besitzt und orthogonale Teilräume für verschiedene Gitterrollen nutzt (Gradienten-Cosinus ≈ `0`).
+   - In `ProveNet` besitzt jede Zelle nur **ein einzelnes `uint16`-Register `o` (`16 Bit`)** als Ausgangsbreite. Deshalb gewinnt `L1_het` (`0.900`) gegenüber `L1_hom` (`0.810`): Ein geteiltes `16`-Wort-ROM mit nur einem Ausgangswort je Zelle hat weniger Spielraum für rollenspezifisches Multiplexing. Mehrere Zustandswörter bzw. ein lokales Scratchpad je Zelle in `ProveNet` wäre der direkte Test dieser Hypothese.
+2. **Identischer Null-Start-Befund in beiden Systemen:**
+   - Sowohl `NetResearch` (`hier_s`: Null-Initialisierung legte den rekurrenten Pfad still $\rightarrow$ gelöst durch Zufalls-Start) als auch `ProveNet` (Exp. 4: `init_mode="zero"` führte bei `200/200` Zufallsgenomen zur Input-Blindheit $\rightarrow$ gelöst durch deterministisches Nicht-Null-`o_base`) entdeckten unabhängig denselben Symmetrie-Deadlock.
+3. **Plateaus durch fehlende Zwischenziele (`STAND.md` $\leftrightarrow$ Exp. 6):**
+   - In `NetResearch` bricht `match_shift` allein (`0.00`) bei Gittern ab, springt mit Hilfszielen/Curriculum aber auf `0.97–1.00`. Analog bricht in `ProveNet` die Leiter ab `subset_sum2` / `subset_sum3` auf flachen Binärzielen ab $\rightarrow$ explizite Zwischenziele auf definierten Gitterzellen sind ein naheliegender nächster Hebel.
+4. **Modulative Hierarchie statt Opcode-Synthese (`Bus` / `freeze:pcell` $\leftrightarrow$ `L2` in `ProveNet`):**
+   - `NetResearch` nutzt zwischen Modulen/Schichten add, mul, gate, FiLM und lokale Port-Verbindungen (`freeze:pcell`) statt roher Funktionsersetzung. Für `ProveNet` folgt daraus direkt: `L1` sollte nicht `L0`-Opcodes überschreiben müssen, sondern `L0`'s **aktives Modul (`mod`)** oder einen lesbaren **`up`-Datenkanal** modulieren, während `L0` ein eigenes ROM behält.
+5. **Backprop-freies Online-Lernen (`PHASE_D.md`) & gemeinsame Benchmark-Schnittstelle (`spec.py`):**
+   - `NetResearch` Phase D entdeckt per ES eine lokale **Drei-Faktor-Lernregel** (`Eingang × Ausgang × globaler Verlustverlauf ΔS`) für schnelle Zusatzgewichte `F`. Umgekehrt könnte ein schnelles `ProveNet`-Gitter mittelfristig über einen Adapter auf dieselbe `NetResearch`-Schnittstelle (`3×16×16` rein $\rightarrow$ `64` Logits raus) getestet werden.
+6. **Egozentrischer Bezugsrahmen für Welt-Aufgaben (`STAND.md`):**
+   - `NetResearch` zeigt empirisch: Spieler-zentrierte Ausschnitte erreichen `98 %`, feste globale Bilder scheitern fast immer. Für **Embodied Brains** in `ProveNet` sollten Sensoren von Beginn an **agentenzentriert** aufgebaut werden.
+
+### Vorgemerkte nächste Experimente (Prioritäten-Backlog)
+1. **Modulative `L2`-Hierarchie** (`L0` behält eigenes ROM, `L1` steuert Modulwahl / `up`-Port statt roher Opcodes) $\rightarrow$ Test auf `sum2_eq`, `subset_sum2` und Gedächtnisaufgaben.
+2. **Embodied Agenten in Mini-Welt** (agentenzentrierte Sensoren, Chemotaxis $\rightarrow$ T-Maze mit Gedächtnis $\rightarrow$ Co-Evolution in gemeinsamer Arena).
+3. **Zellulärer InfoMax gegen Bottleneck-Kollaps** (`autoenc_4to1` mit Entropie-/Distanz-Term auf `z`).
+4. **Morphogenese / Zellen mit kleinem lokalem Notizblock** (`L1_hom` mit geteiltem Genom + Entwicklungstakten).
+
+
 
 
 

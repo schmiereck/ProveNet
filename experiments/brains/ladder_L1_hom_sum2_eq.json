@@ -1,0 +1,45 @@
+{
+  "mode": "L1_hom",
+  "task": "sum2_eq",
+  "num_layers": 1,
+  "is_het": false,
+  "curriculum": true,
+  "shape": [
+    2,
+    8
+  ],
+  "pop_size": 64,
+  "generations": 250,
+  "batch_size": 128,
+  "ticks": 12,
+  "seed": 42,
+  "val200_acc": 0.815,
+  "test400_acc": 0.81,
+  "test400_pred1": 256,
+  "test400_z": 12.4,
+  "baseline_le_sum": 0.7675,
+  "baseline_parity_lsb": 0.775,
+  "runtime_sec": 42.07,
+  "genome": [
+    [
+      3731,
+      1427,
+      724,
+      1700,
+      1990,
+      3158,
+      158,
+      3544
+    ],
+    [
+      2064,
+      3574,
+      3104,
+      3597,
+      2040,
+      2064,
+      16,
+      2320
+    ]
+  ]
+}

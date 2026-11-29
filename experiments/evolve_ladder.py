@@ -69,8 +69,10 @@ def run_mode(
     base_seed: int,
     use_curriculum: bool,
     brains_dir: Path,
+    tasks: list[str] | None = None,
 ) -> list[dict[str, object]]:
     num_layers, is_het = _parse_mode(mode_name)
+    selected_tasks = list(LADDER_TASKS) if tasks is None else tasks
     n_cells = DEFAULT_BASE_TOPO.num_cells
     num_mods, mod_len = 2, 8
     genome_shape = (
@@ -112,7 +114,8 @@ def run_mode(
         flush=True,
     )
 
-    for rung_idx, task_name in enumerate(LADDER_TASKS):
+    for task_name in selected_tasks:
+        rung_idx = LADDER_TASKS.index(task_name)
         t_rung = time.perf_counter()
         evo_rng = np.random.default_rng(base_seed + 100 * rung_idx + (1 if num_layers == 2 else 0))
         train_rng = np.random.default_rng(base_seed + 1000 + rung_idx)
@@ -275,6 +278,12 @@ def main() -> None:
         default="L1_het,L2_het",
         help="Komma-getrennte Modi aus L1_het,L2_het,L1_hom,L2_hom",
     )
+    parser.add_argument(
+        "--tasks",
+        type=str,
+        default=",".join(LADDER_TASKS),
+        help="Komma-getrennte Aufgaben aus sum2_eq,subset_sum2,subset_sum3,subset_sum4",
+    )
     parser.add_argument("--pop", type=int, default=64)
     parser.add_argument("--gens", type=int, default=250)
     parser.add_argument("--batch", type=int, default=128)
@@ -284,6 +293,11 @@ def main() -> None:
     args = parser.parse_args()
 
     modes = [m.strip() for m in args.modes.split(",") if m.strip()]
+    tasks = [t.strip() for t in args.tasks.split(",") if t.strip()]
+    for t in tasks:
+        if t not in LADDER_TASKS:
+            raise ValueError(f"Unknown task {t!r}; valid: {LADDER_TASKS}")
+
     brains_dir = _PROJECT_ROOT / "experiments" / "brains"
     all_rows: list[dict[str, object]] = []
     t_all = time.perf_counter()
@@ -298,6 +312,7 @@ def main() -> None:
             base_seed=args.seed,
             use_curriculum=not args.no_curriculum,
             brains_dir=brains_dir,
+            tasks=tasks,
         )
         all_rows.extend(rows)
 
