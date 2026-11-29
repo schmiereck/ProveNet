@@ -240,5 +240,42 @@ Lernkurve von `L1_het` auf `sum2_eq` (`ValTop`): `Gen 50: 0.650` $\rightarrow$ `
 Auf ausdrücklichen Benutzerwunsch für den nächsten Schritt vorgemerkt:
 - Kontinuierliche bzw. graduelle Fehlerfunktionen (z. B. MAE/MSE auf numerischer Kompression & Sequenz-Vorhersage wie `compress_4to1` / `predict_fib` und verallgemeinerten Zeitreihen) mit **Rolling Batches**, **`L1_het`**, **Populations-Batching** und **Lexicase / Epsilon-Lexicase Selection** untersuchen – da kontinuierliche Fehlerlandschaften deutlich glattere Fitnessgradienten bieten als binäre `0/1`-NP-Entscheidungsprobleme.
 
+---
+
+## 9. Experiment 7 (2026-11-29) – Kontinuierliche Aufgaben (Filter, Extrapolation, Online-Vorhersage, 4:1-Autoencoder mit Epsilon-Lexicase)
+
+### Versuchsaufbau & Implementierung
+Zur Untersuchung der Analogie zu Neuronalen Netzen auf graduellen 8-Bit-Aufgaben (`0..255`) wurden [src/continuous_tasks.py](file:///C:/Users/thomas/Projekte/ProveNet/src/continuous_tasks.py), [tests/test_continuous_tasks.py](file:///C:/Users/thomas/Projekte/ProveNet/tests/test_continuous_tasks.py) und [experiments/evolve_continuous.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/evolve_continuous.py) aufgebaut:
+
+1. **4 kontinuierliche 8-Bit-Aufgaben:**
+   - `smooth_avg4`: Mittelwert-Tiefpass `floor((w0 + w1 + w2 + w3) / 4)`.
+   - `extrapolate_lin`: Lineare Sequenz-Extrapolation `[x0, x0+d, x0+2d] -> x0+3d` (`x0 in [100, 155]`, `d in [-30, 30]`).
+   - `predict_fib_online`: Rekurrente Online-Vorhersage `s_t = (s_{t-1} + s_{t-2}) mod 256` über `seq_len = 10` (`3` Ticks/Schritt).
+   - `autoenc_4to1`: 4:1-Kompression einer 4-Wort-Rampe über einen `1×8`-Bit-Engpass (`z`) zwischen getrennt evolviertem Encoder und Decoder (`8` Ticks je Stufe).
+2. **Methodik (`Pop = 64`, `Gen = 200`, `Rolling Batch = 64`, `Val200`, ungesehener `Test400`, `seed = 42`):**
+   - Vollständig vektorisierter `ContinuousEvaluator` (`Population × Batch × Zellen`), MAD-basierte `epsilon_lexicase_select` auf dem MAE-Fehler, direkte Selektion nach minimalem `Val200-MAE` ohne Hilfs-Strafen oder Diversitäts-Boni, Vergleich `L1_het` vs. `L2_het`.
+
+### Gemessene Ergebnisse (`Test400`, Gesamtlaufzeit `347.24s`)
+
+| Mode | Task | ValMAE | TestMAE | Test `R²` | Close5 | Spezifische Baseline (MAE / `R²`) | `ConstMAE` | Dauer |
+|---|---|---:|---:|---:|---:|---|---:|---:|
+| `L1_het` | `smooth_avg4` | `27.82` | `28.36` | `+0.070` | `0.140` | `copy_x0` (`53.73` / `-1.999`) | `29.27` | `23.80s` |
+| `L1_het` | `extrapolate_lin` | `21.03` | **`20.86`** | **`+0.800`** | `0.145` | `persist_x2` (`15.14` / `+0.902`) | `47.70` | `23.42s` |
+| `L1_het` | `predict_fib_online` | `63.83` | `64.75` | `-0.012` | `0.043` | `persist_st` (`86.52` / `-1.041`) | `64.41` | `54.42s` |
+| `L1_het` | `autoenc_4to1` | `36.08` | `39.13` | `-0.005` | `0.069` | `mean_only` (`18.39` / `+0.738`) | `38.99` | `32.17s` |
+| `L2_het` | `smooth_avg4` | `29.77` | `29.80` | `-0.031` | `0.113` | `copy_x0` (`53.73` / `-1.999`) | `29.27` | `40.69s` |
+| `L2_het` | `extrapolate_lin` | `22.18` | `23.25` | `+0.693` | `0.165` | `persist_x2` (`15.14` / `+0.902`) | `47.70` | `39.38s` |
+| `L2_het` | `predict_fib_online` | `63.95` | `64.54` | `-0.007` | `0.041` | `persist_st` (`86.52` / `-1.041`) | `64.41` | `80.80s` |
+| `L2_het` | `autoenc_4to1` | `36.38` | `39.42` | `-0.033` | `0.076` | `mean_only` (`18.39` / `+0.738`) | `38.99` | `52.49s` |
+
+Hinweis zu `autoenc_4to1`: Sowohl bei `L1_het` als auch bei `L2_het` kollabierte der Engpass auf **`z_uniq = 1/256`**. Gespeicherte Genome: `experiments/brains/cont_{L1_het,L2_het}_{smooth_avg4,extrapolate_lin,predict_fib_online,autoenc_4to1}.json`.
+
+### Ehrliche wissenschaftliche Einordnung (Kontrast zu Neuronalen Netzen)
+1. **Kein Overfitting durch Rolling Batches:** `ValMAE` und `TestMAE` liegen auf allen 8 Läufen eng beieinander (`z. B. extrapolate_lin: 21.03 -> 20.86`, `smooth_avg4: 27.82 -> 28.36`).
+2. **Echte Signalverfolgung bei linearer Struktur (`extrapolate_lin`), aber hinter Persistenz:** Sowohl `L1_het` (`TestMAE = 20.86`, `R² = +0.800`) als auch `L2_het` (`TestMAE = 23.25`, `R² = +0.693`) schlagen die konstante Mittelwert-Baseline (`MAE = 47.70`) massiv und lernen, dem korrelierten Eingabesignal zu folgen – bleiben in 200 Generationen aber noch hinter der direkten Persistenz-Baseline (`persist_x2`: `MAE = 15.14`, `R² = +0.902`) zurück.
+3. **Konstant-Attraktor- und Engpass-Kollaps ohne Struktur-Anreize:** Unter reiner MAE-Minimierung konvergieren `predict_fib_online` (stark oszillierend durch `mod 256`) und `autoenc_4to1` (`z_uniq = 1/256`) auf sichere Mittelwert-Attraktoren (`~128`, `R² ≈ 0`). Beim Autoencoder verhindert die fehlende Entropie-/Code-Nutzungs-Belohnung auf `z`, dass Encoder und Decoder einen gemeinsamen Code aufbauen.
+4. **Kern-Unterschied zu klassischen NNs:** Eine kontinuierliche Fehlerfunktion im *Output* macht die **Genom-Landschaft eines diskreten 12-Bit-ISA-Rechners nicht glatt** – einzelne Opcode- oder Bit-Mutationen springen diskontinuierlich zwischen Operationen (`ADD`, `XOR`, `SHR`, `MOD`), sodass evolutionäre Suche hier fundamental anders arbeitet als Gradientenabstieg auf differenzierbaren Gewichten.
+
+
 
 
