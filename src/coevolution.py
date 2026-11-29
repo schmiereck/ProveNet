@@ -100,10 +100,14 @@ class BatchedArenaEvaluator:
         board: np.ndarray,
         player: int,
         ticks_per_move: int = 6,
+        tie_mode: str = "first",
+        rng: np.random.Generator | None = None,
     ) -> tuple[int, ...] | None:
         grid = encode_canonical_grid(self.game_name, board, player)[None, :]
         o_out = self._run_grids([genome], grid, ticks_per_move)[0]
-        return select_genome_move(self.game_name, board, player, o_out)
+        return select_genome_move(
+            self.game_name, board, player, o_out, tie_mode=tie_mode, rng=rng
+        )
 
     def play_batch(
         self,
@@ -111,6 +115,8 @@ class BatchedArenaEvaluator:
         p2_genomes: Sequence[np.ndarray],
         openings: Sequence[tuple[np.ndarray, int]],
         ticks_per_move: int = 6,
+        tie_mode: str = "first",
+        rng: np.random.Generator | None = None,
     ) -> tuple[list[int], list[int]]:
         """Spielt `len(openings)` Partien parallel Zug für Zug bis zum Spielende."""
         m = len(openings)
@@ -144,7 +150,12 @@ class BatchedArenaEvaluator:
 
             for k, g_idx in enumerate(active_idx):
                 mv = select_genome_move(
-                    self.game_name, boards[g_idx], players[g_idx], o_mat[k]
+                    self.game_name,
+                    boards[g_idx],
+                    players[g_idx],
+                    o_mat[k],
+                    tie_mode=tie_mode,
+                    rng=rng,
                 )
                 if mv is None:
                     done[g_idx] = True
@@ -234,6 +245,7 @@ def evaluate_against_bots(
     num_layers: int = 1,
     ticks_per_move: int = 6,
     seed: int = 0,
+    tie_mode: str = "first",
 ) -> dict[str, dict[str, float]]:
     """Misst ein Genom gegen alle Referenz-Bots über alle Eröffnungen in beiden Farben."""
     ev = (
@@ -261,7 +273,12 @@ def evaluate_against_bots(
                         break
                     if player == genome_color:
                         mv = ev.select_single_move(
-                            genome, board, player, ticks_per_move=ticks_per_move
+                            genome,
+                            board,
+                            player,
+                            ticks_per_move=ticks_per_move,
+                            tie_mode=tie_mode,
+                            rng=rng,
                         )
                         assert mv is not None
                     else:
@@ -328,6 +345,7 @@ def render_board_game_ascii(
     num_layers: int = 1,
     ticks_per_move: int = 6,
     seed: int = 99,
+    tie_mode: str = "first",
 ) -> str:
     """Spielt eine Demonstrations-Partie und rendert Anfangs- und Endbrett als ASCII."""
     ev = BatchedArenaEvaluator(game_name, num_layers=num_layers)
@@ -344,7 +362,9 @@ def render_board_game_ascii(
             done = True
             break
         if player == genome_color:
-            mv = ev.select_single_move(genome, board, player, ticks_per_move)
+            mv = ev.select_single_move(
+                genome, board, player, ticks_per_move, tie_mode=tie_mode, rng=rng
+            )
             assert mv is not None
         else:
             mv = bot.select_move(game_name, board, player, rng)
@@ -386,6 +406,7 @@ def co_evolve_game(
     bot_names: list[str],
     openings: Sequence[tuple[np.ndarray, int]],
     num_layers: int = 1,
+    tie_mode: str = "first",
 ) -> dict[str, object]:
     """Reine kompetitive Self-Play-Co-Evolution mit Hall-of-Fame & externer Elo-Messung."""
     t0 = time.perf_counter()
@@ -454,7 +475,7 @@ def co_evolve_game(
                 meta.append((False, i, -1))  # Genome i is P2
 
         winners, plies = evaluator.play_batch(
-            p1_list, p2_list, op_list, ticks_per_move=ticks_per_move
+            p1_list, p2_list, op_list, ticks_per_move=ticks_per_move, tie_mode=tie_mode, rng=rng
         )
 
         score_sum = np.zeros(pop_size, dtype=np.float64)
@@ -522,7 +543,9 @@ def co_evolve_game(
                             c_op.append(op)
                             c_owner.append(ci_pos)
                             c_col.append(-1)
-                cw, _ = evaluator.play_batch(c_p1, c_p2, c_op, ticks_per_move)
+                cw, _ = evaluator.play_batch(
+                    c_p1, c_p2, c_op, ticks_per_move, tie_mode=tie_mode, rng=rng
+                )
                 c_scores = np.zeros(len(cand_idx), dtype=np.float64)
                 for gi, ow in enumerate(c_owner):
                     if cw[gi] == c_col[gi]:
@@ -540,6 +563,7 @@ def co_evolve_game(
                 num_layers=num_layers,
                 ticks_per_move=ticks_per_move,
                 seed=seed + gen,
+                tie_mode=tie_mode,
             )
             elo = elo_on_calibrated_ruler(bot_res, base_pts, base_gms, bot_names)
             checkpoints.append(

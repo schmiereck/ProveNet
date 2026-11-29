@@ -452,6 +452,35 @@ Gespeicherte Champions: `experiments/brains/arena_{L1_hom,L1_het}_{tictactoe,bre
    - Auf `tictactoe` erfordert perfektes Spiel globale 3-in-a-Reihe-Projektion über 8 Linien (`L1_het` steigt auf `1141.5 Elo`, `75 %` vs. `Random`, `6` Remis gegen `AlphaBeta(d=2)`).
    - Auf `capture_go5` steigen beide Modi sauber über `Random` (`1000 -> 1212.8` bzw. `1181.5`), erreichen in `80` Generationen / `6` Ticks ohne gezieltes Takt- und Freiheits-Zählen aber noch nicht die taktische Lookahead-Stärke (`1647+`).
 
+---
+
+## 15. Experiment 12 (2026-11-29) – Mechanistische Sezierung von `arena_L1_hom_breakthrough5.json` (`1670.9 Elo`), Tie-Break-Ablation & De-Biased Co-Evolution
+
+### Werkzeuge & Ziel
+Um aufzuklären, wie ein geteiltes `16`-Wort-ROM `HeuristicBot` (`1621.2 Elo`) schlagen konnte und welchen Anteil die deterministische Zugreihenfolge (`rf = 1..4`) dabei hatte, wurden `tie_mode` (`"first"`, `"random"`, `"back_first"`) in [src/board_games.py](file:///C:/Users/thomas/Projekte/ProveNet/src/board_games.py) und [src/coevolution.py](file:///C:/Users/thomas/Projekte/ProveNet/src/coevolution.py) ergänzt sowie `trace_board_evaluation`, `prune_arena_genome_exact` ([src/dissect.py](file:///C:/Users/thomas/Projekte/ProveNet/src/dissect.py)) und [experiments/dissect_breakthrough.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/dissect_breakthrough.py) erstellt.
+
+### Befunde der Sezierung (`88.22 s`)
+1. **Exaktes Befehls-Pruning (`2 / 16` Befehle = `3 Bytes` aktive Logik):**
+   Auf allen `583` einzigartigen Zuständen aus `80` Turnierpartien reduziert sich der Champion verlustfrei (bitgenau identische W/D/L `20W-0L`, `13W-7L`, `1W-19L`, `0W-20L`) auf genau **2 aktive Instruktionen** ([arena_L1_hom_breakthrough5_pruned.json](file:///C:/Users/thomas/Projekte/ProveNet/experiments/brains/arena_L1_hom_breakthrough5_pruned.json)):
+   - `Mod 0: 3:SET_ONE | 5:OR(o, down)` (alle übrigen `14` Slots `NOP`, `Mod 1` ungenutzt).
+   - **Mechanismus (`Capture-First`):** Takt `4` (`SET_ONE`) setzt jedes Brettfeld auf `o = 1`; Takt `6` (`OR(o, down)`) verknüpft mit dem Feldinhalt: leeres Feld (`0`) $\rightarrow$ `1`, eigenes Feld (`1`) $\rightarrow$ `1`, **Gegnerfeld (`16`) $\rightarrow$ `17`**. Schlagzüge erhalten damit einheitlich Score `17`, alle ruhigen Züge einheitlich Score `1`.
+2. **Taktische Analyse gegen `HeuristicBot` (`13W–7L`):**
+   - `ProveNet` gewinnt **`4/10`** als `P1 (Nord)` und **`9/10`** als `P2 (Süd)` bei annähernd gleicher Partielänge (`21.1` vs. `21.6` Plies), schlägt aber spürbar aggressiver (**`6.15`** eigene Schläge vs. `4.90` beim `HeuristicBot` im Mittel).
+3. **3-Wege Tie-Break-Ablation auf dem geprunten `2`-Befehle-Champion (`10` Eröffnungen × `2` Farben):**
+
+| `tie_mode` | Kalibrierte Elo | `vs Random` | `vs Heuristic` | `vs AB(d=2)` | `vs AB(d=3)` |
+|---|---:|---:|---:|---:|---:|
+| `first` (Frontreihe `rf=1..4`) | **`1670.9`** | `1.00` (`20–0`) | **`0.65`** (`13–7`) | `0.05` (`1–19`) | `0.00` (`0–20`) |
+| `random` (rein zufällig bei Gleichstand) | `1640.8` | `1.00` (`20–0`) | `0.45` (`9–11`) | `0.15` (`3–17`) | `0.00` (`0–20`) |
+| `back_first` (Rückreihe `rf=4..1`) | `1665.8` | `1.00` (`20–0`) | `0.45` (`9–11`) | **`0.30`** (`6–14`) | `0.00` (`0–20`) |
+
+   - **Ehrliche Einordnung des Tie-Break-Effekts:** Der Löwenanteil des Elo-Gewinns (`1000 -> 1640.8 Elo`) stammt **echt und allein aus dem evolvierten `Capture-First`-Schaltkreis** (`17` vs. `1`), nicht aus der Zugreihenfolge. Die `first`-Reihenfolge addiert speziell gegen `HeuristicBot` `+30 Elo` (`0.45 -> 0.65`), während umgekehrt `back_first` (kompakte Rückreihen-Verteidigung) gegen `AlphaBeta(d=2)` bis auf **`0.30` (`6W–14L`)** steigt!
+4. **De-Biased Co-Evolution-Kontrolle (`tie_mode="random"` im Self-Play & Test, `Pop = 32`, `Gen = 80`):**
+   - **`L1_hom` (`tie_mode="random"`, `36.0s`):** `Gen 1: 1529.4 -> Gen 40: 1556.8 -> Gen 80: 1561.1 Elo` — schlägt im Kopf-an-Kopf-Vergleich **`Random` (`0.95`, `19–1`)**, **`HeuristicBot` sogar zu `0.70` (`14W–6L`)**, `AB(d=2)` zu `0.05` (`1–19`) **und nimmt selbst `AlphaBeta(d=3)` (`2005.8 Elo`) einen Sieg ab (`0.05`, `1–19`)!** Das Ausgangsgitter (`0:ROR(~o,~N4) | 1:SET_ONE | 2:ADD(~N1,~N2) | 3:AND(N4,down)`) separiert erneut sauber **Gegnerfelder (`16`) vs. leer/eigen (`0`)** – reine Co-Evolution findet `Capture-First` also auch dann verlässlich, wenn kein `rf=1..4`-Tie-Break-Bias existiert. Artefakt: [arena_randtie_L1_hom_breakthrough5.json](file:///C:/Users/thomas/Projekte/ProveNet/experiments/brains/arena_randtie_L1_hom_breakthrough5.json).
+   - **`L1_het` (`tie_mode="random"`, `18.6s`):** `1529.4 Elo` (`1.00` vs. `Random`, `0.00` gegen Bots), [arena_randtie_L1_het_breakthrough5.json](file:///C:/Users/thomas/Projekte/ProveNet/experiments/brains/arena_randtie_L1_het_breakthrough5.json).
+   - **Offenes Potenzial:** Ein mehrstufiger Positions-Gradient (z. B. gegnerische Grundlinie `r = 0` höher bewerten als `r = 3`) entstand in `80` Generationen noch nicht; eine Kopplung mit gezielter Rand-Wellen-Ausbreitung (`CELL_EDGE = 255`) oder 1-Ply-Selbstbewertung wäre der nächste natürliche Schritt in Richtung `AlphaBeta(d=2, 3)`.
+
+
 
 
 

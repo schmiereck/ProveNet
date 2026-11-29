@@ -2,15 +2,18 @@
 
 import numpy as np
 
+from src.board_games import select_genome_move
 from src.dissect import (
     ablate_cells,
     build_custom_tmaze_batch,
     build_exhaustive_sum2_eq,
+    prune_arena_genome_exact,
     prune_genome_exact,
     prune_world_genome_exact,
     rollout_world_trace,
     run_brain,
     run_tmaze_memory_transplant,
+    trace_board_evaluation,
     trace_instance,
 )
 from src.isa import Op, Src, encode_instruction
@@ -128,3 +131,49 @@ def test_tmaze_dissect_prune_and_transplant() -> None:
             straight, start_r=6, transplant_after_step=1, mode="all"
         )
         assert res_all["final_pos"] == tr_don[-1]["pos_after"]
+
+
+def test_breakthrough_tie_modes_and_arena_prune() -> None:
+    # Konstruiere 5x5 Breakthrough-Brett mit freien Bauern auf rf=1 und rf=3
+    board = np.zeros((5, 5), dtype=np.int8)
+    board[1, 1] = np.int8(1)
+    board[3, 3] = np.int8(1)
+    board[0, 4] = np.int8(-1)
+
+    uniform_o = np.full(36, 10, dtype=np.uint16)
+    mv_first = select_genome_move(
+        "breakthrough5", board, 1, uniform_o, tie_mode="first"
+    )
+    mv_back = select_genome_move(
+        "breakthrough5", board, 1, uniform_o, tie_mode="back_first"
+    )
+    assert mv_first is not None and mv_first[0] == 1
+    assert mv_back is not None and mv_back[0] == 3
+
+    rng = np.random.default_rng(12)
+    rand_rows = {
+        select_genome_move(
+            "breakthrough5", board, 1, uniform_o, tie_mode="random", rng=rng
+        )[0]  # type: ignore[index]
+        for _ in range(30)
+    }
+    assert rand_rows == {1, 3}
+
+    # Trace & exaktes Arena-Pruning
+    rng_g = np.random.default_rng(34)
+    genome = rng_g.integers(0, 4096, size=(2, 8), dtype=np.uint16)
+    tr = trace_board_evaluation(genome, "breakthrough5", board, 1, ticks_per_move=6)
+    assert len(tr) == 6
+    assert tr[-1]["o_grid"].shape == (6, 6)  # type: ignore[union-attr]
+
+    states = [(board, 1), (board, -1)]
+    pruned, nnz = prune_arena_genome_exact(
+        genome, "breakthrough5", states, num_layers=1, ticks_per_move=6
+    )
+    assert nnz <= 16
+    for b, p in states:
+        t_orig = trace_board_evaluation(genome, "breakthrough5", b, p, ticks_per_move=6)
+        t_pruned = trace_board_evaluation(pruned, "breakthrough5", b, p, ticks_per_move=6)
+        mv_o = select_genome_move("breakthrough5", b, p, t_orig[-1]["o_grid"].ravel())  # type: ignore[union-attr]
+        mv_p = select_genome_move("breakthrough5", b, p, t_pruned[-1]["o_grid"].ravel())  # type: ignore[union-attr]
+        assert mv_o == mv_p

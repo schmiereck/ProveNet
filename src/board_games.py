@@ -194,35 +194,47 @@ def legal_moves(
 
 
 def select_genome_move(
-    game_name: str, board: np.ndarray, player: int, o_row: np.ndarray
+    game_name: str,
+    board: np.ndarray,
+    player: int,
+    o_row: np.ndarray,
+    tie_mode: str = "first",
+    rng: np.random.Generator | None = None,
 ) -> tuple[int, ...] | None:
     """Wählt anhand von L0.o den höchstbewerteten legalen Zug."""
+    if tie_mode not in ("first", "back_first", "random"):
+        raise ValueError(
+            f"tie_mode must be 'first', 'back_first', or 'random', got {tie_mode!r}"
+        )
     moves = legal_moves(game_name, board, player)
     if not moves:
         return None
     spec = get_game_spec(game_name)
     g = spec.grid_size
 
-    best_move = moves[0]
-    best_score = -1
-    if game_name == "breakthrough5":
-        for mv in moves:
+    def _score_move(mv: tuple[int, ...]) -> int:
+        if game_name == "breakthrough5":
             rf, cf, rt, ct = mv
-            if player == -1:
-                rf_c, rt_c = 4 - rf, 4 - rt
-            else:
-                rf_c, rt_c = rf, rt
-            score = int(o_row[rt_c * g + ct]) + (int(o_row[rf_c * g + cf]) >> 2)
-            if score > best_score:
-                best_score = score
-                best_move = mv
-    else:
-        for mv in moves:
-            r, c = mv
-            score = int(o_row[r * g + c])
-            if score > best_score:
-                best_score = score
-                best_move = mv
+            rf_c, rt_c = (4 - rf, 4 - rt) if player == -1 else (rf, rt)
+            return int(o_row[rt_c * g + ct]) + (int(o_row[rf_c * g + cf]) >> 2)
+        r, c = mv
+        return int(o_row[r * g + c])
+
+    if tie_mode == "random":
+        scored = [(_score_move(mv), mv) for mv in moves]
+        max_score = max(sc for sc, _ in scored)
+        tied = [mv for sc, mv in scored if sc == max_score]
+        active_rng = np.random.default_rng(0) if rng is None else rng
+        return tied[int(active_rng.integers(0, len(tied)))]
+
+    ordered_moves = moves if tie_mode == "first" else list(reversed(moves))
+    best_move = ordered_moves[0]
+    best_score = -1
+    for mv in ordered_moves:
+        score = _score_move(mv)
+        if score > best_score:
+            best_score = score
+            best_move = mv
     return best_move
 
 

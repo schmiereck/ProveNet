@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from src.board_games import encode_canonical_grid, get_game_spec, select_genome_move
+from src.coevolution import BatchedArenaEvaluator
 from src.isa import disassemble_instruction
 from src.ladder_tasks import DEFAULT_BASE_TOPO
 from src.mini_world import WorldBatch, _compute_sensors, _step_physics
@@ -601,3 +603,79 @@ def run_tmaze_memory_transplant(
         "went_right": final_pos == (1, 7),
         "steps": steps_taken,
     }
+
+
+def trace_board_evaluation(
+    genome: np.ndarray,
+    game_name: str,
+    board: np.ndarray,
+    player: int,
+    num_layers: int = 1,
+    ticks_per_move: int = 6,
+) -> list[dict[str, object]]:
+    """Protokolliert Takt für Takt die L0.o- und cond-Felder während einer Zugbewertung."""
+    spec = get_game_spec(game_name)
+    g = spec.grid_size
+    stack = _make_single_world_stack(genome, spec.topo, num_layers)
+    i_down = encode_canonical_grid(game_name, board, player)
+
+    assert stack.pc is not None and stack.mod is not None and stack.memory is not None
+    trace: list[dict[str, object]] = []
+    for tick in range(1, ticks_per_move + 1):
+        pc_in = int(stack.pc[0])
+        mod_in = int(stack.mod[0])
+        instr_0 = disassemble_instruction(int(stack.memory[0, mod_in, pc_in]))
+        stack.step(i_down_bottom=i_down)
+        trace.append(
+            {
+                "tick": tick,
+                "pc_in": pc_in,
+                "mod_in": mod_in,
+                "instr_0": instr_0,
+                "o_grid": stack.o[0].reshape(g, g).copy(),
+                "cond_grid": stack.cond[0].reshape(g, g).copy(),
+            }
+        )
+    return trace
+
+
+def prune_arena_genome_exact(
+    genome: np.ndarray,
+    game_name: str,
+    states: list[tuple[np.ndarray, int]],
+    num_layers: int = 1,
+    ticks_per_move: int = 6,
+) -> tuple[np.ndarray, int]:
+    """Entfernt Befehle (Op.NOP=0), ohne einen Zug auf allen besuchten Zuständen zu ändern."""
+    pruned = np.array(genome, dtype=np.uint16, copy=True) & np.uint16(0x0FFF)
+    if not states:
+        return pruned, int(np.count_nonzero(pruned))
+
+    ev = BatchedArenaEvaluator(
+        game_name,
+        num_layers=num_layers,
+        num_mods=int(pruned.shape[-2]),
+        mod_len=int(pruned.shape[-1]),
+    )
+    grids_batch = np.stack(
+        [encode_canonical_grid(game_name, b, p) for b, p in states], axis=0
+    )
+    n_states = len(states)
+
+    def _moves_for(g_arr: np.ndarray) -> list[tuple[int, ...] | None]:
+        o_mat = ev._run_grids([g_arr] * n_states, grids_batch, ticks_per_move)
+        return [
+            select_genome_move(game_name, b, p, o_mat[k], tie_mode="first")
+            for k, (b, p) in enumerate(states)
+        ]
+
+    base_moves = _moves_for(pruned)
+    for idx in np.ndindex(pruned.shape):
+        old_word = int(pruned[idx])
+        if old_word == 0:
+            continue
+        pruned[idx] = np.uint16(0)
+        if _moves_for(pruned) != base_moves:
+            pruned[idx] = np.uint16(old_word)
+
+    return pruned, int(np.count_nonzero(pruned))

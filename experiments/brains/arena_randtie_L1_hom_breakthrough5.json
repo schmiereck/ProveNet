@@ -1,0 +1,138 @@
+{
+  "game": "breakthrough5",
+  "mode": "L1_hom",
+  "tie_mode": "random",
+  "checkpoints": [
+    {
+      "gen": 1,
+      "elo": 1529.4,
+      "bot_results": {
+        "random": {
+          "wins": 20.0,
+          "draws": 0.0,
+          "losses": 0.0,
+          "games": 20.0,
+          "score_rate": 1.0
+        },
+        "heuristic": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        },
+        "alphabeta_d2": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        },
+        "alphabeta_d3": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        }
+      },
+      "self_fit": 1.0164,
+      "time_sec": 3.35
+    },
+    {
+      "gen": 40,
+      "elo": 1556.8,
+      "bot_results": {
+        "random": {
+          "wins": 19.0,
+          "draws": 0.0,
+          "losses": 1.0,
+          "games": 20.0,
+          "score_rate": 0.95
+        },
+        "heuristic": {
+          "wins": 13.0,
+          "draws": 0.0,
+          "losses": 7.0,
+          "games": 20.0,
+          "score_rate": 0.65
+        },
+        "alphabeta_d2": {
+          "wins": 2.0,
+          "draws": 0.0,
+          "losses": 18.0,
+          "games": 20.0,
+          "score_rate": 0.1
+        },
+        "alphabeta_d3": {
+          "wins": 1.0,
+          "draws": 0.0,
+          "losses": 19.0,
+          "games": 20.0,
+          "score_rate": 0.05
+        }
+      },
+      "self_fit": 0.8452,
+      "time_sec": 17.69
+    },
+    {
+      "gen": 80,
+      "elo": 1561.1,
+      "bot_results": {
+        "random": {
+          "wins": 19.0,
+          "draws": 0.0,
+          "losses": 1.0,
+          "games": 20.0,
+          "score_rate": 0.95
+        },
+        "heuristic": {
+          "wins": 14.0,
+          "draws": 0.0,
+          "losses": 6.0,
+          "games": 20.0,
+          "score_rate": 0.7
+        },
+        "alphabeta_d2": {
+          "wins": 1.0,
+          "draws": 0.0,
+          "losses": 19.0,
+          "games": 20.0,
+          "score_rate": 0.05
+        },
+        "alphabeta_d3": {
+          "wins": 1.0,
+          "draws": 0.0,
+          "losses": 19.0,
+          "games": 20.0,
+          "score_rate": 0.05
+        }
+      },
+      "self_fit": 0.8457,
+      "time_sec": 36.01
+    }
+  ],
+  "runtime_sec": 36.01,
+  "genome": [
+    [
+      3720,
+      2361,
+      3252,
+      353,
+      1083,
+      3898,
+      3419,
+      650
+    ],
+    [
+      3474,
+      158,
+      148,
+      3732,
+      2521,
+      3817,
+      539,
+      153
+    ]
+  ]
+}
