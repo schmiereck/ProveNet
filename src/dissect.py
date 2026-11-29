@@ -615,7 +615,7 @@ def trace_board_evaluation(
 ) -> list[dict[str, object]]:
     """Protokolliert Takt für Takt die L0.o- und cond-Felder während einer Zugbewertung."""
     spec = get_game_spec(game_name)
-    g = spec.grid_size
+    h, w = spec.topo.height, spec.topo.width
     stack = _make_single_world_stack(genome, spec.topo, num_layers)
     i_down = encode_canonical_grid(game_name, board, player)
 
@@ -632,8 +632,8 @@ def trace_board_evaluation(
                 "pc_in": pc_in,
                 "mod_in": mod_in,
                 "instr_0": instr_0,
-                "o_grid": stack.o[0].reshape(g, g).copy(),
-                "cond_grid": stack.cond[0].reshape(g, g).copy(),
+                "o_grid": stack.o[0].reshape(h, w).copy(),
+                "cond_grid": stack.cond[0].reshape(h, w).copy(),
             }
         )
     return trace

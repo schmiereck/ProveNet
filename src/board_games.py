@@ -9,12 +9,27 @@ import numpy as np
 
 from src.topology import HexGrid2D, Topology
 
-ARENA_GAMES: tuple[str, ...] = ("tictactoe", "breakthrough5", "capture_go5")
+ARENA_GAMES: tuple[str, ...] = (
+    "tictactoe",
+    "breakthrough5",
+    "capture_go5",
+    "checkers6",
+)
 
 CELL_EMPTY = np.uint16(0)
 CELL_OWN = np.uint16(1)
+CELL_OWN_KING = np.uint16(3)
 CELL_OPP = np.uint16(16)
+CELL_OPP_KING = np.uint16(48)
+CELL_GOAL_EDGE = np.uint16(128)
 CELL_EDGE = np.uint16(255)
+
+CHECKERS_DARK_SQUARES: tuple[tuple[int, int], ...] = tuple(
+    (r, c) for r in range(6) for c in range(6) if (r + c) % 2 == 0
+)
+CHECKERS_DARK_CELL_INDICES: tuple[int, ...] = tuple(
+    r * 4 + (c // 2) for r, c in CHECKERS_DARK_SQUARES
+)
 
 
 @dataclass(frozen=True)
@@ -32,7 +47,18 @@ _SPECS: dict[str, GameSpec] = {
     "tictactoe": GameSpec("tictactoe", 3, 4, 9, HexGrid2D(4, 4)),
     "breakthrough5": GameSpec("breakthrough5", 5, 6, 40, HexGrid2D(6, 6)),
     "capture_go5": GameSpec("capture_go5", 5, 6, 25, HexGrid2D(6, 6)),
+    "checkers6": GameSpec("checkers6", 6, 4, 80, HexGrid2D(4, 8)),
 }
+
+
+def playable_cell_indices(game_name: str) -> tuple[int, ...]:
+    """Liefert die Zellindizes der bespielbaren Brettfelder in HexGrid2D-Reihenfolge."""
+    if game_name == "checkers6":
+        return CHECKERS_DARK_CELL_INDICES
+    spec = get_game_spec(game_name)
+    w = spec.topo.width
+    n_b = spec.board_size
+    return tuple(r * w + c for r in range(n_b) for c in range(n_b))
 
 
 def get_game_spec(game_name: str) -> GameSpec:
@@ -48,6 +74,12 @@ def initial_board(game_name: str) -> np.ndarray:
     if game_name == "breakthrough5":
         board[3:5, :] = np.int8(1)
         board[0:2, :] = np.int8(-1)
+    elif game_name == "checkers6":
+        for r, c in CHECKERS_DARK_SQUARES:
+            if r <= 1:
+                board[r, c] = np.int8(-1)
+            elif r >= 4:
+                board[r, c] = np.int8(1)
     return board
 
 
@@ -55,24 +87,87 @@ def canonical_view(game_name: str, board: np.ndarray, player: int) -> np.ndarray
     """Liefert die spielerzentrierte Brettansicht (+1 = am Zug, -1 = Gegner)."""
     if game_name == "breakthrough5":
         return board.copy() if player == 1 else (-board[::-1, :]).copy()
+    if game_name == "checkers6":
+        return board.copy() if player == 1 else (-board[::-1, ::-1]).copy()
     return (board * np.int8(player)).copy()
 
 
 def encode_canonical_grid(
     game_name: str, board: np.ndarray, player: int
 ) -> np.ndarray:
-    """Kodiert das Brett auf das Gitter (leer=0, eigen=1, gegner=16, Rand=255)."""
+    """Kodiert das Brett auf das Gitter (leer=0, eigen=1/3, gegner=16/48, Rand=255/128)."""
     spec = get_game_spec(game_name)
-    g = spec.grid_size
+    h, w = spec.topo.height, spec.topo.width
     n_b = spec.board_size
     canon = canonical_view(game_name, board, player)
 
-    grid = np.full((g, g), CELL_EDGE, dtype=np.uint16)
+    if game_name == "checkers6":
+        grid = np.full((h, w), CELL_EDGE, dtype=np.uint16)
+        # Zeile 7 liegt zyklisch (r=0 - 1 mod 8) direkt vor der gegnerischen Grundreihe
+        grid[7, :] = CELL_GOAL_EDGE
+        for r, c in CHECKERS_DARK_SQUARES:
+            v = int(canon[r, c])
+            if v == 1:
+                val = CELL_OWN
+            elif v == 2:
+                val = CELL_OWN_KING
+            elif v == -1:
+                val = CELL_OPP
+            elif v == -2:
+                val = CELL_OPP_KING
+            else:
+                val = CELL_EMPTY
+            grid[r, c // 2] = val
+        return grid.ravel()
+
+    grid = np.full((h, w), CELL_EDGE, dtype=np.uint16)
     sub = np.zeros((n_b, n_b), dtype=np.uint16)
     sub[canon == 1] = CELL_OWN
     sub[canon == -1] = CELL_OPP
     grid[:n_b, :n_b] = sub
     return grid.ravel()
+
+
+def _checkers_jumps_from(
+    board: np.ndarray,
+    r: int,
+    c: int,
+    player: int,
+    piece_val: int,
+    prefix: tuple[tuple[int, int], ...],
+) -> list[tuple[tuple[int, int], ...]]:
+    """Findet alle maximalen Schlagketten ab (r, c) für `checkers6`."""
+    dirs = (
+        ((-1, -1), (-1, 1), (1, -1), (1, 1))
+        if abs(piece_val) == 2
+        else ((-player, -1), (-player, 1))
+    )
+    chains: list[tuple[tuple[int, int], ...]] = []
+    for dr, dc in dirs:
+        mr, mc = r + dr, c + dc
+        lr, lc = r + 2 * dr, c + 2 * dc
+        if not (0 <= lr < 6 and 0 <= lc < 6):
+            continue
+        if int(board[mr, mc]) * player >= 0 or board[lr, lc] != 0:
+            continue
+        nxt = board.copy()
+        nxt[r, c] = np.int8(0)
+        nxt[mr, mc] = np.int8(0)
+        promotes = abs(piece_val) == 1 and (
+            (player == 1 and lr == 0) or (player == -1 and lr == 5)
+        )
+        new_piece = (2 * player) if promotes else piece_val
+        nxt[lr, lc] = np.int8(new_piece)
+        new_prefix = prefix + ((lr, lc),)
+        if promotes:
+            chains.append(new_prefix)
+        else:
+            sub = _checkers_jumps_from(nxt, lr, lc, player, new_piece, new_prefix)
+            if sub:
+                chains.extend(sub)
+            else:
+                chains.append(new_prefix)
+    return chains
 
 
 def _ttt_winner(board: np.ndarray) -> int:
@@ -190,6 +285,30 @@ def legal_moves(
                         moves.append((r, c))
         return moves
 
+    if game_name == "checkers6":
+        jumps: list[tuple[int, ...]] = []
+        for r, c in CHECKERS_DARK_SQUARES:
+            v = int(board[r, c])
+            if v * player > 0:
+                jumps.extend(_checkers_jumps_from(board, r, c, player, v, ((r, c),)))
+        if jumps:
+            return jumps
+        quiet: list[tuple[int, ...]] = []
+        for r, c in CHECKERS_DARK_SQUARES:
+            v = int(board[r, c])
+            if v * player <= 0:
+                continue
+            dirs = (
+                ((-1, -1), (-1, 1), (1, -1), (1, 1))
+                if abs(v) == 2
+                else ((-player, -1), (-player, 1))
+            )
+            for dr, dc in dirs:
+                nr, nc = r + dr, c + dc
+                if 0 <= nr < 6 and 0 <= nc < 6 and board[nr, nc] == 0:
+                    quiet.append(((r, c), (nr, nc)))
+        return quiet
+
     raise ValueError(f"Unknown game {game_name!r}")
 
 
@@ -210,15 +329,24 @@ def select_genome_move(
     if not moves:
         return None
     spec = get_game_spec(game_name)
-    g = spec.grid_size
+    w = spec.topo.width
 
     def _score_move(mv: tuple[int, ...]) -> int:
         if game_name == "breakthrough5":
             rf, cf, rt, ct = mv
             rf_c, rt_c = (4 - rf, 4 - rt) if player == -1 else (rf, rt)
-            return int(o_row[rt_c * g + ct]) + (int(o_row[rf_c * g + cf]) >> 2)
+            return int(o_row[rt_c * w + ct]) + (int(o_row[rf_c * w + cf]) >> 2)
+        if game_name == "checkers6":
+            rf, cf = mv[0]
+            rt, ct = mv[-1]
+            if player == -1:
+                rf, cf = 5 - rf, 5 - cf
+                rt, ct = 5 - rt, 5 - ct
+            idx_to = rt * 4 + (ct // 2)
+            idx_from = rf * 4 + (cf // 2)
+            return int(o_row[idx_to]) + (int(o_row[idx_from]) >> 2)
         r, c = mv
-        return int(o_row[r * g + c])
+        return int(o_row[r * w + c])
 
     if tie_mode == "random":
         scored = [(_score_move(mv), mv) for mv in moves]
@@ -290,6 +418,38 @@ def apply_move(
             return nxt, opp, True, (1 if s > 0 else (-1 if s < 0 else 0))
         return nxt, opp, False, 0
 
+    if game_name == "checkers6":
+        rf, cf = move[0]
+        piece = int(nxt[rf, cf])
+        nxt[rf, cf] = np.int8(0)
+        for i in range(len(move) - 1):
+            r0, c0 = move[i]
+            r1, c1 = move[i + 1]
+            if abs(r1 - r0) == 2:
+                nxt[(r0 + r1) // 2, (c0 + c1) // 2] = np.int8(0)
+        rt, ct = move[-1]
+        if abs(piece) == 1 and ((player == 1 and rt == 0) or (player == -1 and rt == 5)):
+            piece = 2 * player
+        nxt[rt, ct] = np.int8(piece)
+        opp = -player
+        if not legal_moves("checkers6", nxt, opp):
+            return nxt, opp, True, player
+        if next_ply >= limit:
+            # Gewichtetes Material als Tiebreak bei Rundenlimit (Dame = 3, Stein = 1)
+            mat = 0
+            for r, c in CHECKERS_DARK_SQUARES:
+                v = int(nxt[r, c])
+                if v == 1:
+                    mat += 1
+                elif v == 2:
+                    mat += 3
+                elif v == -1:
+                    mat -= 1
+                elif v == -2:
+                    mat -= 3
+            return nxt, opp, True, (1 if mat > 0 else (-1 if mat < 0 else 0))
+        return nxt, opp, False, 0
+
     raise ValueError(f"Unknown game {game_name!r}")
 
 
@@ -310,7 +470,7 @@ def build_opening_suite(game_name: str) -> list[tuple[np.ndarray, int]]:
     seen.add(b0.tobytes())
     openings = [(b0, 1)]
 
-    if game_name == "breakthrough5":
+    if game_name in ("breakthrough5", "checkers6"):
         while len(openings) < 10:
             b = initial_board(game_name)
             m1 = legal_moves(game_name, b, 1)
@@ -425,6 +585,36 @@ def _static_eval(game_name: str, board: np.ndarray, player: int) -> float:
             + 3 * (own_libs_sum - opp_libs_sum)
             + center_bonus
         )
+
+    if game_name == "checkers6":
+        canon = canonical_view("checkers6", board, player)
+        own_cnt = 0
+        opp_cnt = 0
+        score = 0.0
+        for r, c in CHECKERS_DARK_SQUARES:
+            v = int(canon[r, c])
+            if v == 0:
+                continue
+            in_center = 1 <= r <= 4 and 1 <= c <= 4
+            if v > 0:
+                own_cnt += 1
+                score += 300.0 if v == 2 else (100.0 + 6.0 * (5 - r))
+                if r == 5:
+                    score += 12.0
+                if in_center:
+                    score += 6.0
+            else:
+                opp_cnt += 1
+                score -= 300.0 if v == -2 else (100.0 + 6.0 * r)
+                if r == 0:
+                    score -= 12.0
+                if in_center:
+                    score -= 6.0
+        if own_cnt == 0:
+            return -10000.0
+        if opp_cnt == 0:
+            return 10000.0
+        return score
 
     raise ValueError(f"Unknown game {game_name!r}")
 
@@ -659,6 +849,13 @@ def get_reference_bots(game_name: str) -> dict[str, ReferenceBot]:
             "heuristic": HeuristicBot(),
             "alphabeta_d2": AlphaBetaBot(depth=2),
             "alphabeta_d3": AlphaBetaBot(depth=3),
+        }
+    if game_name == "checkers6":
+        return {
+            "random": RandomBot(),
+            "heuristic": HeuristicBot(),
+            "alphabeta_d2": AlphaBetaBot(depth=2),
+            "alphabeta_d4": AlphaBetaBot(depth=4),
         }
     raise ValueError(f"Unknown game {game_name!r}")
 

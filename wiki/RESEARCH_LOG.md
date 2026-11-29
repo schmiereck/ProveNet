@@ -480,6 +480,41 @@ Um aufzuklären, wie ein geteiltes `16`-Wort-ROM `HeuristicBot` (`1621.2 Elo`) s
    - **`L1_het` (`tie_mode="random"`, `18.6s`):** `1529.4 Elo` (`1.00` vs. `Random`, `0.00` gegen Bots), [arena_randtie_L1_het_breakthrough5.json](file:///C:/Users/thomas/Projekte/ProveNet/experiments/brains/arena_randtie_L1_het_breakthrough5.json).
    - **Offenes Potenzial:** Ein mehrstufiger Positions-Gradient (z. B. gegnerische Grundlinie `r = 0` höher bewerten als `r = 3`) entstand in `80` Generationen noch nicht; eine Kopplung mit gezielter Rand-Wellen-Ausbreitung (`CELL_EDGE = 255`) oder 1-Ply-Selbstbewertung wäre der nächste natürliche Schritt in Richtung `AlphaBeta(d=2, 3)`.
 
+---
+
+## 16. Experiment 13 (2026-11-29) – `6×6` Mini-Dame (`checkers6`): Isomorphe Hex-Einbettung, Afterstate-Bewertung & Sezierung
+
+### Regeln, Isomorphie & Versuchsaufbau
+- **Spielregeln (`checkers6` in [src/board_games.py](file:///C:/Users/thomas/Projekte/ProveNet/src/board_games.py)):** Klassisches `6×6` Mini-Dame auf den `18` dunklen Feldern `(r + c) % 2 == 0` (`6` Steine je Spieler, `max_plies = 80`) mit **Schlagzwang**, **Mehrfach-Sprungketten** und **Damen-Umwandlung** (`±1 -> ±2`, Sprungkette endet bei Umwandlung).
+- **Exakte Diagonal-Isomorphie auf `HexGrid2D(4, 8)` (`32` Zellen):** Zeilen `r = 0..5`, dunkle Spalten `kc = c // 2` (`0..2`) bilden alle 4 Diagonalen eines Dame-Feldes exakt auf `{N1, N2, N4, N5}` ab (im Unit-Test über alle `18` Felder bewiesen). Zellkodierung: `0` leer, `1` eigener Stein, `3` eigene Dame, `16` Gegner-Stein, `48` Gegner-Dame, `128` Umwandlungs-Rand (`r_g = 7`), `255` Seiten-/Unterrand (`r_g = 6` oder `kc = 3`).
+- **Dual-Evaluations-Modus in [src/coevolution.py](file:///C:/Users/thomas/Projekte/ProveNet/src/coevolution.py):** Direkter Vergleich zwischen **Policy-Bewertung** (`eval_mode="policy"`) und einem *Blondie24*-analogen **1-Ply-Afterstate-Brettevaluator** (`eval_mode="afterstate"`, Summe über die `18` bespielbaren Zellen `sum(L0.o[playable])`), durchweg strikt ohne Tie-Break-Verzerrung (`tie_mode="random"`, `Pop = 36`, `Gen = 100`, `Ticks = 6`, [experiments/evolve_checkers.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/evolve_checkers.py)).
+
+### Kalibrierte Referenz-Leiter (`20` Partien/Paar, `2.62 s`) & Co-Evolutions-Ergebnisse
+
+| Variante / Bot | Modus | Gen 1 Elo | Gen 50 Elo | Gen 100 Elo | `vs Random` | `vs Heuristic` | `vs AB(d=2)` | `vs AB(d=4)` | Laufzeit |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `RandomBot` | Referenz | — | — | `1000.0` | — | — | — | — | — |
+| `HeuristicBot` (1-Ply) | Referenz | — | — | `936.1` | — | — | — | — | — |
+| `AlphaBetaBot(d=2)` | Referenz | — | — | `1407.2` | — | — | — | — | — |
+| `AlphaBetaBot(d=4)` | Referenz | — | — | `1547.6` | — | — | — | — | — |
+| **`L1_hom`** (`16` Wörter) | `policy` | `850.2` | `1134.8` | **`1194.6`** | `0.80` | `0.80` | **`0.20`** | **`0.05`** | `72.52 s` |
+| `L1_het` (`512` Wörter) | `policy` | `1114.1` | `1005.0` | `1152.0` | **`0.85`** | `0.60` | `0.10` | `0.05` | `106.96 s` |
+| **`L1_hom_val`** (`16` Wörter) | `afterstate` | `1040.7` | **`1223.6`** | `1174.1` | `0.80` | `0.80` (`0.88` @G50) | `0.10` (`0.20` @G50) | `0.03` (`0.10` @G50) | `249.59 s` |
+
+Gespeicherte Champions: [checkers6_L1_hom.json](file:///C:/Users/thomas/Projekte/ProveNet/experiments/brains/checkers6_L1_hom.json), [checkers6_L1_het.json](file:///C:/Users/thomas/Projekte/ProveNet/experiments/brains/checkers6_L1_het.json), [checkers6_L1_hom_val.json](file:///C:/Users/thomas/Projekte/ProveNet/experiments/brains/checkers6_L1_hom_val.json).
+
+### Mechanistische Überraschungen aus Pruning & Probe-Suite
+1. **Horizont-Effekt bereits in der Referenz-Leiter:** `HeuristicBot` (`936.1 Elo`) fällt auf `checkers6` unter `RandomBot` (`1000.0 Elo`), weil gieriges Vorrücken im 1-Ply-Lookahead ohne Prüfung gegnerischer Rückschläge direkt in 2-Ply-Doppelsprünge läuft. Erst Alpha-Beta-Suche (`AB(d=2) = 1407.2`, `AB(d=4) = 1547.6`) bricht diese Falle.
+2. **Überraschung 1 (`L1_hom` Policy): Eine `4`-Befehle Piece-Square-Table aus `_o_base` + Schlagzwang (`1194.6 Elo`)!**
+   - Verlustfreies Pruning auf `1001` Zuständen komprimiert `L1_hom` auf **`4 / 16` Befehle** (`mod0: pc0=AND(N1, N0), pc3=SHR(N5, ~N4), pc4=XOR(N3, ~N2), pc5=ROR(N4, N4)`) — **Pruned-Elo `1168.1`** mit **`0.17` gegen `AlphaBeta(d=4)`** (`0.72 vs Random`, `0.80 vs Heuristic`, `0.12 vs AB(d=2)`).
+   - **Wie es funktioniert (Probe B & C belegen es exakt):** Keiner der `4` Befehle liest `down`; die Brettsumme (`1033394`) bleibt auf jedem Testbrett exakt konstant. Das ROM hasht den festen Zell-Startzustand `_o_base` in eine feste **Piece-Square-Prioritätstabelle**, die alle drei Umwandlungsfelder auf Reihe `0` (`65531, 65535, 65519`) sowie Zentrumszüge (`Startzug ((4,4), (3,3))`) hoch bewertet, während der **Schlagzwang** in `legal_moves` alle taktischen Schläge erzwingt. Unter `tie_mode="random"` entdeckt Co-Evolution diese extrem kompakte Hash-Tabelle, um Zufallszüge bei ruhigen Stellungen auszuschalten.
+3. **Überraschung 2 (`L1_hom_val` Afterstate): Echte Stein-/Damen-Erkennung in `3` Befehlen (`1223.6` Peak-Elo)!**
+   - Im Gegensatz zur Policy-Variante liest `L1_hom_val` tatsächlich `down` und den Rückwärts-Nachbarn `~N4` (`mod0: pc0=SET_ONE, pc3=OR(down, ~N4), pc4=OR(down, ~N4)`, verlustfrei geprunt auf **`3 / 16` Befehle** über `1262` Zustände -> **`1149.8 Elo`**) und erreicht bei Gen 50 **`1223.6 Elo`** (`0.88 vs Heuristic`, `0.20 vs AB(d=2)`, `0.10 vs AB(d=4)`).
+   - **Probe B beweist echte semantische Bewertung:** `L1_hom_val` bewertet eigene Dame (`V(+2) = 29`) höher als eigenen Stein (`V(+1) = 27`) (`L0.o`-Startbrett: `[16, 17, 17, 17, 17, 17, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1]`).
+4. **Exakte Lokalisierung des `~200-Elo`-Gaps zu `AlphaBeta(d=2, 4)` (`Probe A`):**
+   - Auf der Blunder-Sonde (sicheres Innenfeld `(4,2)->(3,3)` vs. direkt schlagbares Feld `(4,2)->(3,1)` mit Gegner auf `(2,0)`) wählt `L1_hom` falsch (`65519 < 65535`) und `L1_hom_val` bewertet beide exakt gleich (`43 == 43` als `TIE`). Eine koordinierte 2-Hop-Kreuzprüfung („Gegner schräg davor UND Rückraum leer“) über mehrere Nachbarschaftstakte entstand in `100` Generationen bei reinem 1-Ply noch nicht.
+
+
 
 
 

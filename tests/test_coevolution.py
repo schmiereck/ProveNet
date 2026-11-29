@@ -4,6 +4,13 @@ import numpy as np
 
 from src.board_games import (
     ARENA_GAMES,
+    CELL_EDGE,
+    CELL_GOAL_EDGE,
+    CELL_OPP,
+    CELL_OPP_KING,
+    CELL_OWN,
+    CELL_OWN_KING,
+    CHECKERS_DARK_SQUARES,
     AlphaBetaBot,
     PerfectTicTacToeBot,
     RandomBot,
@@ -20,6 +27,7 @@ from src.board_games import (
 from src.coevolution import (
     BatchedArenaEvaluator,
     calibrate_reference_bots,
+    evaluate_against_bots,
     play_bot_vs_bot_game,
 )
 
@@ -124,3 +132,103 @@ def test_batched_arena_matches_single_games() -> None:
                 w1, pl1 = ev.play_batch([p1_gs[i]], [p2_gs[i]], [ops[i]], ticks_per_move=4)
                 assert w_batch[i] == w1[0]
                 assert pl_batch[i] == pl1[0]
+
+
+def test_checkers6_rules_mandatory_capture_and_afterstate() -> None:
+    # 1) Startaufstellung + HexGrid2D(4, 8) Diagonal-Isomorphie + kanonische View
+    b0 = initial_board("checkers6")
+    assert b0.shape == (6, 6)
+    assert int(np.sum(b0 == 1)) == 6
+    assert int(np.sum(b0 == -1)) == 6
+    assert int(np.sum(b0 == 0)) == 24
+    # Symmetrie: kanonische View aus P2-Sicht ist identisch zum P1-Startbrett
+    assert np.array_equal(canonical_view("checkers6", b0, -1), b0)
+
+    spec = get_game_spec("checkers6")
+    assert spec.topo.num_cells == 32
+    assert spec.topo.width == 4 and spec.topo.height == 8
+    g0 = encode_canonical_grid("checkers6", b0, 1)
+    assert int(g0[7 * 4 + 0]) == int(CELL_GOAL_EDGE)
+    assert int(g0[6 * 4 + 0]) == int(CELL_EDGE)
+    assert int(g0[0 * 4 + 3]) == int(CELL_EDGE)
+    # Jeder innere dunkle Diagonalnachbar entspricht exakt {N1, N2, N4, N5}
+    nb_diag = (1, 2, 4, 5)
+    for r, c in CHECKERS_DARK_SQUARES:
+        idx = r * 4 + (c // 2)
+        expected = {
+            (r + dr) * 4 + ((c + dc) // 2)
+            for dr in (-1, 1)
+            for dc in (-1, 1)
+            if 0 <= r + dr < 6 and 0 <= c + dc < 6
+        }
+        # Nachbarn im Gitter, die echte Brettfelder im inneren Bereich sind:
+        actual = {
+            int(spec.topo.neighbors[idx, k])
+            for k in nb_diag
+            if int(spec.topo.neighbors[idx, k]) // 4 < 6
+            and int(spec.topo.neighbors[idx, k]) % 4 < 3
+        }
+        assert actual == expected
+
+    # 2) Schlagzwang + Doppel-Sprung + Damen-Umwandlung
+    b = np.zeros((6, 6), dtype=np.int8)
+    b[4, 2] = np.int8(1)
+    b[3, 3] = np.int8(-1)
+    b[1, 3] = np.int8(-1)
+    b[0, 0] = np.int8(-1)  # verbleibender Gegner-Stein, damit Partie weiterläuft
+    b[5, 1] = np.int8(1)  # ruhiger Stein darf bei Schlagzwang NICHT ziehen
+    moves = legal_moves("checkers6", b, 1)
+    assert moves == [((4, 2), (2, 4), (0, 2))]
+
+    nxt, nxt_p, done, w = apply_move("checkers6", b, 1, moves[0], 0)
+    assert nxt_p == -1 and not done and w == 0
+    assert int(nxt[0, 2]) == 2  # zur Dame befördert!
+    assert int(nxt[3, 3]) == 0 and int(nxt[1, 3]) == 0  # beide geschlagen
+
+    # 3) Damen-Kodierung + Rückwärtszug der Dame
+    b_k = np.zeros((6, 6), dtype=np.int8)
+    b_k[0, 2] = np.int8(2)
+    b_k[2, 2] = np.int8(-2)
+    gk = encode_canonical_grid("checkers6", b_k, 1)
+    assert int(gk[0 * 4 + 1]) == int(CELL_OWN_KING)
+    assert int(gk[2 * 4 + 1]) == int(CELL_OPP_KING)
+    kmoves = legal_moves("checkers6", b_k, 1)
+    assert ((0, 2), (1, 1)) in kmoves and ((0, 2), (1, 3)) in kmoves
+
+    # 4) Afterstate-Modus batched == einzelnes Spiel & Evaluation gegen RandomBot
+    rng = np.random.default_rng(101)
+    ops = build_opening_suite("checkers6")[:4]
+    ev = BatchedArenaEvaluator("checkers6", num_layers=1)
+    g1 = [rng.integers(0, 4096, size=(2, 8), dtype=np.uint16) for _ in range(4)]
+    g2 = [rng.integers(0, 4096, size=(2, 8), dtype=np.uint16) for _ in range(4)]
+    wb, plb = ev.play_batch(
+        g1, g2, ops, ticks_per_move=4, tie_mode="first", eval_mode="afterstate"
+    )
+    for i in range(4):
+        w1, pl1 = ev.play_batch(
+            [g1[i]], [g2[i]], [ops[i]], ticks_per_move=4, tie_mode="first", eval_mode="afterstate"
+        )
+        assert wb[i] == w1[0] and plb[i] == pl1[0]
+
+    res = evaluate_against_bots(
+        g1[0],
+        "checkers6",
+        {"random": RandomBot()},
+        ops[:2],
+        evaluator=ev,
+        ticks_per_move=4,
+        tie_mode="random",
+        eval_mode="afterstate",
+    )
+    assert res["random"]["games"] == 4.0
+
+    # 5) AlphaBetaBot(2) schlägt RandomBot deutlich auf checkers6
+    ab2 = AlphaBetaBot(depth=2)
+    rb = RandomBot()
+    score = 0.0
+    for op in ops:
+        w1, _ = play_bot_vs_bot_game("checkers6", ab2, rb, op, rng)
+        score += 1.0 if w1 == 1 else (0.5 if w1 == 0 else 0.0)
+        w2, _ = play_bot_vs_bot_game("checkers6", rb, ab2, op, rng)
+        score += 1.0 if w2 == -1 else (0.5 if w2 == 0 else 0.0)
+    assert score / (2 * len(ops)) >= 0.75

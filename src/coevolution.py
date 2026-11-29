@@ -14,6 +14,7 @@ from src.board_games import (
     encode_canonical_grid,
     get_game_spec,
     legal_moves,
+    playable_cell_indices,
     select_genome_move,
 )
 from src.ladder_tasks import crossover_genomes, mutate_genome
@@ -37,6 +38,7 @@ class BatchedArenaEvaluator:
         self.num_mods = int(num_mods)
         self.mod_len = int(mod_len)
         self.n_cells = self.spec.topo.num_cells
+        self.playable_idx = np.asarray(playable_cell_indices(game_name), dtype=np.intp)
 
         self._o_base = np.random.default_rng(777).integers(
             1, 65536, size=(self.num_layers, self.n_cells), dtype=np.uint16
@@ -47,6 +49,8 @@ class BatchedArenaEvaluator:
         cached = self._stack_cache.get(batch_games)
         if cached is not None:
             return cached
+        if len(self._stack_cache) >= 24:
+            self._stack_cache.pop(next(iter(self._stack_cache)))
         btopo = BatchedTopology(self.spec.topo, batch_games)
         stack = LayerStack(
             topology=btopo,
@@ -94,6 +98,27 @@ class BatchedArenaEvaluator:
 
         return stack.o[0].reshape(m, c)
 
+    def _pick_by_scores(
+        self,
+        moves: list[tuple[int, ...]],
+        scores: np.ndarray,
+        tie_mode: str,
+        rng: np.random.Generator | None,
+    ) -> tuple[int, ...]:
+        max_score = int(np.max(scores))
+        best_indices = np.flatnonzero(scores == max_score)
+        if len(best_indices) == 1 or tie_mode == "first":
+            return moves[int(best_indices[0])]
+        if tie_mode == "back_first":
+            return moves[int(best_indices[-1])]
+        if tie_mode == "random":
+            if rng is None:
+                return moves[int(best_indices[0])]
+            return moves[int(best_indices[int(rng.integers(0, len(best_indices)))])]
+        raise ValueError(
+            f"tie_mode must be 'first', 'back_first', or 'random', got {tie_mode!r}"
+        )
+
     def select_single_move(
         self,
         genome: np.ndarray,
@@ -102,12 +127,35 @@ class BatchedArenaEvaluator:
         ticks_per_move: int = 6,
         tie_mode: str = "first",
         rng: np.random.Generator | None = None,
+        eval_mode: str = "policy",
     ) -> tuple[int, ...] | None:
-        grid = encode_canonical_grid(self.game_name, board, player)[None, :]
-        o_out = self._run_grids([genome], grid, ticks_per_move)[0]
-        return select_genome_move(
-            self.game_name, board, player, o_out, tie_mode=tie_mode, rng=rng
-        )
+        if eval_mode == "policy":
+            grid = encode_canonical_grid(self.game_name, board, player)[None, :]
+            o_out = self._run_grids([genome], grid, ticks_per_move)[0]
+            return select_genome_move(
+                self.game_name, board, player, o_out, tie_mode=tie_mode, rng=rng
+            )
+        if eval_mode == "afterstate":
+            moves = legal_moves(self.game_name, board, player)
+            if not moves:
+                return None
+            if len(moves) == 1:
+                return moves[0]
+            grids = np.stack(
+                [
+                    encode_canonical_grid(
+                        self.game_name,
+                        apply_move(self.game_name, board, player, mv, 0, self.spec.max_plies)[0],
+                        player,
+                    )
+                    for mv in moves
+                ],
+                axis=0,
+            )
+            o_mat = self._run_grids([genome] * len(moves), grids, ticks_per_move)
+            scores = o_mat[:, self.playable_idx].astype(np.int64).sum(axis=1)
+            return self._pick_by_scores(moves, scores, tie_mode, rng)
+        raise ValueError(f"Unknown eval_mode {eval_mode!r}")
 
     def play_batch(
         self,
@@ -117,8 +165,11 @@ class BatchedArenaEvaluator:
         ticks_per_move: int = 6,
         tie_mode: str = "first",
         rng: np.random.Generator | None = None,
+        eval_mode: str = "policy",
     ) -> tuple[list[int], list[int]]:
         """Spielt `len(openings)` Partien parallel Zug für Zug bis zum Spielende."""
+        if eval_mode not in ("policy", "afterstate"):
+            raise ValueError(f"Unknown eval_mode {eval_mode!r}")
         m = len(openings)
         if len(p1_genomes) != m or len(p2_genomes) != m:
             raise ValueError("p1_genomes, p2_genomes, and openings must have same length")
@@ -136,44 +187,112 @@ class BatchedArenaEvaluator:
             if not active_idx:
                 break
 
-            mover_genomes = [
-                p1_genomes[i] if players[i] == 1 else p2_genomes[i] for i in active_idx
-            ]
-            grids = np.stack(
-                [
-                    encode_canonical_grid(self.game_name, boards[i], players[i])
+            if eval_mode == "policy":
+                mover_genomes = [
+                    p1_genomes[i] if players[i] == 1 else p2_genomes[i]
                     for i in active_idx
-                ],
-                axis=0,
-            )
-            o_mat = self._run_grids(mover_genomes, grids, ticks_per_move)
+                ]
+                grids = np.stack(
+                    [
+                        encode_canonical_grid(self.game_name, boards[i], players[i])
+                        for i in active_idx
+                    ],
+                    axis=0,
+                )
+                o_mat = self._run_grids(mover_genomes, grids, ticks_per_move)
 
-            for k, g_idx in enumerate(active_idx):
-                mv = select_genome_move(
-                    self.game_name,
-                    boards[g_idx],
-                    players[g_idx],
-                    o_mat[k],
-                    tie_mode=tie_mode,
-                    rng=rng,
-                )
-                if mv is None:
-                    done[g_idx] = True
-                    winners[g_idx] = -players[g_idx]
-                    continue
-                nxt, nxt_p, is_done, w = apply_move(
-                    self.game_name,
-                    boards[g_idx],
-                    players[g_idx],
-                    mv,
-                    plies[g_idx],
-                    self.spec.max_plies,
-                )
-                boards[g_idx] = nxt
-                players[g_idx] = nxt_p
-                plies[g_idx] += 1
-                done[g_idx] = is_done
-                winners[g_idx] = w
+                for k, g_idx in enumerate(active_idx):
+                    mv = select_genome_move(
+                        self.game_name,
+                        boards[g_idx],
+                        players[g_idx],
+                        o_mat[k],
+                        tie_mode=tie_mode,
+                        rng=rng,
+                    )
+                    if mv is None:
+                        done[g_idx] = True
+                        winners[g_idx] = -players[g_idx]
+                        continue
+                    nxt, nxt_p, is_done, w = apply_move(
+                        self.game_name,
+                        boards[g_idx],
+                        players[g_idx],
+                        mv,
+                        plies[g_idx],
+                        self.spec.max_plies,
+                    )
+                    boards[g_idx] = nxt
+                    players[g_idx] = nxt_p
+                    plies[g_idx] += 1
+                    done[g_idx] = is_done
+                    winners[g_idx] = w
+            else:
+                batch_genomes: list[np.ndarray] = []
+                batch_grids: list[np.ndarray] = []
+                # (g_idx, moves, start, count)
+                eval_entries: list[tuple[int, list[tuple[int, ...]], int, int]] = []
+
+                for g_idx in active_idx:
+                    moves = legal_moves(self.game_name, boards[g_idx], players[g_idx])
+                    if not moves:
+                        done[g_idx] = True
+                        winners[g_idx] = -players[g_idx]
+                        continue
+                    if len(moves) == 1:
+                        nxt, nxt_p, is_done, w = apply_move(
+                            self.game_name,
+                            boards[g_idx],
+                            players[g_idx],
+                            moves[0],
+                            plies[g_idx],
+                            self.spec.max_plies,
+                        )
+                        boards[g_idx] = nxt
+                        players[g_idx] = nxt_p
+                        plies[g_idx] += 1
+                        done[g_idx] = is_done
+                        winners[g_idx] = w
+                        continue
+                    gen = p1_genomes[g_idx] if players[g_idx] == 1 else p2_genomes[g_idx]
+                    start = len(batch_grids)
+                    for mv in moves:
+                        nxt_b, _, _, _ = apply_move(
+                            self.game_name,
+                            boards[g_idx],
+                            players[g_idx],
+                            mv,
+                            plies[g_idx],
+                            self.spec.max_plies,
+                        )
+                        batch_genomes.append(gen)
+                        batch_grids.append(
+                            encode_canonical_grid(self.game_name, nxt_b, players[g_idx])
+                        )
+                    eval_entries.append((g_idx, moves, start, len(moves)))
+
+                if eval_entries:
+                    o_mat = self._run_grids(
+                        batch_genomes, np.stack(batch_grids, axis=0), ticks_per_move
+                    )
+                    all_scores = o_mat[:, self.playable_idx].astype(np.int64).sum(axis=1)
+                    for g_idx, moves, start, count in eval_entries:
+                        mv = self._pick_by_scores(
+                            moves, all_scores[start : start + count], tie_mode, rng
+                        )
+                        nxt, nxt_p, is_done, w = apply_move(
+                            self.game_name,
+                            boards[g_idx],
+                            players[g_idx],
+                            mv,
+                            plies[g_idx],
+                            self.spec.max_plies,
+                        )
+                        boards[g_idx] = nxt
+                        players[g_idx] = nxt_p
+                        plies[g_idx] += 1
+                        done[g_idx] = is_done
+                        winners[g_idx] = w
 
         return winners, plies
 
@@ -246,6 +365,7 @@ def evaluate_against_bots(
     ticks_per_move: int = 6,
     seed: int = 0,
     tie_mode: str = "first",
+    eval_mode: str = "policy",
 ) -> dict[str, dict[str, float]]:
     """Misst ein Genom gegen alle Referenz-Bots über alle Eröffnungen in beiden Farben."""
     ev = (
@@ -279,6 +399,7 @@ def evaluate_against_bots(
                             ticks_per_move=ticks_per_move,
                             tie_mode=tie_mode,
                             rng=rng,
+                            eval_mode=eval_mode,
                         )
                         assert mv is not None
                     else:
@@ -346,6 +467,7 @@ def render_board_game_ascii(
     ticks_per_move: int = 6,
     seed: int = 99,
     tie_mode: str = "first",
+    eval_mode: str = "policy",
 ) -> str:
     """Spielt eine Demonstrations-Partie und rendert Anfangs- und Endbrett als ASCII."""
     ev = BatchedArenaEvaluator(game_name, num_layers=num_layers)
@@ -363,7 +485,13 @@ def render_board_game_ascii(
             break
         if player == genome_color:
             mv = ev.select_single_move(
-                genome, board, player, ticks_per_move, tie_mode=tie_mode, rng=rng
+                genome,
+                board,
+                player,
+                ticks_per_move,
+                tie_mode=tie_mode,
+                rng=rng,
+                eval_mode=eval_mode,
             )
             assert mv is not None
         else:
@@ -378,7 +506,7 @@ def render_board_game_ascii(
         s = int(np.sum(board))
         w = 1 if s > 0 else (-1 if s < 0 else 0)
 
-    sym = {1: "X", -1: "O", 0: "."}
+    sym = {1: "X", 2: "K", -1: "O", -2: "k", 0: "."}
     outcome = (
         "WIN(ProveNet)"
         if w == genome_color
@@ -407,6 +535,7 @@ def co_evolve_game(
     openings: Sequence[tuple[np.ndarray, int]],
     num_layers: int = 1,
     tie_mode: str = "first",
+    eval_mode: str = "policy",
 ) -> dict[str, object]:
     """Reine kompetitive Self-Play-Co-Evolution mit Hall-of-Fame & externer Elo-Messung."""
     t0 = time.perf_counter()
@@ -475,7 +604,13 @@ def co_evolve_game(
                 meta.append((False, i, -1))  # Genome i is P2
 
         winners, plies = evaluator.play_batch(
-            p1_list, p2_list, op_list, ticks_per_move=ticks_per_move, tie_mode=tie_mode, rng=rng
+            p1_list,
+            p2_list,
+            op_list,
+            ticks_per_move=ticks_per_move,
+            tie_mode=tie_mode,
+            rng=rng,
+            eval_mode=eval_mode,
         )
 
         score_sum = np.zeros(pop_size, dtype=np.float64)
@@ -544,7 +679,13 @@ def co_evolve_game(
                             c_owner.append(ci_pos)
                             c_col.append(-1)
                 cw, _ = evaluator.play_batch(
-                    c_p1, c_p2, c_op, ticks_per_move, tie_mode=tie_mode, rng=rng
+                    c_p1,
+                    c_p2,
+                    c_op,
+                    ticks_per_move,
+                    tie_mode=tie_mode,
+                    rng=rng,
+                    eval_mode=eval_mode,
                 )
                 c_scores = np.zeros(len(cand_idx), dtype=np.float64)
                 for gi, ow in enumerate(c_owner):
@@ -564,6 +705,7 @@ def co_evolve_game(
                 ticks_per_move=ticks_per_move,
                 seed=seed + gen,
                 tie_mode=tie_mode,
+                eval_mode=eval_mode,
             )
             elo = elo_on_calibrated_ruler(bot_res, base_pts, base_gms, bot_names)
             checkpoints.append(
