@@ -1,0 +1,217 @@
+{
+  "experiment": 14,
+  "label": "L1_hom_zero_policy",
+  "eval_mode": "policy",
+  "o_init_mode": "zero",
+  "signed_score": false,
+  "tie_mode": "random",
+  "ticks": 8,
+  "checkpoints": [
+    {
+      "gen": 1,
+      "elo": 948.6,
+      "bot_results": {
+        "random": {
+          "wins": 9.0,
+          "draws": 0.0,
+          "losses": 11.0,
+          "games": 20.0,
+          "score_rate": 0.45
+        },
+        "heuristic": {
+          "wins": 11.0,
+          "draws": 0.0,
+          "losses": 9.0,
+          "games": 20.0,
+          "score_rate": 0.55
+        },
+        "alphabeta_d2": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        },
+        "alphabeta_d4": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        }
+      },
+      "self_fit": 0.8883,
+      "time_sec": 2.08
+    },
+    {
+      "gen": 50,
+      "elo": 1031.4,
+      "bot_results": {
+        "random": {
+          "wins": 8.0,
+          "draws": 3.0,
+          "losses": 9.0,
+          "games": 20.0,
+          "score_rate": 0.475
+        },
+        "heuristic": {
+          "wins": 17.0,
+          "draws": 1.0,
+          "losses": 2.0,
+          "games": 20.0,
+          "score_rate": 0.875
+        },
+        "alphabeta_d2": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        },
+        "alphabeta_d4": {
+          "wins": 0.0,
+          "draws": 1.0,
+          "losses": 19.0,
+          "games": 20.0,
+          "score_rate": 0.025
+        }
+      },
+      "self_fit": 0.8026,
+      "time_sec": 45.14
+    },
+    {
+      "gen": 100,
+      "elo": 1019.7,
+      "bot_results": {
+        "random": {
+          "wins": 9.0,
+          "draws": 1.0,
+          "losses": 10.0,
+          "games": 20.0,
+          "score_rate": 0.475
+        },
+        "heuristic": {
+          "wins": 14.0,
+          "draws": 1.0,
+          "losses": 5.0,
+          "games": 20.0,
+          "score_rate": 0.725
+        },
+        "alphabeta_d2": {
+          "wins": 0.0,
+          "draws": 1.0,
+          "losses": 19.0,
+          "games": 20.0,
+          "score_rate": 0.025
+        },
+        "alphabeta_d4": {
+          "wins": 1.0,
+          "draws": 2.0,
+          "losses": 17.0,
+          "games": 20.0,
+          "score_rate": 0.1
+        }
+      },
+      "self_fit": 0.8019,
+      "time_sec": 99.33
+    }
+  ],
+  "pruned_elo": 950.9,
+  "pruned_bot_results": {
+    "random": {
+      "wins": 8.0,
+      "draws": 0.0,
+      "losses": 12.0,
+      "games": 20.0,
+      "score_rate": 0.4
+    },
+    "heuristic": {
+      "wins": 10.0,
+      "draws": 1.0,
+      "losses": 9.0,
+      "games": 20.0,
+      "score_rate": 0.525
+    },
+    "alphabeta_d2": {
+      "wins": 0.0,
+      "draws": 3.0,
+      "losses": 17.0,
+      "games": 20.0,
+      "score_rate": 0.075
+    },
+    "alphabeta_d4": {
+      "wins": 1.0,
+      "draws": 0.0,
+      "losses": 19.0,
+      "games": 20.0,
+      "score_rate": 0.05
+    }
+  },
+  "pruned_active_words": 6,
+  "probes": {
+    "a_left": [
+      65535,
+      65534,
+      "PASS"
+    ],
+    "a_right": [
+      65534,
+      65503,
+      "PASS"
+    ],
+    "passes_both_a": true,
+    "material": {
+      "own_king": 1113450,
+      "own_man": 1113454,
+      "empty": 1113456,
+      "opp_man": 1113424,
+      "opp_king": 1113360
+    },
+    "n_playable": 18
+  },
+  "runtime_sec": 99.33,
+  "genome": [
+    [
+      3064,
+      4056,
+      1558,
+      1558,
+      3171,
+      2862,
+      2087,
+      3998
+    ],
+    [
+      2159,
+      488,
+      212,
+      2715,
+      2951,
+      3917,
+      725,
+      1391
+    ]
+  ],
+  "pruned_genome": [
+    [
+      3064,
+      4056,
+      1558,
+      1558,
+      3171,
+      0,
+      2087,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  ]
+}

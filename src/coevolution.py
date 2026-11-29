@@ -31,18 +31,27 @@ class BatchedArenaEvaluator:
         num_layers: int = 1,
         num_mods: int = 2,
         mod_len: int = 8,
+        o_init_mode: str = "seeded",
+        signed_score: bool = False,
     ) -> None:
+        if o_init_mode not in ("seeded", "zero"):
+            raise ValueError(f"o_init_mode must be 'seeded' or 'zero', got {o_init_mode!r}")
         self.game_name = game_name
         self.spec = get_game_spec(game_name)
         self.num_layers = int(num_layers)
         self.num_mods = int(num_mods)
         self.mod_len = int(mod_len)
+        self.o_init_mode = o_init_mode
+        self.signed_score = bool(signed_score)
         self.n_cells = self.spec.topo.num_cells
         self.playable_idx = np.asarray(playable_cell_indices(game_name), dtype=np.intp)
 
-        self._o_base = np.random.default_rng(777).integers(
-            1, 65536, size=(self.num_layers, self.n_cells), dtype=np.uint16
-        )
+        if o_init_mode == "zero":
+            self._o_base = np.zeros((self.num_layers, self.n_cells), dtype=np.uint16)
+        else:
+            self._o_base = np.random.default_rng(777).integers(
+                1, 65536, size=(self.num_layers, self.n_cells), dtype=np.uint16
+            )
         self._stack_cache: dict[int, tuple[LayerStack, np.ndarray]] = {}
 
     def _get_runner(self, batch_games: int) -> tuple[LayerStack, np.ndarray]:
@@ -65,23 +74,41 @@ class BatchedArenaEvaluator:
         self._stack_cache[batch_games] = (stack, o_init)
         return stack, o_init
 
+    def _board_scores(self, o_mat: np.ndarray) -> np.ndarray:
+        sub = o_mat[:, self.playable_idx]
+        if self.signed_score:
+            return sub.astype(np.int16).astype(np.int64).sum(axis=1)
+        return sub.astype(np.int64).sum(axis=1)
+
     def _run_grids(
         self, genomes: Sequence[np.ndarray], grids_flat: np.ndarray, ticks: int
     ) -> np.ndarray:
         """Wertet `m` (Genom, Brett)-Paare parallel aus und liefert L0.o (m, n_cells)."""
         m = len(genomes)
         c, mods, mlen = self.n_cells, self.num_mods, self.mod_len
-        stack, o_init = self._get_runner(m)
+        if m == 0:
+            return np.zeros((0, c), dtype=np.uint16)
 
+        m_pad = 1 if m == 1 else (1 << (m - 1).bit_length())
         g0 = genomes[0]
+        if m_pad > m:
+            genomes_use = list(genomes) + [g0] * (m_pad - m)
+            pad_grids = np.zeros((m_pad - m, c), dtype=np.uint16)
+            grids_use = np.concatenate([grids_flat, pad_grids], axis=0)
+        else:
+            genomes_use = genomes
+            grids_use = grids_flat
+
+        stack, o_init = self._get_runner(m_pad)
+
         if g0.ndim == 2:
-            g_arr = np.stack(genomes, axis=0) & np.uint16(0x0FFF)
+            g_arr = np.stack(genomes_use, axis=0) & np.uint16(0x0FFF)
             mem = np.ascontiguousarray(
-                np.broadcast_to(g_arr[:, None, :, :], (m, c, mods, mlen))
-            ).reshape(m * c, mods, mlen)
+                np.broadcast_to(g_arr[:, None, :, :], (m_pad, c, mods, mlen))
+            ).reshape(m_pad * c, mods, mlen)
         elif g0.ndim == 3:
-            g_arr = np.stack(genomes, axis=0) & np.uint16(0x0FFF)
-            mem = np.ascontiguousarray(g_arr).reshape(m * c, mods, mlen)
+            g_arr = np.stack(genomes_use, axis=0) & np.uint16(0x0FFF)
+            mem = np.ascontiguousarray(g_arr).reshape(m_pad * c, mods, mlen)
         else:
             raise ValueError(f"Expected 2D or 3D genomes, got {g0.shape}")
 
@@ -92,11 +119,11 @@ class BatchedArenaEvaluator:
         stack.pc.fill(0)
         stack.mod.fill(0)
 
-        i_flat = grids_flat.ravel()
+        i_flat = grids_use.ravel()
         for _ in range(ticks):
             stack.step(i_down_bottom=i_flat)
 
-        return stack.o[0].reshape(m, c)
+        return stack.o[0][: m * c].reshape(m, c)
 
     def _pick_by_scores(
         self,
@@ -118,6 +145,100 @@ class BatchedArenaEvaluator:
         raise ValueError(
             f"tie_mode must be 'first', 'back_first', or 'random', got {tie_mode!r}"
         )
+
+    def _select_minimax_d2_batch(
+        self,
+        boards_sub: Sequence[np.ndarray],
+        players_sub: Sequence[int],
+        plies_sub: Sequence[int],
+        genomes_sub: Sequence[np.ndarray],
+        ticks_per_move: int,
+        tie_mode: str,
+        rng: np.random.Generator | None,
+    ) -> list[tuple[int, ...] | None]:
+        """2-Ply Minimax mit evolviertem Genom als vektorisierter Blatt-Evaluator."""
+        results: list[tuple[int, ...] | None] = [None] * len(boards_sub)
+        leaf_genomes: list[np.ndarray] = []
+        leaf_grids: list[np.ndarray] = []
+        # Pro Spiel mit >1 Zug: (pos_in_sub, mvs1, root_specs)
+        # root_specs: Liste pro mv1 -> (const_score_or_None, list_of_(const_or_None, leaf_idx_or_-1))
+        game_jobs: list[
+            tuple[
+                int,
+                list[tuple[int, ...]],
+                list[tuple[int | None, list[tuple[int | None, int]]]],
+            ]
+        ] = []
+
+        win_score = 1_000_000_000
+        for pos, (board, player, ply, gen) in enumerate(
+            zip(boards_sub, players_sub, plies_sub, genomes_sub)
+        ):
+            mvs1 = legal_moves(self.game_name, board, player)
+            if not mvs1:
+                results[pos] = None
+                continue
+            if len(mvs1) == 1:
+                results[pos] = mvs1[0]
+                continue
+
+            root_specs: list[tuple[int | None, list[tuple[int | None, int]]]] = []
+            for mv1 in mvs1:
+                nxt1, opp, done1, w1 = apply_move(
+                    self.game_name, board, player, mv1, ply, self.spec.max_plies
+                )
+                if done1:
+                    c_sc = win_score if w1 == player else (-win_score if w1 == -player else 0)
+                    root_specs.append((c_sc, []))
+                    continue
+                mvs2 = legal_moves(self.game_name, nxt1, opp)
+                if not mvs2:
+                    root_specs.append((win_score, []))
+                    continue
+                rep_specs: list[tuple[int | None, int]] = []
+                for mv2 in mvs2:
+                    nxt2, _, done2, w2 = apply_move(
+                        self.game_name, nxt1, opp, mv2, ply + 1, self.spec.max_plies
+                    )
+                    if done2:
+                        lc = (
+                            (win_score - 1)
+                            if w2 == player
+                            else (-(win_score - 1) if w2 == -player else 0)
+                        )
+                        rep_specs.append((lc, -1))
+                    else:
+                        leaf_idx = len(leaf_grids)
+                        leaf_genomes.append(gen)
+                        leaf_grids.append(
+                            encode_canonical_grid(self.game_name, nxt2, player)
+                        )
+                        rep_specs.append((None, leaf_idx))
+                root_specs.append((None, rep_specs))
+            game_jobs.append((pos, mvs1, root_specs))
+
+        leaf_scores = (
+            self._board_scores(
+                self._run_grids(leaf_genomes, np.stack(leaf_grids, axis=0), ticks_per_move)
+            )
+            if leaf_grids
+            else np.zeros(0, dtype=np.int64)
+        )
+
+        for pos, mvs1, root_specs in game_jobs:
+            root_scores = np.empty(len(mvs1), dtype=np.int64)
+            for idx_m, (c_sc, rep_specs) in enumerate(root_specs):
+                if c_sc is not None:
+                    root_scores[idx_m] = c_sc
+                else:
+                    min_val = win_score + 10
+                    for rc, lidx in rep_specs:
+                        v = rc if rc is not None else int(leaf_scores[lidx])
+                        if v < min_val:
+                            min_val = v
+                    root_scores[idx_m] = min_val
+            results[pos] = self._pick_by_scores(mvs1, root_scores, tie_mode, rng)
+        return results
 
     def select_single_move(
         self,
@@ -153,8 +274,12 @@ class BatchedArenaEvaluator:
                 axis=0,
             )
             o_mat = self._run_grids([genome] * len(moves), grids, ticks_per_move)
-            scores = o_mat[:, self.playable_idx].astype(np.int64).sum(axis=1)
+            scores = self._board_scores(o_mat)
             return self._pick_by_scores(moves, scores, tie_mode, rng)
+        if eval_mode == "minimax_d2":
+            return self._select_minimax_d2_batch(
+                [board], [player], [0], [genome], ticks_per_move, tie_mode, rng
+            )[0]
         raise ValueError(f"Unknown eval_mode {eval_mode!r}")
 
     def play_batch(
@@ -168,7 +293,7 @@ class BatchedArenaEvaluator:
         eval_mode: str = "policy",
     ) -> tuple[list[int], list[int]]:
         """Spielt `len(openings)` Partien parallel Zug für Zug bis zum Spielende."""
-        if eval_mode not in ("policy", "afterstate"):
+        if eval_mode not in ("policy", "afterstate", "minimax_d2"):
             raise ValueError(f"Unknown eval_mode {eval_mode!r}")
         m = len(openings)
         if len(p1_genomes) != m or len(p2_genomes) != m:
@@ -227,7 +352,7 @@ class BatchedArenaEvaluator:
                     plies[g_idx] += 1
                     done[g_idx] = is_done
                     winners[g_idx] = w
-            else:
+            elif eval_mode == "afterstate":
                 batch_genomes: list[np.ndarray] = []
                 batch_grids: list[np.ndarray] = []
                 # (g_idx, moves, start, count)
@@ -275,7 +400,7 @@ class BatchedArenaEvaluator:
                     o_mat = self._run_grids(
                         batch_genomes, np.stack(batch_grids, axis=0), ticks_per_move
                     )
-                    all_scores = o_mat[:, self.playable_idx].astype(np.int64).sum(axis=1)
+                    all_scores = self._board_scores(o_mat)
                     for g_idx, moves, start, count in eval_entries:
                         mv = self._pick_by_scores(
                             moves, all_scores[start : start + count], tie_mode, rng
@@ -293,8 +418,176 @@ class BatchedArenaEvaluator:
                         plies[g_idx] += 1
                         done[g_idx] = is_done
                         winners[g_idx] = w
+            else:
+                mover_genomes = [
+                    p1_genomes[i] if players[i] == 1 else p2_genomes[i]
+                    for i in active_idx
+                ]
+                chosen_moves = self._select_minimax_d2_batch(
+                    [boards[i] for i in active_idx],
+                    [players[i] for i in active_idx],
+                    [plies[i] for i in active_idx],
+                    mover_genomes,
+                    ticks_per_move,
+                    tie_mode,
+                    rng,
+                )
+                for g_idx, mv in zip(active_idx, chosen_moves):
+                    if mv is None:
+                        done[g_idx] = True
+                        winners[g_idx] = -players[g_idx]
+                        continue
+                    nxt, nxt_p, is_done, w = apply_move(
+                        self.game_name,
+                        boards[g_idx],
+                        players[g_idx],
+                        mv,
+                        plies[g_idx],
+                        self.spec.max_plies,
+                    )
+                    boards[g_idx] = nxt
+                    players[g_idx] = nxt_p
+                    plies[g_idx] += 1
+                    done[g_idx] = is_done
+                    winners[g_idx] = w
 
         return winners, plies
+
+
+class GenomeAlphaBetaBot:
+    """Alpha-Beta-Suchbot beliebiger Tiefe mit einem evolvierten Genom als Blatt-Evaluator."""
+
+    def __init__(
+        self,
+        genome: np.ndarray,
+        game_name: str,
+        depth: int = 2,
+        num_layers: int = 1,
+        ticks_per_move: int = 6,
+        o_init_mode: str = "zero",
+        signed_score: bool = True,
+    ) -> None:
+        self.genome = np.asarray(genome, dtype=np.uint16) & np.uint16(0x0FFF)
+        self.game_name = game_name
+        self.depth = int(depth)
+        self.ticks_per_move = int(ticks_per_move)
+        self.ev = BatchedArenaEvaluator(
+            game_name,
+            num_layers=num_layers,
+            num_mods=int(self.genome.shape[-2]),
+            mod_len=int(self.genome.shape[-1]),
+            o_init_mode=o_init_mode,
+            signed_score=signed_score,
+        )
+
+    def _ordered_moves(
+        self, game_name: str, board: np.ndarray, player: int, ply_cap: int = 12
+    ) -> list[tuple[tuple[int, ...], np.ndarray, bool, int, float]]:
+        moves = legal_moves(game_name, board, player)
+        if not moves:
+            return []
+        steps: list[tuple[tuple[int, ...], np.ndarray, bool, int]] = []
+        eval_grids: list[np.ndarray] = []
+        eval_slots: list[int] = []
+        for idx, mv in enumerate(moves):
+            nxt, _, done, w = apply_move(game_name, board, player, mv, 0)
+            steps.append((mv, nxt, done, w))
+            if not done:
+                eval_slots.append(idx)
+                eval_grids.append(encode_canonical_grid(game_name, nxt, player))
+                eval_grids.append(encode_canonical_grid(game_name, nxt, -player))
+
+        static_vals = [0.0] * len(moves)
+        if eval_grids:
+            o_mat = self.ev._run_grids(
+                [self.genome] * len(eval_grids),
+                np.stack(eval_grids, axis=0),
+                self.ticks_per_move,
+            )
+            scores = self.ev._board_scores(o_mat)
+            for pos, s_idx in enumerate(eval_slots):
+                static_vals[s_idx] = float(scores[2 * pos] - scores[2 * pos + 1])
+
+        scored: list[tuple[float, tuple[int, ...], np.ndarray, bool, int]] = []
+        for idx, (mv, nxt, done, w) in enumerate(steps):
+            if done:
+                val = 1e9 if w == player else (-1e9 if w == -player else 0.0)
+            else:
+                val = static_vals[idx]
+            scored.append((val, mv, nxt, done, w))
+
+        scored.sort(key=lambda item: item[0], reverse=True)
+        if game_name != "tictactoe" and len(scored) > ply_cap:
+            scored = scored[:ply_cap]
+        return [(mv, nxt, done, w, val) for val, mv, nxt, done, w in scored]
+
+    def _negamax(
+        self,
+        game_name: str,
+        board: np.ndarray,
+        player: int,
+        depth: int,
+        alpha: float,
+        beta: float,
+    ) -> float:
+        ordered = self._ordered_moves(game_name, board, player, ply_cap=10)
+        if not ordered:
+            return -1e9
+        best = -1e18
+        for _, nxt, done, w, static_val in ordered:
+            if done:
+                score = (
+                    1e9 + depth
+                    if w == player
+                    else (-1e9 - depth if w == -player else 0.0)
+                )
+            elif depth <= 1:
+                score = static_val
+            else:
+                score = -self._negamax(
+                    game_name, nxt, -player, depth - 1, -beta, -alpha
+                )
+            if score > best:
+                best = score
+            if score > alpha:
+                alpha = score
+            if alpha >= beta:
+                break
+        return best
+
+    def select_move(
+        self,
+        game_name: str,
+        board: np.ndarray,
+        player: int,
+        rng: np.random.Generator,
+    ) -> tuple[int, ...]:
+        ordered = self._ordered_moves(game_name, board, player, ply_cap=14)
+        best_val = -1e18
+        best_moves: list[tuple[int, ...]] = []
+        alpha = -1e18
+        beta = 1e18
+        for mv, nxt, done, w, static_val in ordered:
+            if done:
+                val = (
+                    1e9 + self.depth
+                    if w == player
+                    else (-1e9 - self.depth if w == -player else 0.0)
+                )
+            elif self.depth <= 1:
+                val = static_val
+            else:
+                val = -self._negamax(
+                    game_name, nxt, -player, self.depth - 1, -beta, -alpha
+                )
+            if val > best_val + 1e-9:
+                best_val = val
+                best_moves = [mv]
+            elif abs(val - best_val) <= 1e-9:
+                best_moves.append(mv)
+            if val > alpha:
+                alpha = val
+        return best_moves[int(rng.integers(0, len(best_moves)))]
 
 
 def play_bot_vs_bot_game(
@@ -366,10 +659,17 @@ def evaluate_against_bots(
     seed: int = 0,
     tie_mode: str = "first",
     eval_mode: str = "policy",
+    o_init_mode: str = "seeded",
+    signed_score: bool = False,
 ) -> dict[str, dict[str, float]]:
     """Misst ein Genom gegen alle Referenz-Bots über alle Eröffnungen in beiden Farben."""
     ev = (
-        BatchedArenaEvaluator(game_name, num_layers=num_layers)
+        BatchedArenaEvaluator(
+            game_name,
+            num_layers=num_layers,
+            o_init_mode=o_init_mode,
+            signed_score=signed_score,
+        )
         if evaluator is None
         else evaluator
     )
@@ -468,9 +768,16 @@ def render_board_game_ascii(
     seed: int = 99,
     tie_mode: str = "first",
     eval_mode: str = "policy",
+    o_init_mode: str = "seeded",
+    signed_score: bool = False,
 ) -> str:
     """Spielt eine Demonstrations-Partie und rendert Anfangs- und Endbrett als ASCII."""
-    ev = BatchedArenaEvaluator(game_name, num_layers=num_layers)
+    ev = BatchedArenaEvaluator(
+        game_name,
+        num_layers=num_layers,
+        o_init_mode=o_init_mode,
+        signed_score=signed_score,
+    )
     spec = get_game_spec(game_name)
     rng = np.random.default_rng(seed)
     board, player = opening[0].copy(), int(opening[1])
@@ -536,6 +843,8 @@ def co_evolve_game(
     num_layers: int = 1,
     tie_mode: str = "first",
     eval_mode: str = "policy",
+    o_init_mode: str = "seeded",
+    signed_score: bool = False,
 ) -> dict[str, object]:
     """Reine kompetitive Self-Play-Co-Evolution mit Hall-of-Fame & externer Elo-Messung."""
     t0 = time.perf_counter()
@@ -546,7 +855,12 @@ def co_evolve_game(
 
     rng = np.random.default_rng(seed)
     evaluator = BatchedArenaEvaluator(
-        game_name, num_layers=num_layers, num_mods=num_mods, mod_len=mod_len
+        game_name,
+        num_layers=num_layers,
+        num_mods=num_mods,
+        mod_len=mod_len,
+        o_init_mode=o_init_mode,
+        signed_score=signed_score,
     )
     population = [
         rng.integers(0, 4096, size=genome_shape, dtype=np.uint16)
@@ -706,6 +1020,8 @@ def co_evolve_game(
                 seed=seed + gen,
                 tie_mode=tie_mode,
                 eval_mode=eval_mode,
+                o_init_mode=o_init_mode,
+                signed_score=signed_score,
             )
             elo = elo_on_calibrated_ruler(bot_res, base_pts, base_gms, bot_names)
             checkpoints.append(

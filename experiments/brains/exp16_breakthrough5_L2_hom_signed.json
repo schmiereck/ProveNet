@@ -1,0 +1,198 @@
+{
+  "experiment": 16,
+  "game": "breakthrough5",
+  "mode": "L2_hom",
+  "num_layers": 2,
+  "eval_mode": "afterstate",
+  "o_init_mode": "zero",
+  "signed_score": true,
+  "ticks": 8,
+  "checkpoints": [
+    {
+      "gen": 1,
+      "elo": 867.4,
+      "bot_results": {
+        "random": {
+          "wins": 6.0,
+          "draws": 0.0,
+          "losses": 14.0,
+          "games": 20.0,
+          "score_rate": 0.3
+        },
+        "heuristic": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        },
+        "alphabeta_d2": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        },
+        "alphabeta_d3": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        }
+      },
+      "self_fit": 0.8877,
+      "time_sec": 5.46
+    },
+    {
+      "gen": 30,
+      "elo": 968.3,
+      "bot_results": {
+        "random": {
+          "wins": 9.0,
+          "draws": 0.0,
+          "losses": 11.0,
+          "games": 20.0,
+          "score_rate": 0.45
+        },
+        "heuristic": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        },
+        "alphabeta_d2": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        },
+        "alphabeta_d3": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        }
+      },
+      "self_fit": 0.8454,
+      "time_sec": 90.52
+    },
+    {
+      "gen": 60,
+      "elo": 1690.2,
+      "bot_results": {
+        "random": {
+          "wins": 20.0,
+          "draws": 0.0,
+          "losses": 0.0,
+          "games": 20.0,
+          "score_rate": 1.0
+        },
+        "heuristic": {
+          "wins": 13.0,
+          "draws": 0.0,
+          "losses": 7.0,
+          "games": 20.0,
+          "score_rate": 0.65
+        },
+        "alphabeta_d2": {
+          "wins": 0.0,
+          "draws": 0.0,
+          "losses": 20.0,
+          "games": 20.0,
+          "score_rate": 0.0
+        },
+        "alphabeta_d3": {
+          "wins": 2.0,
+          "draws": 0.0,
+          "losses": 18.0,
+          "games": 20.0,
+          "score_rate": 0.1
+        }
+      },
+      "self_fit": 0.9303,
+      "time_sec": 215.74
+    }
+  ],
+  "pruned_elo": 1749.1,
+  "pruned_bot_results": {
+    "random": {
+      "wins": 20.0,
+      "draws": 0.0,
+      "losses": 0.0,
+      "games": 20.0,
+      "score_rate": 1.0
+    },
+    "heuristic": {
+      "wins": 14.0,
+      "draws": 0.0,
+      "losses": 6.0,
+      "games": 20.0,
+      "score_rate": 0.7
+    },
+    "alphabeta_d2": {
+      "wins": 6.0,
+      "draws": 0.0,
+      "losses": 14.0,
+      "games": 20.0,
+      "score_rate": 0.3
+    },
+    "alphabeta_d3": {
+      "wins": 1.0,
+      "draws": 0.0,
+      "losses": 19.0,
+      "games": 20.0,
+      "score_rate": 0.05
+    }
+  },
+  "pruned_active_words": 6,
+  "l1_to_l0_trace": null,
+  "runtime_sec": 215.74,
+  "genome": [
+    [
+      2260,
+      516,
+      2893,
+      71,
+      2569,
+      425,
+      1527,
+      1958
+    ],
+    [
+      3845,
+      1906,
+      1906,
+      3912,
+      3738,
+      1656,
+      1896,
+      1204
+    ]
+  ],
+  "pruned_genome": [
+    [
+      2260,
+      516,
+      2893,
+      71,
+      2569,
+      0,
+      1527,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  ]
+}

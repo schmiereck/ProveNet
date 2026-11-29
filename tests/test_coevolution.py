@@ -26,6 +26,7 @@ from src.board_games import (
 )
 from src.coevolution import (
     BatchedArenaEvaluator,
+    GenomeAlphaBetaBot,
     calibrate_reference_bots,
     evaluate_against_bots,
     play_bot_vs_bot_game,
@@ -232,3 +233,51 @@ def test_checkers6_rules_mandatory_capture_and_afterstate() -> None:
         w2, _ = play_bot_vs_bot_game("checkers6", rb, ab2, op, rng)
         score += 1.0 if w2 == -1 else (0.5 if w2 == 0 else 0.0)
     assert score / (2 * len(ops)) >= 0.75
+
+
+def test_zero_init_signed_afterstate_and_minimax_d2() -> None:
+    rng = np.random.default_rng(2027)
+    ops = build_opening_suite("checkers6")[:4]
+    ev = BatchedArenaEvaluator(
+        "checkers6", num_layers=1, o_init_mode="zero", signed_score=True
+    )
+    assert np.all(ev._o_base == 0)
+
+    # 1) Signed Score interpretiert 0xFFFF als -1 (int16)
+    o_row = np.zeros((1, ev.n_cells), dtype=np.uint16)
+    o_row[0, ev.playable_idx[0]] = np.uint16(65535)  # -1 in int16
+    o_row[0, ev.playable_idx[1]] = np.uint16(10)
+    assert int(ev._board_scores(o_row)[0]) == 9
+
+    # 2) minimax_d2 batched == einzelnes Spiel + Power-of-2 Padding
+    g1 = [rng.integers(0, 4096, size=(2, 8), dtype=np.uint16) for _ in range(3)]
+    g2 = [rng.integers(0, 4096, size=(2, 8), dtype=np.uint16) for _ in range(3)]
+    wb, plb = ev.play_batch(
+        g1, g2, ops[:3], ticks_per_move=4, tie_mode="first", eval_mode="minimax_d2"
+    )
+    for i in range(3):
+        w1, pl1 = ev.play_batch(
+            [g1[i]],
+            [g2[i]],
+            [ops[i]],
+            ticks_per_move=4,
+            tie_mode="first",
+            eval_mode="minimax_d2",
+        )
+        assert wb[i] == w1[0] and plb[i] == pl1[0]
+
+    # 3) num_layers=2 (L2_hom) läuft mit o_init_mode='zero' konsistent
+    ev2 = BatchedArenaEvaluator(
+        "checkers6", num_layers=2, o_init_mode="zero", signed_score=True
+    )
+    w2_b, _ = ev2.play_batch(
+        g1, g2, ops[:3], ticks_per_move=6, tie_mode="first", eval_mode="afterstate"
+    )
+    assert len(w2_b) == 3
+
+    # 4) GenomeAlphaBetaBot läuft als ReferenceBot gegen RandomBot
+    bot_g = GenomeAlphaBetaBot(
+        g1[0], "checkers6", depth=2, ticks_per_move=4, o_init_mode="zero", signed_score=True
+    )
+    w_duel, _ = play_bot_vs_bot_game("checkers6", bot_g, RandomBot(), ops[0], rng)
+    assert w_duel in (-1, 0, 1)

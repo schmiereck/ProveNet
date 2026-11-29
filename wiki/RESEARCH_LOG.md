@@ -514,6 +514,95 @@ Gespeicherte Champions: [checkers6_L1_hom.json](file:///C:/Users/thomas/Projekte
 4. **Exakte Lokalisierung des `~200-Elo`-Gaps zu `AlphaBeta(d=2, 4)` (`Probe A`):**
    - Auf der Blunder-Sonde (sicheres Innenfeld `(4,2)->(3,3)` vs. direkt schlagbares Feld `(4,2)->(3,1)` mit Gegner auf `(2,0)`) wählt `L1_hom` falsch (`65519 < 65535`) und `L1_hom_val` bewertet beide exakt gleich (`43 == 43` als `TIE`). Eine koordinierte 2-Hop-Kreuzprüfung („Gegner schräg davor UND Rückraum leer“) über mehrere Nachbarschaftstakte entstand in `100` Generationen bei reinem 1-Ply noch nicht.
 
+---
+
+## 17. Experiment 14 (2026-11-29) – De-Biased `o_init="zero"` + Signed Afterstate (`int16`) & Symmetrische Drohungs-Sonden
+
+### Umbauten & Setup
+- **Null-Initialisierung (`o_init_mode="zero"`) & Power-of-2-Padding in [src/coevolution.py](file:///C:/Users/thomas/Projekte/ProveNet/src/coevolution.py):** Unterbindet den statischen `_o_base`-Koordinaten-Shortcut aus Experiment 13 – jede Information muss zwingend aus `down` und den Rändern (`128`/`255`) einwandern.
+- **Vorzeichenbehaftete `int16`-Brettsumme (`signed_score=True`):** Erlaubt echte Strafwerte bei „hängenden Figuren“. Vergleich auf `checkers6` (`Pop = 36`, `Gen = 100`, `Ticks = 8`, `tie_mode = "random"`, [experiments/evolve_checkers_threat.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/evolve_checkers_threat.py)).
+
+### Ergebnisse & Mechanistische Analyse
+
+| Variante | Gen 1 Elo | Gen 50 Elo | Gen 100 Elo | Pruned-Elo (Wörter) | `vs Random` | `vs Heuristic` | `vs AB(d=2)` | `vs AB(d=4)` | Laufzeit |
+|---|---:|---:|---:|---|---:|---:|---:|---:|---:|
+| `L1_hom_zero_policy` | `948.6` | `1031.4` | `1019.7` | `950.9` (`6/16` W.) | `0.47` (`0.40` pr.) | `0.72` (`0.53` pr.) | `0.03` (`0.07` pr.) | **`0.10`** (`0.05` pr.) | `99.33 s` |
+| **`L1_hom_zero_signed`** | `1019.8` | `1222.0` | `1105.9` | **`1296.8` (`4/16` W.)** | `0.60` (**`0.95`** pr.) | **`0.93`** (`0.90` pr.) | `0.00` (**`0.17`** pr.) | `0.07` (`0.00` pr.) | `311.19 s` |
+
+- **Symmetrische Blunder-Sonde (`Probe A-Left` vs. `Probe A-Right`):**
+  - `L1_hom_zero_policy` (`mod0: pc0=ROR(~N5, ~N1), pc1=ROR(~N3, ~N5), pc2=SHR(down, N4), pc3=SHR(down, N4), pc4=XOR(N4, ~N2), pc6=ROL(N0, ~o)`) besteht **beide** symmetrischen Sonden gleichzeitig (**`Probe A-Left`: `65535 > 65534` `PASS`**, **`Probe A-Right`: `65534 > 65503` `PASS`**).
+  - **`1296.8 Elo` mit 4 Befehlen durch verlustfreies Pruning (`L1_hom_zero_signed`):** Das Pruning auf `1.136` Zuständen (`16 -> 4` Befehle: `mod0: pc3=COND_LT(o, ~N5), pc4=OR(~o, ~N0), pc6=ADD(N3, down), pc7=XOR(down, ~N4)`) entfernt späte tie-bedingte Störbefehle und katapultiert die Elo von `1105.9` auf **`1296.8 Elo`** (`95 %` vs. `Random`, `90 %` vs. `Heuristic`, `17 %` vs. `AB(d=2)`). Auf `Probe A-Right` straft `XOR(down, ~N4)` den Zug in die nordöstliche Schlagfalle exakt um `-32` (`-1514` vs. `-1546`, `PASS`), bleibt auf `Probe A-Left` aber neutral (`-1514 == -1514` `TIE`). Artefakte: [exp14_checkers6_L1_hom_zero_policy.json](file:///C:/Users/thomas/Projekte/ProveNet/experiments/brains/exp14_checkers6_L1_hom_zero_policy.json), [exp14_checkers6_L1_hom_zero_signed.json](file:///C:/Users/thomas/Projekte/ProveNet/experiments/brains/exp14_checkers6_L1_hom_zero_signed.json).
+
+---
+
+## 18. Experiment 15 (2026-11-29) – *Blondie24* in ProveNet: 16-Wort-Blatt-Evaluator für 2-Ply-Suche
+
+### Aufbau & Ko-Evolution (`eval_mode="minimax_d2"`)
+- Statt die Baumsuche zu ersetzen, evolviert in [experiments/evolve_blondie.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/evolve_blondie.py) ein einziges geteiltes `16`-Wort-ROM (`L1_hom`, `o_init="zero"`, `signed_score=True`, `Ticks = 6`, `tie_mode = "random"`) als **Blatt-Bewertungsfunktion einer 2-Ply-Minimax-Suche** (`Pop = 24`, `Gen = 50`, Warmup `2.69 s` / Gen).
+
+### Ergebnisse & Die 1-Befehl-Offenbarung (`SHR(~N2, ~down)`)
+- **Elo-Sprung über `AlphaBeta(d=2)` (`1407.2`):** `Gen 1: 1075.7 -> Gen 25: 1416.3 -> Gen 50: 1455.9 Elo` (`470.8 s`).
+- **Exaktes Pruning über `1.334` Zustände (`16 -> 1` Befehl = `1.5 Bytes`!):**
+  - Verbleibendes ROM: **`mod0: pc5 = SHR(~N2, ~down)`** (alle anderen `15` Slots `NOP`) -> **`Pruned-Elo = 1465.9`** (`random = 1.00`, `heuristic = 1.00`, **`alphabeta_d2 = 0.42`**, **`alphabeta_d4 = 0.20`**)!
+  - **Mathematik der 1-Befehl-Gewichtsfunktion:** Bei `o = 0` ist `~N2 = 0xFFFF`. `~down & 0x0F` ergibt für Leer (`0`), Gegner-Stein (`16`) und Gegner-Dame (`48`) stets Shift `15` (`0xFFFF >> 15 = 1`), für eigenen Stein (`1`) Shift `14` (`0xFFFF >> 14 = 3`, `+2`) und für eigene Dame (`3`) Shift `12` (`0xFFFF >> 12 = 15`, `+14`). **Eine einzige Maschineninstruktion erzeugt exakt die Material-Überlebensgewichtung `1 : 3 : 15`** (`Probe B`: `OwnKing=32, OwnMan=20, Empty=OppMan=OppKing=18`).
+
+### Direkte Such-Duelle (`20` Partien/Paar): Asymmetrie vs. Zero-Sum-Korrektur
+
+| Duell (`exp15_checkers6_blondie_d2.json`) | Unkorrigiert (Asymmetrisch) | Zero-Sum (`V_sym = V(b, p) - V(b, -p)`) |
+|---|---:|---:|
+| `GenomeAB(d=2)` vs. `AlphaBeta(d=2)` | `0W–0D–20L` (`0.00`) | **`7W–0D–13L` (`0.35`)** |
+| **Zero-Shot Transfer:** `GenomeAB(d=4)` vs. `AlphaBeta(d=2)` | `2W–1D–17L` (`0.12`) | **`9W–1D–10L` (`0.47`)** |
+| **Zero-Shot Transfer:** `GenomeAB(d=4)` vs. `AlphaBeta(d=4)` | `1W–3D–16L` (`0.12`) | **`5W–5D–10L` (`0.38`)** |
+
+- **Mechanistische Einsicht:** Weil `SHR(~N2, ~down)` nur eigenes Überleben misst (nicht antisymmetrisch unter Vorzeichenwechsel ist), scheiterte naives Negamax (`0.00`) an ungeraden Tiefen. Sobald `GenomeAlphaBetaBot` die symmetrische Differenz `V(b, p) - V(b, -p)` (= exakt `2·ΔSteine + 14·ΔDamen`) bildet, hält ein **einziger 12-Bit-Befehl** im Zero-Shot-Tiefe-4-Transfer **`9.5/20`** gegen `AlphaBeta(d=2)` und **`7.5/20` (`5` Siege, `5` Remis)** gegen `AlphaBeta(d=4)`. Artefakt: [exp15_checkers6_blondie_d2.json](file:///C:/Users/thomas/Projekte/ProveNet/experiments/brains/exp15_checkers6_blondie_d2.json).
+
+---
+
+## 19. Experiment 16 (2026-11-29) – Hierarchische `L2_hom` Selbst-Kompilierung (`Single-Top-ROM -> L0`)
+
+### Aufbau & Ergebnisse (`o_init="zero"`, `signed_score=True`, `Ticks = 8`)
+Test in [experiments/evolve_hierarchy.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/evolve_hierarchy.py), ob ein alleiniges `16`-Wort-ROM auf `L1` (`L0` hat null ROM!) selbständig `L0`-Mikrobefehle zur Laufzeit kompilieren kann:
+
+| Spiel | Modus (`num_layers`) | Gen 1 Elo | Halbzeit Elo | Ende Elo | Pruned-Elo (Wörter) | `vs Random` | `vs Heuristic` | `vs AB(d=2)` | `vs AB(d=3/4)` |
+|---|---|---:|---:|---:|---|---:|---:|---:|---:|
+| `checkers6` | `L2_hom` (`2`, `Pop=28, Gen=70`) | `1030.8` | `1014.9` | `1010.2` | `850.8` (`0/16` NOP) | `0.47` | `0.75` | `0.05` | `0.00` |
+| `breakthrough5` | `L1_hom` (`1`, `Pop=24, Gen=60`) | `1666.9` | `1662.2` | **`1740.5`** | `1557.7` (`3/16` W.) | `1.00` | **`0.70`** | **`0.25`** | **`0.05`** (`AB3`) |
+| **`breakthrough5`** | **`L2_hom` (`2`, `Pop=24, Gen=60`)** | `867.4` | `968.3` | `1690.2` | **`1749.1` (`6/16` W.)** | **`1.00`** | **`0.70`** | **`0.30`** | **`0.05`** (`AB3`) |
+
+### Der Zero-Immediate Bootstrap-Canyon & Spontane Zweiphasen-Kompilierung auf `L0`
+1. **Warum `checkers6 L2_hom` hängen bleibt, `breakthrough5 L2_hom` aber bei Gen 30 $\rightarrow$ 60 explodiert:** Solange `L1` kein gültiges `L0`-Steuerwort erzeugt, das `down` liest, bleibt `L0.o = 0` (`1010.2 -> 0` aktive Wörter auf `checkers6`). Auf `breakthrough5` springt `L2_hom` zwischen Gen 30 (`968.3 Elo`) und Gen 60 (`1690.2 Elo`, geprunt **`1749.1 Elo`** — neuer Allzeit-Rekord!) über diese Klippe.
+2. **Exakter `L1 -> L0`-Kompilierungs-Trace von [exp16_breakthrough5_L2_hom_signed.json](file:///C:/Users/thomas/Projekte/ProveNet/experiments/brains/exp16_breakthrough5_L2_hom_signed.json) (`6` Wörter):**
+   - `t=1`: `ADD(~N3, ~o)` erzeugt `0xFFFE`; `t=2`: `ADD(o, N0)` $\rightarrow$ `0xFFFC`; `t=3`: `SELECT(N2, ~N1)` $\rightarrow$ `0x0003`;
+   - `t=4`: `ROL(N2, o)` dreht `3` um `3` Bits zu **`0x0018 = ROR(down, o)`** — bei `L0.o = 0` kopiert dies im nächsten Takt `down` (`Own=1, Empty=0, Opp=16, Edge=255`) in `L0.o`!
+   - `t=5..6`: `SET_ONE` liefert `0x0001 = AND(o, o)` (hält `L0.o` stabil).
+   - `t=7..8`: `ROL(~N5, N3)` synthetisiert **`0xFFFD = SELECT(~N5, ~N5)`** (`cond=False` $\rightarrow$ bitweises `~N5`): aus Gegner (`16`) wird `-17`, aus eigenem Stein (`1`) `-2` (`+15` Gewinn bei Schlägen in Südost-Richtung `N5`!). Artefakte: [exp16_checkers6_L2_hom_signed.json](file:///C:/Users/thomas/Projekte/ProveNet/experiments/brains/exp16_checkers6_L2_hom_signed.json), [exp16_breakthrough5_L1_hom_signed.json](file:///C:/Users/thomas/Projekte/ProveNet/experiments/brains/exp16_breakthrough5_L1_hom_signed.json), [exp16_breakthrough5_L2_hom_signed.json](file:///C:/Users/thomas/Projekte/ProveNet/experiments/brains/exp16_breakthrough5_L2_hom_signed.json).
+
+---
+
+## 20. Experiment 17 (2026-11-29) – Symbolischer Bitvektor-Compiler & Formaler Beweiser (`src/prove.py`)
+
+### Architektur (`0` externe Abhängigkeiten)
+- **[src/prove.py](file:///C:/Users/thomas/Projekte/ProveNet/src/prove.py):** Strukturell gehashter 16-Bit And-Inverter-Graph (`AIGManager`) mit 2-Ebenen-Kürzung, exakten Bitvektor-Operatoren für alle `16` ISA-Opcodes inkl. 4-stufigem Barrel-Shifter und Multiset-Summenvergleich (`bv_sums_slt`), symbolischem Mehr-Ebenen-Unroller (`unroll_stack_symbolic`, inkl. symbolischer `(mod, pc)`-Zustandsmuxer und generischem `L1 -> L0`-Befehlsdecoder) sowie **3-Tier-Solver**: (1) Algebraische Konstantenreduktion, (2) bitparalleler `uint64`-Sweep ($\le 20$ Vars), (3) Tseitin-CNF + 2-Watched-Literal-DPLL mit Zeugen-Verifikation.
+- **Unit-Tests ([tests/test_prove.py](file:///C:/Users/thomas/Projekte/ProveNet/tests/test_prove.py)):** Bitgenaue Verifikation aller `16` Opcodes vs. `step_layer`, universeller `Harvester`-Beweis und `0xFFFF`-Wraparound-Gegenbeispiel (`3 passed` in `0.23 s`).
+
+### Formale Theorem-Ergebnisse ([experiments/prove_champions.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/prove_champions.py), Gesamtlaufzeit `0.15 s`, `0` `UNKNOWN`)
+
+| Suite / Theorem | Status | Solver-Tier | Kegel (`Vars` / `Gates`) | Zeit | Befund / Gegenbeispiel |
+|---|---|---|---:|---:|---|
+| **1a.** `Harvester L2->L0 == 0xFFF0` ($t=16$, $2^{128}$ Zust.) | **`PROVED`** | `tier1_aig_const` | `0 / 0` | `0.0000 s` | Vollständig algebraisch bewiesen |
+| **1b.** `Harvester L2->L0 == 0xFFF0` Invarianz ($t=17$) | **`PROVED`** | `tier1_aig_const` | `0 / 0` | `0.0000 s` | Schwanzrekursion `MOD(~4)` stabil |
+| **2.** `Breakthrough5 L1` Capture-First ($\ge 2^{576}$ Zust.) | **`PROVED`** | `tier3_dpll` | `50 / 64` | `0.0003 s` | Jeder Schlag schlägt jeden ruhigen Zug |
+| **3a.** `T-Maze` Cue-Bifurkation @ Step 2 (`cue=1` vs `255`) | **`PROVED`** | `tier1_aig_const` | `0 / 0` | `0.0000 s` | `cue=1 -> FWD(0)`, `cue=255 -> RIGHT(2)` |
+| **3b.** `T-Maze` Closed-Loop `sr=6` Zielerreichung | **`PROVED`** | `tier1_aig_const` | `0 / 0` | `0.0000 s` | Links `(1,1)`, Rechts `(1,7)` exakt |
+| **3c.** `T-Maze` Korridor-Generalisierung `sr=4, 8, 10` | **`REFUTED`** | `tier1/tier2` | `0–1 / 0` | `0.0001 s` | Fail: `Right@sr=4`, `Left@sr=8`, `Beide@sr=10` |
+| **4a.** `sum2_eq` Exaktheit auf `6.525` Tripeln | **`REFUTED`** | `tier2_bitparallel` | `13 / 338` | `0.0010 s` | Cex: `(w0=8, w1=8, T=8) -> pred=1` |
+| **4b.** `sum2_eq` Kommutativität `pred(a,b,T)==pred(b,a,T)` | **`REFUTED`** | `tier2_bitparallel` | `13 / 567` | `0.0016 s` | Cex: `(8,10,6)=1 != (10,8,6)=0` |
+| **5a.** `Exp14 L1_hom_zero_signed` (`81` Nachbarschaften) | **`REFUTED`** | `tier2_bitparallel` | `8 / 1914–1931` | `0.0035 s` | Belegt Fehlen reiner Materialmonotonie |
+| **5b.** `Exp15 Blondie24` (`81` Nachb.: Dame $\ge$ Stein $\ge$ Gegner) | **`PROVED`** | `tier2_bitparallel` | `8 / 173–184` | `0.0005 s` | Monotonie strikt erfüllt |
+| **5c.** **`Exp15 Blondie24` Universal (`5^18 = 3.81e12` Bretter)** | **`PROVED`** | **`tier1_aig_const`** | **`0 / 0`** | **`0.0000 s`** | **`V(B_king@2,2) > V(B_man@2,2)` auf ALLEN $3,81\cdot 10^{12}$ Brettern!** |
+| **5d.** **`Exp16 Breakthrough5 L2->L0` (`3^22` Restbretter)** | **`PROVED`** | **`tier2_bitparallel`** | **`5 / 15`** | **`0.0002 s`** | **Wild evolvierter `L2->L0`-Stapel bewiesen schlag-dominant über alleiniges `L1`-Top-ROM!** |
+
+
 
 
 
