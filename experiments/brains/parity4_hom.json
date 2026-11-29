@@ -1,0 +1,36 @@
+{
+  "task": "parity4",
+  "mode": "hom",
+  "shape": [
+    2,
+    8
+  ],
+  "fitness": 0.54,
+  "train_metric": 0.5,
+  "test_metric": 0.5,
+  "baseline_metric": 0.5,
+  "details": "acc=0.500, uniq_pred=2",
+  "runtime_sec": 5.84,
+  "genome": [
+    [
+      2147,
+      79,
+      1375,
+      3106,
+      2769,
+      2018,
+      2966,
+      2946
+    ],
+    [
+      3680,
+      2716,
+      2660,
+      1769,
+      3332,
+      1264,
+      1278,
+      2569
+    ]
+  ]
+}

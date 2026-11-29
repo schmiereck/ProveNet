@@ -122,3 +122,37 @@ Die Ergebnisse legen eine klare Grenze zwischen **Ein-Feld-** und **Mehr-Feld-Mo
    - Um ein einzelnes gerichtetes Soliton evolutionär zu finden, braucht es entweder eine glatte Zielfunktion ohne `0`-Klippe (oder Curriculum-Lernen).
    - Zugleich zeigt der Harvester-Befund die physikalische Grenze des Ein-Feld-Modells: Eine fest verdrahtete `PULL N0`-Welle bewegt sich nur **unidirektional** entlang einer Gitterachse. **Kollidierende Teilchen mit entgegengesetzten Impulsen und Impulserhaltung** erfordern entweder komplexe lokale Richtungs-Zustände (im `12-Bit`-Raum extrem schmales Nadelöhr) oder **explizite Mehr-Feld- / Austausch-Variablen mit eigenem Erhaltungssatz**.
 
+---
+
+## 6. Experiment 4 (2026-11-29) – Prio 2 (Stufe 1): Zelluläre Rechenaufgaben (NN-Analogie & NP-Miniatur)
+
+### Setup
+- **Gehirn-Netz:** `Tri2D(4x4)` (`16` Zellen) mit `BatchedTopology` (`src/topology.py`) und `(num_mods=2, mod_len=8)`-ROMs (`r_starve = 0.0`, `mutation_rate = 0.0`).
+- **Wichtige Vorbeobachtung (Null-Stillstand):** Mit `init_mode="zero"` (`o = 0` überall) blieben `200 / 200` Zufallsgenome auf `parity4`, `compress_4to1` und `subset_sum4` komplett insensitiv gegenüber externen `i_down`-Eingaben (`0/200`). Erst ein deterministisches Nicht-Null-Startrauschen (`o_base` aus `Seed=777`, identisch über den Batch gekachelt) brach diese Symmetrie auf (`4/200`, `8/200`, `10/200` sensitive Startgenome in Gen 1).
+- **Skript:** `experiments/evolve_compute.py --pop 40 --gens 60 --seed 42`.
+- **Vergleichsmodi:** `hom` (1 geteiltes `2×8`-ROM), `het` (`16` zellspezifische `2×8`-ROMs) sowie `het_clock` (mit `Environment`-Energy-Clocking auf inneren Neuronen).
+
+### Quantitative Ergebnisse
+
+| Aufgabe | Modus | Train | Test (ungesehen) | Baseline | Zeit | Details |
+| :--- | :--- | :---: | :---: | :---: | :---: | :--- |
+| `parity4` (4-Bit XOR) | `hom` | `0.500` | `0.500` | `0.500` | `5.8 s` | `uniq_pred=2` |
+| `parity4` (4-Bit XOR) | `het` | `0.500` | `0.500` | `0.500` | `6.7 s` | `uniq_pred=2` |
+| `parity4` (4-Bit XOR) | `het_clock` | `0.500` | `0.500` | `0.500` | `8.7 s` | `uniq_pred=2` |
+| `compress_4to1` (16->4->16 Bit) | `hom` | `0.609` | `0.000` (exact) | `0.500` | `8.4 s` | `bit_acc=0.609`, `z_uniq=8/16` |
+| `compress_4to1` (16->4->16 Bit) | `het` | `0.609` | `0.000` (exact) | `0.500` | `9.6 s` | `bit_acc=0.609`, `z_uniq=1/16` |
+| `predict_fib` (mod 16 Rekurrenz) | `hom` | `0.821` | `0.679` | `0.654` | `26.8 s` | `train_ex=0.38`, `test_ex=0.06` |
+| `predict_fib` (mod 16 Rekurrenz) | `het` | **`0.863`** | **`0.704`** | `0.654` | `30.9 s` | `train_ex=0.12`, `test_ex=0.12` |
+| `subset_sum4` (40 Train / 24 Test) | `hom` | `0.775` | `0.458` | `0.500` | `8.9 s` | `pred1=17/40` vs `7/24` (Overfit) |
+| `subset_sum4` (40 Train / 24 Test) | `het` | `0.750` | `0.375` | `0.500` | `10.0 s` | `pred1=20/40` vs `9/24` (Overfit) |
+| `subset_sum4` (40 Train / 24 Test) | `het_clock` | `0.775` | **`0.667`** | `0.500` | `13.5 s` | `pred1=21/40` vs `16/24` |
+
+- **Artefakte:** `experiments/brains/<task>_<mode>.json`.
+
+### Erkenntnisse (NN-Analogie & Grenzen)
+1. **Starke Parallele zu flachen NNs bei `parity4` (4-Bit XOR):** Da jedes einzelne Eingangsbit `0` Korrelation zur Gesamtparität hat, fehlt der evolutionären Suche über harte Bit-Ausgaben ein glatter Zwischen-Gradient (`0.500` Plateau trotz nicht-konstanter Ausgaben).
+2. **Kompression (`compress_4to1`):** Das kompakte homogene Paar (`32` Befehle) entwickelte immerhin `8 / 16` verschiedene 4-Bit-Latentcodes (`z_uniq=8/16`), scheiterte in 60 Generationen aber an der gemeinsamen Encoder-Decoder-Kalibrierung (`0/16` exakte Rekonstruktionen; `0.609` entspricht der Bit-Schiefe des Datensatzes).
+3. **Echte Generalisierung bei rekurrenter Vorhersage (`predict_fib`):** Ohne Zurücksetzen des Zellzustands zwischen Zeitschritten schlugen sowohl `hom` (`0.679`) als auch `het` (`0.704`, `12 %` exakte Treffer auf dem völlig disjunkten Test-Zyklus `(1, 3)` vs. `0 %` naiv) die Persistenz-Baseline (`0.654`).
+4. **Overfitting vs. Energy-Clocking bei `subset_sum4`:** Mit `40` Trainingsbeispielen überfitteten `hom` (`0.775 -> 0.458`) und `het` (`0.750 -> 0.375`) klassisch. Auffällig: `het_clock` erreichte `0.775` Train und `0.667` Test (`16/24` korrekt, ausgeglichene Klassen) – ein erster Hinweis darauf, dass Energy-Clocking auf kleinem Datensatz regulierend bzw. schwellen-heuristisch wirken kann (statistische Überprüfung auf größerem Test-Split als nächster Schritt sinnvoll).
+
+

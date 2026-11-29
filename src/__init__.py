@@ -16,9 +16,10 @@ from src.physics_eval import (
     save_universe_genome,
 )
 from src.stack import LayerStack, build_harvester_genome
-from src.topology import HexGrid2D, Ring1D, Topology, TriangularGrid2D
+from src.topology import BatchedTopology, HexGrid2D, Ring1D, Topology, TriangularGrid2D
 
 __all__ = [
+    "BatchedTopology",
     "Environment",
     "HexGrid2D",
     "LayerStack",

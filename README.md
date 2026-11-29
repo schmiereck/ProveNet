@@ -44,6 +44,9 @@ python -m venv --system-site-packages .venv
 # Prio 1: Universen-Suche (homogenes ROM, Edge-of-Chaos)
 .\.venv\Scripts\python.exe experiments/evolve_physics.py
 
+# Prio 2 (Stufe 1): Zelluläre Rechenaufgaben (Parität, Kompression, Vorhersage, Subset-Sum)
+.\.venv\Scripts\python.exe experiments/evolve_compute.py
+
 # Leichtgewichtige Observer-GUI (Tkinter) starten
 .\.venv\Scripts\python.exe -m src.gui
 ```

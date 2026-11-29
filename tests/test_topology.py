@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from src.topology import HexGrid2D, Ring1D, TriangularGrid2D
+from src.topology import BatchedTopology, HexGrid2D, Ring1D, TriangularGrid2D
 
 
 def test_ring1d_symmetry_and_periodicity() -> None:
@@ -86,3 +86,20 @@ def test_invalid_topology_dimensions_raise() -> None:
         HexGrid2D(4, 1)
     with pytest.raises(ValueError):
         HexGrid2D(4, 5)
+    with pytest.raises(ValueError):
+        BatchedTopology(Ring1D(4), 0)
+
+
+def test_batched_topology_disjoint_and_reciprocal() -> None:
+    base = HexGrid2D(4, 4)
+    batched = BatchedTopology(base, batch_size=3)
+    assert batched.num_cells == 48
+    assert batched.num_neighbors == 6
+    assert batched.neighbors.shape == (48, 6)
+
+    for b in range(3):
+        lo = b * 16
+        hi = (b + 1) * 16
+        block = batched.neighbors[lo:hi]
+        assert np.all((block >= lo) & (block < hi))
+        np.testing.assert_array_equal(block - lo, base.neighbors)

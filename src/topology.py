@@ -97,3 +97,31 @@ class HexGrid2D(Topology):
 
 
 TriangularGrid2D = HexGrid2D
+
+
+class BatchedTopology(Topology):
+    """Fasst `batch_size` disjunkte Kopien einer Basis-Topologie zu einem Batch zusammen.
+
+    Ermöglicht die vollständig vektorisierte Parallelauswertung ganzer Aufgaben-Batches
+    in einem einzigen ``LayerStack`` / ``Environment`` ohne Querkopplung zwischen
+    verschiedenen Batch-Instanzen.
+    """
+
+    def __init__(self, base: Topology, batch_size: int) -> None:
+        if batch_size < 1:
+            raise ValueError(f"batch_size must be >= 1, got {batch_size}")
+        self.base = base
+        self.batch_size = int(batch_size)
+        self.num_cells = base.num_cells * self.batch_size
+        self.num_neighbors = base.num_neighbors
+
+        offsets = (
+            np.arange(self.batch_size, dtype=np.int32) * base.num_cells
+        )[:, None, None]
+        self.neighbors = np.ascontiguousarray(
+            (base.neighbors[None, :, :] + offsets).reshape(
+                self.num_cells, self.num_neighbors
+            ),
+            dtype=np.int32,
+        )
+        self.neighbor_table_6 = self._build_neighbor_table_6()
