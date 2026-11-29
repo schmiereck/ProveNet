@@ -370,6 +370,44 @@ Gespeicherte Genome: `experiments/brains/world_{L1_het,L1_hom,L2_het}_{forage,ob
    - Bei räumlicher Sensor-Motor-Integration (`forage`) liegt heterogenes **`L1_het`** (`0.555`, `0.61` Futter/Epoche) klar vor `L2_het` (`0.390`) und `L1_hom` (`0.315`).
    - Im Gegensatz zu den statischen Arithmetik-Benchmarks (`Exp. 6`) lernt auch das reine Single-ROM-**`L2_het`** hier funktionierende Verhaltensweisen (`forage: 0.390`, `obstacles: 0.235`), bleibt hinter `L1_het` aber durch den schmaleren Optimierungspfad über `L1 -> L0` zurück.
 
+---
+
+## 13. Experiment 10 (2026-11-29) – Mechanistische Sezierung des `16`-Befehl-Arbeitsgedächtnisses (`world_L1_hom_tmaze_mem.json`) & Ausblick Co-Evolution (Brettspiele)
+
+### Methodik & Werkzeuge
+Um die konkrete Speicher-Mechanik des `83,5 %`-Erfolgs von `L1_hom` auf `tmaze_mem` aufzuklären, wurden [src/dissect.py](file:///C:/Users/thomas/Projekte/ProveNet/src/dissect.py) (mit `build_custom_tmaze_batch`, `rollout_world_trace`, `prune_world_genome_exact`, `run_tmaze_memory_transplant`) und [experiments/dissect_tmaze_mem.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/dissect_tmaze_mem.py) erstellt.
+
+### Befunde der Sezierung (`2.11 s`)
+1. **Exaktes Befehls-Pruning (`7 / 16` Befehle, `Mod 0` allein, `OOD identisch = True`):**
+   Das geteilte `2×8`-ROM lässt sich verlustfrei (identische Aktionsfolgen über alle `6` kanonischen und alle `20` OOD-Episoden) auf **7 aktive Instruktionen** ausschließlich in `Mod 0` reduzieren ([world_L1_hom_tmaze_mem_pruned.json](file:///C:/Users/thomas/Projekte/ProveNet/experiments/brains/world_L1_hom_tmaze_mem_pruned.json)):
+   `0:XOR(N2, N4) | 1:OR(N2, N4) | 2:SHL(down, N3) | 3:ROL(N0, ~N3) | 4:SHR(~o, ~N5) | 5:SHR(N1, ~down) | 6:NOP | 7:ROR(N2, ~N0)` (`Mod 1` vollständig `NOP`).
+2. **Kanonische 6-Episoden-Analyse (`5 / 6 = 83,3 %`):**
+   - `start_r = 5`: `cue=1 -> Left (1,1)` (`10` Schritte, `[0,0,0,0,0,0,1,0,0,0]`), `cue=255 -> Right (1,7)` (`14` Schritte, `[0,0,2,0,0,0,1,0,0,0,2,0,0,0]`).
+   - `start_r = 6`: `cue=1 -> Left (1,1)` (`10` Schritte), `cue=255 -> Right (1,7)` (`14` Schritte).
+   - `start_r = 7`: `cue=1 -> Left (1,1)` (`10` Schritte), **`cue=255 -> Timeout@(1,4)` (`18` Schritte, einziger Fehler)**.
+3. **Out-of-Distribution Korridor-Längen (`start_r = 3..12`, Stiellänge `2..11`):**
+   - `start_r in {3, 5, 6}`: beide Cues gelöst (`YES`).
+   - `start_r in {4, 7}`: `cue=1 -> Left (OK)`, `cue=255 -> Left` (`start_r=4`) bzw. `Timeout@(1,4)` (`start_r=7`).
+   - `start_r in {8..12}` (`len = 7..11`): `cue=1` dreht bei `t=6` zu früh gegen die Westwand (`Timeout@(sr,4)`), `cue=255` löst bei `start_r in {8, 9, 11, 12}` sogar noch (`Right (1,7)`).
+4. **Räumliche Lokalisation & Kausale Gehirn-Transplantation ("Embodied Memory"):**
+   - **Schritte `t = 0, 1`:** Der einzige Unterschied im gesamten Gehirn liegt in **`d_o = [6]`** (`Zelle 6 = cue`-Sensor; `d_cond = []`, `d_pc = []`, `d_mod = []`).
+   - **Transplantation nach `t = 1` (von `Right`-Donor in `Left`-Recipient, `start_r = 6`):**
+     - `mode = all` und **`mode = o_only`** kippen den Agenten zu **`100 %`** auf **`Right (1,7)`** (`cond_only`, `pc_only`, `mod_only`, `pc_mod_only` bleiben bei `(1,1)`).
+     - **Einzel-Zellen-Transplantation von ausschließlich Zelle `6` (`cells = (6,)`)** reicht exakt aus, um `Left -> Right` umzupolen!
+   - **Warum Transplantation nach `t = 4` nichts mehr ändert (`0/16` Einzelzellen, `0/120` Paare) – die mechanistische Lösung:**
+     Das Netz benutzt ein **echtes verkörpertes Gedächtnis (*Embodied Memory* / physische Verzögerungsleitung)**: Bei `cue = 1` läuft es durchgehend geradeaus bis zur T-Kreuzung und nutzt die feste `TURN_LEFT (1)`-Phase bei `t = 6` (`-> (1, 1)`). Bei `cue = 255` liest das `7`-Befehle-Programm in `t = 0, 1` das Bit in `Zelle 6.o`, feuert bei **`t = 2`** einmal `TURN_RIGHT (2)`, läuft `3` Schritte gegen die **rechte Gangwand** (physikalischer Puffer / Wartezustand), dreht bei **`t = 6`** (`TURN_LEFT (1)`) wieder nach Norden und erreicht damit die T-Kreuzung mit **4 Schritten Zeitversatz** genau dann, wenn die feste interne Uhr bei **`t = 10`** auf **`TURN_RIGHT (2)`** kippt (`-> (1, 7)`)!
+
+---
+
+### Vorgemerkte nächste Forschungsrichtung: Kompetitive Co-Evolution & Mini-Brettspiele
+- **Mechanismus:** Echte 1-gegen-1-Spiele zweier Netz-Genome gegeneinander (mit Seitenwechsel Schwarz/Weiß pro Paarung) + **Hall-of-Fame-Archiv** historischer Champions (gegen zyklische „Stein-Schere-Papier“-Drift).
+- **Einordnung über feste Benchmarks & Elo-Kalibrierung:** Jede Generation/Epoche wird gegen fest definierte Referenzen gemessen (`Random`, einfache Heuristik, exakter Negamax-Löser bzw. Alpha-Beta Suchtiefe `1..4`, analog OpenSpiel / Fogel *Blondie24* / Sipper-GP).
+- **Kandidaten-Leiter (lokale Gitter-Isomorphie: `1 Brettfeld = 1 Gitterzelle`):**
+  1. `3×3 Tic-Tac-Toe` (exakter perfekter Löser als Referenz).
+  2. `5×5` / `6×6` *Breakthrough* oder *Mini-Dame* (Alpha-Beta Tiefe `1..4` als Elo-Skala).
+  3. `5×5` *Atari-Go / Capture-Go* (Umzingeln & Fangen direkt über lokale Zellnachbarschaft).
+
+
 
 
 

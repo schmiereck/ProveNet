@@ -1,0 +1,28 @@
+{
+  "source": "world_L1_hom_tmaze_mem.json",
+  "remaining_non_nop": 7,
+  "total_slots": 16,
+  "ood_actions_identical": true,
+  "genome": [
+    [
+      1603,
+      1602,
+      1301,
+      3367,
+      3974,
+      2358,
+      0,
+      2632
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  ]
+}

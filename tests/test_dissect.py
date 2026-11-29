@@ -4,9 +4,13 @@ import numpy as np
 
 from src.dissect import (
     ablate_cells,
+    build_custom_tmaze_batch,
     build_exhaustive_sum2_eq,
     prune_genome_exact,
+    prune_world_genome_exact,
+    rollout_world_trace,
     run_brain,
+    run_tmaze_memory_transplant,
     trace_instance,
 )
 from src.isa import Op, Src, encode_instruction
@@ -90,3 +94,37 @@ def test_ablate_and_prune_handcrafted_circuit() -> None:
     tr = trace_instance(pruned, x_data[0], cells=(0, 15), ticks=3)
     assert len(tr) == 3
     assert "o_out" in tr[-1]["cells"][15]
+
+
+def test_tmaze_dissect_prune_and_transplant() -> None:
+    batch6 = build_custom_tmaze_batch((5, 6, 7))
+    assert batch6.batch_size == 6
+    assert int(np.sum(batch6.cue_values == 1)) == 3
+    assert int(np.sum(batch6.cue_values == 255)) == 3
+
+    # Minimal-Programm:
+    # Mod 0 (slot 0..7): speichert cue (i_down=255 bei Cell 6? Nein, homogen: überprüfe eigene Zelle/Nachbar ->
+    # einfachstes homogenes Verhalten: FORWARD (0) wenn wall_front==0, sonst je nach lsb -> 1 oder 2)
+    # Für deterministischen Transplant-Test reicht jedes deterministische 2x8-Genom, bei dem t=0,1 gleich laufen.
+    rng = np.random.default_rng(77)
+    genome = rng.integers(0, 4096, size=(2, 8), dtype=np.uint16)
+    # Setze Slot 0..7 in beiden Modulen deterministisch auf AND(o, o) bzw. NOP? Nein:
+    # Mit rng(77) prüfen wir sowohl prune_world_genome_exact als auch all-transplant:
+    pruned, nnz = prune_world_genome_exact(genome, batch6, ticks_per_step=3)
+    assert nnz <= 16
+    for ep_i in range(batch6.batch_size):
+        a_orig = [e["action"] for e in rollout_world_trace(genome, batch6, ep_i)]
+        a_pruned = [e["action"] for e in rollout_world_trace(pruned, batch6, ep_i)]
+        assert a_orig == a_pruned
+
+    # Bei einem reinen T-Maze-Läufer, der bei t=0,1 unabhängig vom Cue gleich zieht:
+    straight = np.zeros((2, 8), dtype=np.uint16)
+    # Mod 0: kopiere cue (wenn Zelle 6), hier testen wir nur Donor==Recipient bei mode="all" nach t=1
+    batch_one = build_custom_tmaze_batch((6,))
+    tr_rec_orig = rollout_world_trace(straight, batch_one, ep_idx=0)
+    tr_don = rollout_world_trace(straight, batch_one, ep_idx=1)
+    if tr_rec_orig[1]["pos_after"] == tr_don[1]["pos_after"]:
+        res_all = run_tmaze_memory_transplant(
+            straight, start_r=6, transplant_after_step=1, mode="all"
+        )
+        assert res_all["final_pos"] == tr_don[-1]["pos_after"]
