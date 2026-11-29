@@ -7,8 +7,10 @@ Minimale, Turing-vollständige und **100 % totale** (absturzfreie) hierarchische
 ```text
 ProveNet/
 ├── wiki/
-│   ├── SPEC.md          # Architekturspezifikation
-│   └── DECISIONS.md     # Verbindliche Implementierungsentscheidungen
+│   ├── SPEC.md             # Architekturspezifikation
+│   ├── DECISIONS.md        # Verbindliche Implementierungsentscheidungen
+│   ├── LAB_LOG.md          # Labor-Logbuch & Messergebnisse
+│   └── RESEARCH_ROADMAP.md # Forschungsrichtungen (A/B/C) & Prioritäten
 ├── src/
 │   ├── topology.py      # Gitter-Geometrien (Ring1D, HexGrid2D)
 │   ├── isa.py           # 12-Bit-Befehlssatz, Decoder, vektorisierte ALU
