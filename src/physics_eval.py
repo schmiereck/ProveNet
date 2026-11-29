@@ -1,4 +1,4 @@
-"""Edge-of-Chaos-Evaluator und JSON-Genom-I/O für Richtung B (Universen-Suche)."""
+"""Edge-of-Chaos- und Soliton-Evaluator sowie JSON-Genom-I/O für Richtung B."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from src.topology import Topology
 
 @dataclass(frozen=True)
 class UniverseMetrics:
-    """Quantitative Edge-of-Chaos-Bewertung eines homogenen Universums."""
+    """Quantitative Bewertung eines homogenen Universums (Edge-of-Chaos & Transport)."""
 
     fitness: float
     structure: float
@@ -32,6 +32,10 @@ class UniverseMetrics:
     autocorr_lag: float
     max_r: float
     drift: float
+    motion: float = 0.0
+    shifted_corr: float = 0.0
+    shift_dir: int = -1
+    shift_dist: int = 0
 
 
 def _lag_correlation(r_hist: np.ndarray, lag: int = 8) -> float:
@@ -44,8 +48,69 @@ def _lag_correlation(r_hist: np.ndarray, lag: int = 8) -> float:
     std_b = float(np.std(b))
     if std_a < 1e-12 or std_b < 1e-12:
         return 0.0
-    corr = float(np.mean((a - float(np.mean(a))) * (b - float(np.mean(b)))) / (std_a * std_b))
+    corr = float(
+        np.mean((a - float(np.mean(a))) * (b - float(np.mean(b)))) / (std_a * std_b)
+    )
     return float(max(-1.0, min(1.0, corr)))
+
+
+def _geodesic_shifts(
+    topology: Topology, max_steps: int = 6
+) -> list[tuple[int, int, np.ndarray]]:
+    """Erzeugt (Richtung k, Schrittweite d, Permutations-Array)-Tupel entlang des Gitters."""
+    shifts: list[tuple[int, int, np.ndarray]] = []
+    base = np.arange(topology.num_cells, dtype=np.intp)
+    for k in range(topology.num_neighbors):
+        perm = base.copy()
+        for d in range(1, max_steps + 1):
+            perm = topology.neighbors[perm, k]
+            shifts.append((k, d, perm.copy()))
+    return shifts
+
+
+def _shifted_lag_correlation(
+    r_hist: np.ndarray,
+    topology: Topology,
+    lag: int = 6,
+    max_steps: int = 6,
+    shifts: list[tuple[int, int, np.ndarray]] | None = None,
+) -> tuple[float, float, int, int]:
+    """Misst ortsfeste (corr_0) vs. verschobene Raum-Zeit-Korrelation über `lag` Takte."""
+    if r_hist.shape[0] <= lag:
+        return 0.0, 0.0, -1, 0
+
+    a = r_hist[:-lag]
+    b = r_hist[lag:]
+    a_flat = a.ravel()
+    std_a = float(np.std(a_flat))
+    if std_a < 1e-12:
+        return 0.0, 0.0, -1, 0
+    a_centered = a_flat - float(np.mean(a_flat))
+
+    b_flat = b.ravel()
+    std_b = float(np.std(b_flat))
+    if std_b < 1e-12:
+        return 0.0, 0.0, -1, 0
+    b_mean = float(np.mean(b_flat))
+
+    corr_0 = float(np.mean(a_centered * (b_flat - b_mean)) / (std_a * std_b))
+    corr_0 = float(max(-1.0, min(1.0, corr_0)))
+
+    shift_list = _geodesic_shifts(topology, max_steps=max_steps) if shifts is None else shifts
+    best_corr = -1.0
+    best_dir = -1
+    best_dist = 0
+
+    for k, d, perm in shift_list:
+        b_shift = b[:, perm].ravel()
+        c = float(np.mean(a_centered * (b_shift - b_mean)) / (std_a * std_b))
+        if c > best_corr:
+            best_corr = c
+            best_dir = k
+            best_dist = d
+
+    best_corr = float(max(-1.0, min(1.0, best_corr)))
+    return corr_0, best_corr, best_dir, best_dist
 
 
 def evaluate_universe(
@@ -60,8 +125,12 @@ def evaluate_universe(
     beta: float = 0.02,
     clock_threshold: float = 1.0,
     sensor_scale: float = 1000.0,
+    mode: str = "edge_of_chaos",
 ) -> UniverseMetrics:
-    """Simuliert ein homogenes Universum und bewertet Struktur, Dynamik, Komplexität & Kritikalität."""
+    """Simuliert ein homogenes Universum und bewertet Struktur, Dynamik, Komplexität & Transport."""
+    if mode not in ("edge_of_chaos", "soliton"):
+        raise ValueError(f"mode must be 'edge_of_chaos' or 'soliton', got {mode!r}")
+
     g_arr = np.asarray(genome, dtype=np.uint16) & np.uint16(0x0FFF)
     num_mods, mod_len = g_arr.shape
     n = topology.num_cells
@@ -124,7 +193,7 @@ def evaluate_universe(
     autocorr_lag = _lag_correlation(r_hist, lag=8)
     persistence = float(max(0.0, autocorr_lag))
 
-    # Frühabbruch bei toten/eingefrorenen Universen spart Zwillingslauf
+    # Frühabbruch bei toten/eingefrorenen Universen spart Transport- & Zwillingslauf
     if structure < 0.05 or activity < 0.05:
         return UniverseMetrics(
             fitness=0.0,
@@ -140,6 +209,36 @@ def evaluate_universe(
             autocorr_lag=autocorr_lag,
             max_r=max_r,
             drift=drift,
+        )
+
+    corr_0, shifted_corr, shift_dir, shift_dist = _shifted_lag_correlation(
+        r_hist, topology, lag=6, max_steps=6
+    )
+    coherent_transport = max(0.0, shifted_corr)
+    net_gain = max(0.0, shifted_corr - max(0.0, corr_0))
+    motion = float(
+        coherent_transport * (0.15 + 0.85 * (1.0 - np.exp(-net_gain / 0.20)))
+    )
+
+    if mode == "soliton" and motion < 0.05:
+        return UniverseMetrics(
+            fitness=0.0,
+            structure=structure,
+            activity=activity,
+            complexity=complexity,
+            criticality=0.0,
+            persistence=persistence,
+            mean_std=mean_std,
+            mean_dR=mean_dR,
+            comp_ratio=comp_ratio,
+            damage=0.0,
+            autocorr_lag=autocorr_lag,
+            max_r=max_r,
+            drift=drift,
+            motion=motion,
+            shifted_corr=shifted_corr,
+            shift_dir=shift_dir,
+            shift_dist=shift_dist,
         )
 
     # Zwillingslauf für Damage Spreading (winzige konservative Störung an Zelle 0)
@@ -188,8 +287,12 @@ def evaluate_universe(
         np.exp(-0.5 * ((np.log10(max(damage, 1e-6)) - (-0.82)) / 0.80) ** 2)
     )
 
-    core = structure * activity * complexity * criticality * (0.2 + 0.8 * persistence)
-    fitness = float(core ** 0.25)
+    if mode == "soliton":
+        core = structure * activity * complexity * criticality * motion
+        fitness = float(core ** 0.20)
+    else:
+        core = structure * activity * complexity * criticality * (0.2 + 0.8 * persistence)
+        fitness = float(core ** 0.25)
 
     return UniverseMetrics(
         fitness=fitness,
@@ -205,6 +308,10 @@ def evaluate_universe(
         autocorr_lag=autocorr_lag,
         max_r=max_r,
         drift=drift,
+        motion=motion,
+        shifted_corr=shifted_corr,
+        shift_dir=shift_dir,
+        shift_dist=shift_dist,
     )
 
 

@@ -10,6 +10,7 @@ ProveNet/
 │   ├── SPEC.md             # Architekturspezifikation
 │   ├── DECISIONS.md        # Verbindliche Implementierungsentscheidungen
 │   ├── LAB_LOG.md          # Labor-Logbuch & Messergebnisse
+│   ├── RESEARCH_LOG.md     # Reproduzierbares Forschungs-Log (Paper-Grundlage)
 │   └── RESEARCH_ROADMAP.md # Forschungsrichtungen (A/B/C) & Prioritäten
 ├── src/
 │   ├── topology.py      # Gitter-Geometrien (Ring1D, HexGrid2D)

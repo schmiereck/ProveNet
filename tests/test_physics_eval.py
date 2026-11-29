@@ -6,6 +6,7 @@ import numpy as np
 
 from src.isa import Op, encode_instruction
 from src.physics_eval import (
+    _shifted_lag_correlation,
     evaluate_universe,
     load_universe_genome,
     save_universe_genome,
@@ -67,3 +68,36 @@ def test_save_and_load_universe_genome_roundtrip(tmp_path: Path) -> None:
     assert loaded["name"] == "Test Uni"
     assert loaded["topology_hint"] == "Ring 64"
     np.testing.assert_array_equal(loaded["genome"], genome)
+
+
+def test_soliton_shifted_correlation_and_mode() -> None:
+    topo = Ring1D(16)
+    # 1) Beweglicher Puls: wandert pro Takt 1 Zelle nach rechts (N1)
+    r_moving = np.full((30, 16), 0.5, dtype=np.float64)
+    for t in range(30):
+        r_moving[t, t % 16] = 5.0
+    corr0_m, sh_corr_m, sh_dir_m, sh_dist_m = _shifted_lag_correlation(
+        r_moving, topo, lag=4, max_steps=6
+    )
+    assert corr0_m < 0.0
+    assert sh_corr_m > 0.99
+    assert sh_dir_m == 1
+    assert sh_dist_m == 4
+
+    # 2) Ortsfester Puls: corr_0 hoch, verschobene Korrelation niedrig
+    r_static = np.full((30, 16), 0.5, dtype=np.float64)
+    r_static[:, 3] = 5.0
+    corr0_s, sh_corr_s, _, _ = _shifted_lag_correlation(
+        r_static, topo, lag=4, max_steps=6
+    )
+    assert corr0_s > 0.99
+    assert sh_corr_s < 0.0
+
+    # 3) mode="soliton" läuft sauber auf Ring1D & HexGrid2D unter strenger Erhaltung
+    harv = build_harvester_genome(4, 16)
+    m_r = evaluate_universe(harv, Ring1D(16), warmup=20, window=40, seed=5, mode="soliton")
+    assert 0.0 <= m_r.fitness <= 1.0
+    assert m_r.drift < 1e-10
+    m_t = evaluate_universe(harv, HexGrid2D(4, 4), warmup=20, window=40, seed=5, mode="soliton")
+    assert 0.0 <= m_t.fitness <= 1.0
+    assert m_t.drift < 1e-10

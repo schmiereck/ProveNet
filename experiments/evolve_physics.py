@@ -1,4 +1,4 @@
-"""Prio 1: Evolutionäre Universen-Suche (homogenes ROM) nach Edge-of-Chaos-Physik."""
+"""Prio 1: Evolutionäre Universen-Suche (homogenes ROM) nach Edge-of-Chaos- & Soliton-Physik."""
 
 from __future__ import annotations
 
@@ -49,12 +49,13 @@ def _eval_multi_seed(
     warmup: int,
     window: int,
     seed: int,
+    mode: str,
 ) -> tuple[float, UniverseMetrics]:
     m1 = evaluate_universe(
-        genome, topology, warmup=warmup, window=window, seed=seed
+        genome, topology, warmup=warmup, window=window, seed=seed, mode=mode
     )
     m2 = evaluate_universe(
-        genome, topology, warmup=warmup, window=window, seed=seed + 101
+        genome, topology, warmup=warmup, window=window, seed=seed + 101, mode=mode
     )
     avg_fit = 0.5 * (m1.fitness + m2.fitness)
     rep = m1 if m1.fitness <= m2.fitness else m2
@@ -67,6 +68,7 @@ def run_evolution(
     scale_up_topology: Topology,
     topology_hint: str,
     out_path: Path,
+    mode: str = "edge_of_chaos",
     pop_size: int = 24,
     generations: int = 25,
     warmup: int = 60,
@@ -81,15 +83,22 @@ def run_evolution(
     ]
 
     print(
-        f"\n=== Prio 1 Evolution: {label} | Pop={pop_size} | Gen={generations} | "
-        f"Warmup={warmup}, Window={window} | Seed={seed} ==="
+        f"\n=== Prio 1 Evolution ({mode}): {label} | Pop={pop_size} | Gen={generations} | "
+        f"Warmup={warmup}, Window={window} | Seed={seed} ===",
+        flush=True,
     )
-    header = (
-        f"{'Gen':>3} | {'BestFit':>7} | {'MeanFit':>7} | {'Struct':>6} | "
-        f"{'Act':>6} | {'Comp':>6} | {'Crit':>6} | {'Pers':>6} | {'max(R)':>7}"
-    )
-    print(header)
-    print("-" * len(header))
+    if mode == "soliton":
+        header = (
+            f"{'Gen':>3} | {'BestFit':>7} | {'MeanFit':>7} | {'Struct':>6} | "
+            f"{'Act':>6} | {'Comp':>6} | {'Crit':>6} | {'Motion':>6} | {'ShCorr':>6} | {'Shift':>7}"
+        )
+    else:
+        header = (
+            f"{'Gen':>3} | {'BestFit':>7} | {'MeanFit':>7} | {'Struct':>6} | "
+            f"{'Act':>6} | {'Comp':>6} | {'Crit':>6} | {'Pers':>6} | {'max(R)':>7}"
+        )
+    print(header, flush=True)
+    print("-" * len(header), flush=True)
 
     best_genome = population[0].copy()
     best_fit = -1.0
@@ -100,7 +109,7 @@ def run_evolution(
         scores: list[float] = []
         reps: list[UniverseMetrics] = []
         for g in population:
-            fit, rep = _eval_multi_seed(g, topology, warmup, window, seed)
+            fit, rep = _eval_multi_seed(g, topology, warmup, window, seed, mode)
             scores.append(fit)
             reps.append(rep)
 
@@ -113,16 +122,30 @@ def run_evolution(
 
         top_rep = reps[top_idx]
         mean_fit = float(np.mean(scores))
-        print(
-            f"{gen:3d} | {scores[top_idx]:7.4f} | {mean_fit:7.4f} | {top_rep.structure:6.3f} | "
-            f"{top_rep.activity:6.3f} | {top_rep.complexity:6.3f} | "
-            f"{top_rep.criticality:6.3f} | {top_rep.persistence:6.3f} | {top_rep.max_r:7.3f}"
-        )
+        if mode == "soliton":
+            shift_lbl = (
+                f"N{top_rep.shift_dir}*{top_rep.shift_dist}"
+                if top_rep.shift_dir >= 0
+                else "  none"
+            )
+            print(
+                f"{gen:3d} | {scores[top_idx]:7.4f} | {mean_fit:7.4f} | {top_rep.structure:6.3f} | "
+                f"{top_rep.activity:6.3f} | {top_rep.complexity:6.3f} | "
+                f"{top_rep.criticality:6.3f} | {top_rep.motion:6.3f} | "
+                f"{top_rep.shifted_corr:6.3f} | {shift_lbl:>7}",
+                flush=True,
+            )
+        else:
+            print(
+                f"{gen:3d} | {scores[top_idx]:7.4f} | {mean_fit:7.4f} | {top_rep.structure:6.3f} | "
+                f"{top_rep.activity:6.3f} | {top_rep.complexity:6.3f} | "
+                f"{top_rep.criticality:6.3f} | {top_rep.persistence:6.3f} | {top_rep.max_r:7.3f}",
+                flush=True,
+            )
 
         if gen == generations:
             break
 
-        # Elitismus (Top 3) + Turnierselektion (k=3) + Crossover + Mutation
         next_pop: list[np.ndarray] = [
             population[int(order[i])].copy() for i in range(min(3, pop_size))
         ]
@@ -143,30 +166,37 @@ def run_evolution(
     save_universe_genome(
         path=out_path,
         genome=best_genome,
-        name=f"Best {label} (Fit={best_fit:.3f})",
+        name=f"Best {mode} {label} (Fit={best_fit:.3f})",
         topology_hint=topology_hint,
         metrics=best_metrics,
     )
-    print(f"\nGespeichert: {out_path} (Laufzeit: {elapsed:.1f}s)")
+    print(f"\nGespeichert: {out_path} (Laufzeit: {elapsed:.1f}s)", flush=True)
 
-    print("--- Disassembly Bestes Genom ---")
+    print("--- Disassembly Bestes Genom ---", flush=True)
     for m in range(num_mods):
         instrs = [
             f"{pos:02d}:{disassemble_instruction(int(best_genome[m, pos]))}"
             for pos in range(mod_len)
         ]
-        print(f"Mod {m}: " + " | ".join(instrs))
+        print(f"Mod {m}: " + " | ".join(instrs), flush=True)
 
-    # Skalierungstest auf größerem Gitter
     scaled = evaluate_universe(
-        best_genome, scale_up_topology, warmup=80, window=160, seed=seed + 777
+        best_genome,
+        scale_up_topology,
+        warmup=80,
+        window=160,
+        seed=seed + 777,
+        mode=mode,
     )
     print(
         f"Skalierungs-Check ({scale_up_topology.num_cells} Zellen): "
         f"Fit={scaled.fitness:.4f} | Struct={scaled.structure:.3f} | Act={scaled.activity:.3f} | "
         f"Comp={scaled.complexity:.3f} (ratio={scaled.comp_ratio:.3f}) | "
         f"Crit={scaled.criticality:.3f} (dmg={scaled.damage:.4f}) | "
-        f"Pers={scaled.persistence:.3f} | max(R)={scaled.max_r:.3f} | drift={scaled.drift:.1e}"
+        f"Pers={scaled.persistence:.3f} | Motion={scaled.motion:.3f} "
+        f"(ShCorr={scaled.shifted_corr:.3f} @ N{scaled.shift_dir}*{scaled.shift_dist}) | "
+        f"max(R)={scaled.max_r:.3f} | drift={scaled.drift:.1e}",
+        flush=True,
     )
 
 
@@ -179,6 +209,12 @@ def parse_args() -> argparse.Namespace:
         choices=("ring", "tri", "both"),
         default="both",
         help="Ziel-Topologie",
+    )
+    parser.add_argument(
+        "--mode",
+        choices=("edge_of_chaos", "soliton"),
+        default="edge_of_chaos",
+        help="Bewertungsmodus (edge_of_chaos oder soliton)",
     )
     parser.add_argument("--pop", type=int, default=24, help="Populationsgröße")
     parser.add_argument("--gens", type=int, default=25, help="Generationen")
@@ -196,13 +232,15 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
+    prefix = "soliton" if args.mode == "soliton" else "best"
     if args.topology in ("ring", "both"):
         run_evolution(
             label="Ring1D(32)",
             topology=Ring1D(32),
             scale_up_topology=Ring1D(64),
             topology_hint="Ring 64",
-            out_path=args.out_dir / "best_ring1d.json",
+            out_path=args.out_dir / f"{prefix}_ring1d.json",
+            mode=args.mode,
             pop_size=args.pop,
             generations=args.gens,
             warmup=args.warmup,
@@ -215,7 +253,8 @@ def main() -> None:
             topology=HexGrid2D(8, 8),
             scale_up_topology=HexGrid2D(32, 32),
             topology_hint="Tri 32x32",
-            out_path=args.out_dir / "best_tri2d.json",
+            out_path=args.out_dir / f"{prefix}_tri2d.json",
+            mode=args.mode,
             pop_size=args.pop,
             generations=args.gens,
             warmup=args.warmup,
