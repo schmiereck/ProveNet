@@ -7,7 +7,7 @@ import colorsys
 from pathlib import Path
 import sys
 import tkinter as tk
-from tkinter import ttk
+from tkinter import filedialog, ttk
 
 import numpy as np
 
@@ -18,6 +18,7 @@ if str(_PROJECT_ROOT) not in sys.path:
 
 from src.env import Environment
 from src.isa import disassemble_instruction
+from src.physics_eval import load_universe_genome
 from src.stack import LayerStack
 from src.topology import HexGrid2D, Ring1D, Topology
 
@@ -346,6 +347,8 @@ class ProveNetApp:
         self.topology: Topology
         self.stack: LayerStack
         self.env: Environment
+        self.loaded_genome: np.ndarray | None = None
+        self.loaded_genome_name: str = ""
         self.initial_sum = 0.0
         self.cell_radius = 10.0
         self.grid_spacing = 24.0
@@ -414,9 +417,9 @@ class ProveNetApp:
         ttk.Combobox(
             row0,
             textvariable=self.init_var,
-            values=["random", "seeded"],
+            values=["random", "seeded", "homogeneous"],
             state="readonly",
-            width=7,
+            width=11,
         ).pack(side=tk.LEFT, padx=(4, 6))
         ttk.Label(row0, text="Eb:").pack(side=tk.LEFT)
         ttk.Spinbox(
@@ -429,7 +432,7 @@ class ProveNetApp:
 
         row1 = ttk.Frame(setup_box)
         row1.pack(fill=tk.X, pady=4)
-        self.play_btn = ttk.Button(row1, text="Start", command=self.toggle_run, width=8)
+        self.play_btn = ttk.Button(row1, text="Start", command=self.toggle_run, width=7)
         self.play_btn.pack(side=tk.LEFT, padx=(0, 4))
         ttk.Button(row1, text="+1", command=lambda: self.step_n(1), width=4).pack(
             side=tk.LEFT, padx=2
@@ -437,6 +440,9 @@ class ProveNetApp:
         ttk.Button(row1, text="+10", command=lambda: self.step_n(10), width=5).pack(
             side=tk.LEFT, padx=2
         )
+        ttk.Button(
+            row1, text="Genom...", command=self._on_load_genome_click, width=8
+        ).pack(side=tk.LEFT, padx=(6, 2))
         ttk.Button(row1, text="Reset", command=self.reset_sim, width=7).pack(
             side=tk.RIGHT
         )
@@ -531,19 +537,26 @@ class ProveNetApp:
             return Ring1D(dims[0])
         return HexGrid2D(dims[0], dims[1])
 
-    def reset_sim(self) -> None:
+    def reset_sim(self, keep_loaded_genome: bool = False) -> None:
         self.pause()
+        init_mode = self.init_var.get()
+        if not keep_loaded_genome and init_mode != "homogeneous":
+            self.loaded_genome = None
+            self.loaded_genome_name = ""
+
         self.topology = self._create_topology()
         seed = int(self.seed_var.get())
         num_layers = max(2, int(self.layers_var.get()))
         rng = np.random.default_rng(seed)
+        shared = self.loaded_genome if init_mode == "homogeneous" else None
         self.stack = LayerStack(
             topology=self.topology,
             num_layers=num_layers,
             autonomous_top=True,
             num_mods=4,
             mod_len=16,
-            init_mode=self.init_var.get(),
+            init_mode=init_mode,
+            shared_genome=shared,
             rng=rng,
         )
         self.env = Environment(
@@ -566,7 +579,48 @@ class ProveNetApp:
         self._rebuild_canvas_geometry()
         self._record_metrics()
         self._redraw_all()
-        self.status_var.set("Zurückgesetzt")
+        if shared is not None and self.loaded_genome_name:
+            self.status_var.set(f"Genom aktiv: {self.loaded_genome_name}")
+        else:
+            self.status_var.set("Zurückgesetzt")
+
+    def _on_load_genome_click(self) -> None:
+        init_dir = _PROJECT_ROOT / "experiments" / "genomes"
+        path = filedialog.askopenfilename(
+            title="Universums-Genom laden",
+            initialdir=str(init_dir if init_dir.exists() else _PROJECT_ROOT),
+            filetypes=[("ProveNet Genome JSON", "*.json"), ("Alle Dateien", "*.*")],
+        )
+        if path:
+            self.load_genome_file(path)
+
+    def load_genome_file(self, path: Path | str) -> None:
+        data = load_universe_genome(path)
+        self.loaded_genome = data["genome"]
+        self.loaded_genome_name = str(data.get("name", Path(path).stem))
+        phys = data.get("physics", {})
+        if "alpha" in phys:
+            self.alpha_var.set(str(phys["alpha"]))
+        if "p_max" in phys:
+            self.pmax_var.set(str(phys["p_max"]))
+        if "beta" in phys:
+            self.beta_var.set(str(phys["beta"]))
+        if "clock_threshold" in phys:
+            self.thresh_var.set(str(phys["clock_threshold"]))
+        if "mutation_rate" in phys:
+            self.mut_var.set(str(phys["mutation_rate"]))
+        if "r_starve" in phys:
+            self.starve_var.set(str(phys["r_starve"]))
+        if "gamma" in phys:
+            self.gamma_var.set(str(phys["gamma"]))
+        if "copy_mutation_rate" in phys:
+            self.copymut_var.set(str(phys["copy_mutation_rate"]))
+
+        hint = data.get("topology_hint")
+        if isinstance(hint, str) and hint in TOPO_PRESETS:
+            self.topo_var.set(hint)
+        self.init_var.set("homogeneous")
+        self.reset_sim(keep_loaded_genome=True)
 
     def apply_parameters(self) -> None:
         try:

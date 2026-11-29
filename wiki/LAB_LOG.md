@@ -101,4 +101,31 @@
    - **Interaktiv in der GUI (`>= 25 FPS`):** Bis **`256x256` (65.536 Zellen)** flüssig (`24.6 ms` Simulation + `3.1 ms` Raster-Rendering ≈ `36 FPS`, `14 MiB` RAM).
    - **Headless Langläufe (10.000 Takte):** `64x64` ≈ `16 s`, `128x128` ≈ `69 s`, `256x256` ≈ `4 min`, `512x512` ≈ `17 min`.
 
+---
+
+## 2026-11-29 – Beobachtungslauf 4: Prio 1 – Universen-Suche (Homogenes ROM, Edge-of-Chaos)
+
+### Setup
+- **Skript:** `experiments/evolve_physics.py --topology both --pop 24 --gens 25 --seed 42` (`Warmup=60`, `Window=140`, Multi-Seed-Bewertung auf Seed `42` und `143`).
+- **Modus (Richtung B):** Alle Zellen einer Welt teilen sich dasselbe `4 × 16`-ROM (`128 Bytes`), Start aus Vakuum `o = 0` (`init_mode="zero"`), keine Übernahme (`r_starve = 0.0`), keine Mutation (`mutation_rate = 0.0`).
+- **Fitness:** Geometrisches Mittel aus räumlicher Struktur (`mean_std`), zeitlicher Aktivität (`mean_dR`), `zlib`-Komplexität (`comp_ratio`), Damage-Spreading-Kritikalität (`damage` nach konservativer Störung an Zelle `0`) und Lag-8-Persistenz (`autocorr_lag`).
+
+### Gemessene Ergebnisse
+
+#### 1. `Ring1D(32)` -> Skalierung auf `Ring1D(64)` (`experiments/genomes/best_ring1d.json`)
+- **Evolution (`141.1 s`):** `BestFit` stieg von `0.8560` (Gen 1, `MeanFit=0.4837`) auf `0.8894` (Gen 5–25, `MeanFit=0.8766`).
+- **Skalierungs-Check auf `Ring1D(64)` (64 Zellen, Seed `819`):**
+  - `Fit = 0.9167` | `Struct = 0.785` | `Act = 0.954` | `Comp = 0.991` (`comp_ratio = 0.221`) | `Crit = 0.983` (`damage = 0.2131`) | `Pers = 0.959` | `max(R) = 5.752` | `Drift = 2.1e-14`.
+
+#### 2. `Tri2D(8x8)` -> Skalierung auf `Tri2D(32x32)` (`experiments/genomes/best_tri2d.json`)
+- **Evolution (`145.1 s`):** `BestFit` stieg von `0.8235` (Gen 1, `MeanFit=0.5652`) auf `0.9091` (Gen 17–25, `MeanFit=0.8990`).
+- **Skalierungs-Check auf `HexGrid2D(32, 32)` (1.024 Zellen, 16× größer, Seed `819`):**
+  - `Fit = 0.9002` | `Struct = 0.729` | `Act = 0.979` | `Comp = 0.936` (`comp_ratio = 0.291`) | `Crit = 1.000` (`damage = 0.1482`) | `Pers = 0.979` | `max(R) = 4.918` | `Drift = 2.3e-13`.
+
+### Erkenntnisse
+1. **Starke Generalisierung über Skalen:** Beide auf kleinen Gittern (`32` bzw. `64` Zellen) evolvierten `128-Byte`-Naturgesetze behalten auf größeren Gittern (`64` bzw. `1.024` Zellen) und fremdem Startrauschen ihre volle Struktur-, Dynamik- und Kritikalitäts-Signatur (`Fit > 0.90`).
+2. **Echte Kopplung an `R(x)` durch Vakuum-Start:** Durch `o = 0` beim Start brechen alle Zellen nur über den quantisierten Realitäts-Sensor `i_down` und Nachbar-Asymmetrien aus dem Gleichgewicht aus (`comp_ratio ≈ 0.22–0.29`, statt Periodik oder weißem Rauschen).
+3. **GUI-Integration:** Beide Genome können in `src/gui.py` direkt über **`Genom...`** geladen und live (z. B. als Raum-Zeit-Kymograph auf `Ring 64` oder als Raster auf `Tri 32x32` / `Tri 64x64`) beobachtet werden.
+
+
 

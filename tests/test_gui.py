@@ -1,5 +1,6 @@
 """Tests für die Hilfsfunktionen und den Smoke-Test der Tkinter-Observer-GUI."""
 
+from pathlib import Path
 import tkinter as tk
 
 import numpy as np
@@ -23,8 +24,9 @@ from src.gui import (
     render_grid_rgb,
     value_to_hex_color,
 )
+from src.physics_eval import evaluate_universe, save_universe_genome
 from src.stack import LayerStack
-from src.topology import HexGrid2D
+from src.topology import HexGrid2D, Ring1D
 
 
 def test_color_and_pump_helpers() -> None:
@@ -98,7 +100,7 @@ def test_raster_ppm_builder() -> None:
     assert ppm.startswith(f"P6\n{w} {h}\n255\n".encode("ascii"))
 
 
-def test_gui_smoke_hex_and_ring() -> None:
+def test_gui_smoke_hex_and_ring(tmp_path: Path) -> None:
     try:
         root = tk.Tk()
     except tk.TclError as exc:
@@ -134,6 +136,20 @@ def test_gui_smoke_hex_and_ring() -> None:
         assert app.step_count == 5
         assert len(app.kymo_history) == 5
         app.select_cell(3)
+
+        # Universums-Genom aus JSON laden (Richtung B)
+        rng = np.random.default_rng(1)
+        g = rng.integers(0, 4096, size=(4, 16), dtype=np.uint16)
+        m = evaluate_universe(g, Ring1D(16), warmup=10, window=20, seed=1)
+        g_path = tmp_path / "test_uni.json"
+        save_universe_genome(g_path, g, "Smoke Uni", "Ring 32", m)
+        app.load_genome_file(g_path)
+        assert app.init_var.get() == "homogeneous"
+        assert app.env.r_starve == 0.0
+        assert app.stack.memory is not None
+        np.testing.assert_array_equal(app.stack.memory[0], g)
+        app.step_n(3)
+
         root.update_idletasks()
     finally:
         root.destroy()

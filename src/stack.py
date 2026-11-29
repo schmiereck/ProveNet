@@ -74,6 +74,7 @@ class LayerStack:
         mod_len: int = 16,
         init_mode: str = "random",
         seed_positions: tuple[int, ...] | list[int] | None = None,
+        shared_genome: np.ndarray | None = None,
         rng: np.random.Generator | None = None,
     ) -> None:
         if num_layers < 1:
@@ -82,9 +83,9 @@ class LayerStack:
             raise ValueError(
                 f"num_mods and mod_len must be >= 1, got {num_mods}, {mod_len}"
             )
-        if init_mode not in ("random", "seeded", "zero"):
+        if init_mode not in ("random", "seeded", "zero", "homogeneous"):
             raise ValueError(
-                f"init_mode must be 'random', 'seeded', or 'zero', got {init_mode!r}"
+                f"init_mode must be 'random', 'seeded', 'zero', or 'homogeneous', got {init_mode!r}"
             )
 
         self.topology = topology
@@ -96,7 +97,7 @@ class LayerStack:
         self.rng = np.random.default_rng() if rng is None else rng
 
         n = topology.num_cells
-        if init_mode == "zero":
+        if init_mode in ("zero", "homogeneous"):
             self.o = np.zeros((self.num_layers, n), dtype=np.uint16)
         else:
             self.o = self.rng.integers(
@@ -107,9 +108,26 @@ class LayerStack:
         if self.autonomous_top:
             self.pc: np.ndarray | None = np.zeros(n, dtype=np.uint16)
             self.mod: np.ndarray | None = np.zeros(n, dtype=np.uint16)
-            self.memory: np.ndarray | None = self.rng.integers(
-                0, 4096, size=(n, self.num_mods, self.mod_len), dtype=np.uint16
-            )
+            if shared_genome is not None:
+                g_arr = np.asarray(shared_genome, dtype=np.uint16) & np.uint16(0x0FFF)
+                if g_arr.shape != (self.num_mods, self.mod_len):
+                    raise ValueError(
+                        f"shared_genome shape must be ({self.num_mods}, {self.mod_len}), got {g_arr.shape}"
+                    )
+                self.memory: np.ndarray | None = np.broadcast_to(
+                    g_arr[None, :, :], (n, self.num_mods, self.mod_len)
+                ).copy()
+            elif init_mode == "homogeneous":
+                one_genome = self.rng.integers(
+                    0, 4096, size=(1, self.num_mods, self.mod_len), dtype=np.uint16
+                )
+                self.memory = np.broadcast_to(
+                    one_genome, (n, self.num_mods, self.mod_len)
+                ).copy()
+            else:
+                self.memory = self.rng.integers(
+                    0, 4096, size=(n, self.num_mods, self.mod_len), dtype=np.uint16
+                )
         else:
             self.pc = None
             self.mod = None

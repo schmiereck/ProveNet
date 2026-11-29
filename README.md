@@ -40,6 +40,9 @@ python -m venv --system-site-packages .venv
 # Kleine Beobachtungsexperimente starten
 .\.venv\Scripts\python.exe experiments/observe_small.py
 
+# Prio 1: Universen-Suche (homogenes ROM, Edge-of-Chaos)
+.\.venv\Scripts\python.exe experiments/evolve_physics.py
+
 # Leichtgewichtige Observer-GUI (Tkinter) starten
 .\.venv\Scripts\python.exe -m src.gui
 ```
