@@ -326,6 +326,51 @@ Die parallele Einsicht in `C:\Users\thomas\Projekte\NetResearch\` (`README.md`, 
 3. **Zellulärer InfoMax gegen Bottleneck-Kollaps** (`autoenc_4to1` mit Entropie-/Distanz-Term auf `z`).
 4. **Morphogenese / Zellen mit kleinem lokalem Notizblock** (`L1_hom` mit geteiltem Genom + Entwicklungstakten).
 
+---
+
+## 12. Architektonische Leitlinie (Single-Top-ROM-Reduzierbarkeit) & Experiment 9 (2026-11-29) – Agentenzentrierte Mini-Welt (`forage`, `obstacles`, `tmaze_mem`)
+
+### Architektonische Leitlinie: Beweisbarkeit durch Reduktion auf die oberste ROM-Ebene
+Auf ausdrücklichen Design-Grundsatz des Nutzers festgehalten:
+- Die Kern-Eigenschaft von **ProveNet**, dass ein Gesamtsystem streng auf ein einziges oberstes **ROM ($L_{K-1}$)** zurückgeführt werden kann (`L0` besitzt kein verstecktes eigenes ROM, sondern wird rein nach unten gereicht und verifiziert), bleibt die **Hauptlinie** für formale Analysierbarkeit und Beweisbarkeit.
+- Alternative Mehr-ROM-Kopplungen (z. B. `L0` mit eigenem ROM unter modulativem `L1`-Port) werden bewusst als separater Engineering-Zweig abgegrenzt, damit die Single-Top-ROM-Invariante im Vergleich nie verwischt wird.
+
+### Versuchsaufbau Mini-Welt (`src/mini_world.py`, `experiments/evolve_world.py`)
+Umgesetzt in [src/mini_world.py](file:///C:/Users/thomas/Projekte/ProveNet/src/mini_world.py), getestet in [tests/test_mini_world.py](file:///C:/Users/thomas/Projekte/ProveNet/tests/test_mini_world.py) und evaluiert über [experiments/evolve_world.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/evolve_world.py):
+- **Egozentrische Schnittstelle (`Cells 0..6` rein, `Cell 15 & 3` raus):**
+  - Sensoren relativ zur Blickrichtung (`0..3`): `scent_front`, `scent_left`, `scent_right` (radialer Manhattan-Duft), `wall_front`, `wall_left`, `wall_right` (`0` / `255`), sowie `cue` (in `tmaze_mem` **nur** in Weltschritten `t in {0, 1}`: `1` = linkes Ziel, `255` = rechtes Ziel; ab `t >= 2` exakt `0`).
+  - Motor-Aktionen (`o[0, 15] & 3`): `0 = FORWARD`, `1 = TURN_LEFT`, `2 = TURN_RIGHT`, `3 = STAY`.
+  - Persistenter Gehirnzustand (`o, cond, pc, mod`) über alle Weltschritte hinweg (`3` Gehirntakte pro Weltschritt).
+- **3 Aufgaben (Rolling Training Batch `32`, Selektion auf `Val100`, einmalige Messung auf `Test200`, `Pop = 64`, `Gen = 150`, `seed = 42`):**
+  1. `forage` (`11×11`, `28` Schritte, bis `8` wechselnde Futterziele).
+  2. `obstacles` (`11×11`, `32` Schritte, Barriere in Zeile `5` mit Lücke links oder rechts – klassische lokale Duft-Falle für `GreedyScent`).
+  3. `tmaze_mem` (`9×9`, `18` Schritte, Stiellänge `{5, 6, 7}`, Signal verschwindet ab `t >= 2`, beide Enden sind terminale Felder $\rightarrow$ gedächtnislose Strategien auf `0.500` gedeckelt).
+- **Vergleich zweier/dreier Single-Top-ROM-Modi:** `L1_het` (`256` Wörter), `L1_hom` (`16` geteilte Wörter) und `L2_het` (reine oberste ROM-Ebene `L1` steuert `L0`).
+
+### Gemessene Ergebnisse (`Test200`, Gesamtlaufzeit `494.58s`)
+
+| Mode | Task | ValScore | TestScore | `Test200 Success` | `Foods/Ep` | `Random` | `GreedyScent` | Dauer |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `L1_het` | `forage` | `0.649` | `0.703` | **`0.555`** | **`0.61`** | `0.020` | `1.000` (`2.90`) | `50.47s` |
+| `L1_het` | `obstacles` | `0.447` | `0.454` | **`0.310`** | `—` | `0.000` | `0.000` | `57.44s` |
+| `L1_het` | `tmaze_mem` | `0.676` | `0.663` | `0.495` | `—` | `0.000` | `0.500` | `33.49s` |
+| `L1_hom` | `forage` | `0.481` | `0.392` | `0.315` | `0.34` | `0.020` | `1.000` (`2.90`) | `41.29s` |
+| `L1_hom` | `obstacles` | `0.447` | `0.424` | `0.270` | `—` | `0.000` | `0.000` | `47.11s` |
+| `L1_hom` | `tmaze_mem` | `0.923` | **`0.927`** | **`0.835`** | `—` | `0.000` | `0.500` | `28.23s` |
+| `L2_het` | `forage` | `0.550` | `0.534` | `0.390` | `0.46` | `0.020` | `1.000` (`2.90`) | `84.19s` |
+| `L2_het` | `obstacles` | `0.402` | `0.368` | `0.235` | `—` | `0.000` | `0.000` | `96.15s` |
+| `L2_het` | `tmaze_mem` | `0.669` | `0.665` | `0.495` | `—` | `0.000` | `0.500` | `56.11s` |
+
+Gespeicherte Genome: `experiments/brains/world_{L1_het,L1_hom,L2_het}_{forage,obstacles,tmaze_mem}.json`.
+
+### Zentrale Erkenntnisse aus Experiment 9
+1. **Überwindung lokaler Optima (`obstacles`):** Sowohl `Random` (`0.000`) als auch `GreedyScent` (`0.000`) bleiben frontal vor der Barriere hängen. Alle drei evolvierten Modi umrunden die Barriere durch die seitliche Lücke (`L1_het`: **`0.310`**, im ASCII-Trace auf Test-Episode `0` in `22` Schritten direkt ins Ziel dokumentiert; `L1_hom`: `0.270`; `L2_het`: `0.235`).
+2. **Echtes Arbeitsgedächtnis mit nur `16` geteilten Befehlen (`L1_hom` auf `tmaze_mem` = `83.5 %`):** Auf `tmaze_mem` fällt der Hinweis `cue` nach Schritt `1` weg; jede gedächtnislose Strategie ist auf `0.500` begrenzt. **`L1_hom`** (`2 × 8 = 16` Wörter für alle 16 Zellen) durchbricht diese Mauer deutlich und erreicht auf `200` ungesehenen Test-Episoden **`0.835`** (`TestScore = 0.927`, in `28.23s`). `L1_het` und `L2_het` (`256` Wörter) fanden diese Speicher-Verriegelung im `16×`-größeren Suchraum in 150 Generationen noch nicht (`0.495`).
+3. **Rollenverteilung in Embodied Brains (`L1_het` vs. `L1_hom` vs. `L2_het`):**
+   - Bei räumlicher Sensor-Motor-Integration (`forage`) liegt heterogenes **`L1_het`** (`0.555`, `0.61` Futter/Epoche) klar vor `L2_het` (`0.390`) und `L1_hom` (`0.315`).
+   - Im Gegensatz zu den statischen Arithmetik-Benchmarks (`Exp. 6`) lernt auch das reine Single-ROM-**`L2_het`** hier funktionierende Verhaltensweisen (`forage: 0.390`, `obstacles: 0.235`), bleibt hinter `L1_het` aber durch den schmaleren Optimierungspfad über `L1 -> L0` zurück.
+
+
 
 
 

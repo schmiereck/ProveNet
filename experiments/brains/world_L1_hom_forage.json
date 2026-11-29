@@ -1,0 +1,53 @@
+{
+  "mode": "L1_hom",
+  "task": "forage",
+  "num_layers": 1,
+  "is_het": false,
+  "shape": [
+    2,
+    8
+  ],
+  "pop_size": 64,
+  "generations": 150,
+  "batch_size": 32,
+  "ticks_per_step": 3,
+  "seed": 42,
+  "val100_score": 0.4814,
+  "val100_success": 0.36,
+  "test200_score": 0.3917,
+  "test200_success": 0.315,
+  "baseline_random": {
+    "score": 0.07363809523809525,
+    "success": 0.02,
+    "foods": 0.02
+  },
+  "baseline_greedy_scent": {
+    "score": 3.01345,
+    "success": 1.0,
+    "foods": 2.905
+  },
+  "runtime_sec": 41.29,
+  "genome": [
+    [
+      1842,
+      2406,
+      39,
+      2087,
+      2254,
+      3503,
+      3540,
+      1859
+    ],
+    [
+      2398,
+      3125,
+      1685,
+      2562,
+      2574,
+      2969,
+      1903,
+      605
+    ]
+  ],
+  "test200_foods": 0.345
+}

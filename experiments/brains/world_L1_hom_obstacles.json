@@ -1,0 +1,50 @@
+{
+  "mode": "L1_hom",
+  "task": "obstacles",
+  "num_layers": 1,
+  "is_het": false,
+  "shape": [
+    2,
+    8
+  ],
+  "pop_size": 64,
+  "generations": 150,
+  "batch_size": 32,
+  "ticks_per_step": 3,
+  "seed": 42,
+  "val100_score": 0.4468,
+  "val100_success": 0.29,
+  "test200_score": 0.424,
+  "test200_success": 0.27,
+  "baseline_random": {
+    "score": 0.06887946428571429,
+    "success": 0.0
+  },
+  "baseline_greedy_scent": {
+    "score": 0.18776785714285715,
+    "success": 0.0
+  },
+  "runtime_sec": 47.11,
+  "genome": [
+    [
+      3145,
+      2822,
+      3841,
+      2800,
+      209,
+      416,
+      612,
+      612
+    ],
+    [
+      3462,
+      3366,
+      2450,
+      2229,
+      216,
+      842,
+      1544,
+      1096
+    ]
+  ]
+}

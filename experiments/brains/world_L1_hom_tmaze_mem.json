@@ -1,0 +1,50 @@
+{
+  "mode": "L1_hom",
+  "task": "tmaze_mem",
+  "num_layers": 1,
+  "is_het": false,
+  "shape": [
+    2,
+    8
+  ],
+  "pop_size": 64,
+  "generations": 150,
+  "batch_size": 32,
+  "ticks_per_step": 3,
+  "seed": 42,
+  "val100_score": 0.9231,
+  "val100_success": 0.83,
+  "test200_score": 0.9273,
+  "test200_success": 0.835,
+  "baseline_random": {
+    "score": 0.058866666666666664,
+    "success": 0.0
+  },
+  "baseline_greedy_scent": {
+    "score": 0.6750555555555554,
+    "success": 0.5
+  },
+  "runtime_sec": 28.23,
+  "genome": [
+    [
+      1603,
+      1602,
+      1301,
+      3367,
+      3974,
+      2358,
+      591,
+      2632
+    ],
+    [
+      3907,
+      3495,
+      3388,
+      2290,
+      3079,
+      1719,
+      1060,
+      3264
+    ]
+  ]
+}
