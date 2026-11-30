@@ -1,52 +1,97 @@
 # ProveNet
 
-Minimale, Turing-vollständige und **100 % totale** (absturzfreie) hierarchische Zellular-Architektur in Python/NumPy mit thermodynamischer Selektion.
+**ProveNet** ist eine minimale, Turing-vollständige und **100 % totale** (absturzfreie) hierarchische Zellular-Architektur in Python/NumPy mit einer `12-Bit` Zero-Immediate-ISA, konservativer thermodynamischer Realitäts-Ebene (`R`), evolutionärer Programmsynthese / Co-Evolution sowie einem **eingebauten symbolischen Formal-Beweiser** (`AIG + Bit-Parallel + ROBDD + DPLL` ohne externe Solver-Abhängigkeiten).
+
+Durch die **Single-Top-ROM-Invariante** (nur die oberste Ebene $L_{K-1}$ trägt Programmspeicher; $L_0 \dots L_{K-2}$ sind rein dynamisch gesteuert) lassen sich winzige `1.5–24 Byte`-Programme evolutionär entdecken oder konstruieren, kausal sezieren und mathematisch über bis zu $10^{12+}$ Zustände beweisen (`PROVED` / `REFUTED`).
+
+---
+
+## Visuelle Highlights (Track B & Track A vs. Neuronale Netze)
+
+| Track B — Zertifizierte Roboter-Steuerung (`9.0 B`, `PROVED`) | Track A — Skalierende Topologie-Welle (`21.0 B`, `PROVED`) |
+| :---: | :---: |
+| ![CartPole OOD-Duell: ProveNet 9.0 B vs. Std-MLP 388 B](wiki/images/exp18_cartpole_duel.gif) | ![14x14 Zero-Shot Wellen-Duell: ProveNet 21 B vs. Deep-CNN 15.9 KB](wiki/images/exp19_topo_wave_duel.gif) |
+| **96 % OOD-Überleben** (`2.2×` Masse, `±12 N` Wind) vs. `41 %` Deep-MLP (`4996 B`) | **100.0 % Zero-Shot Transfer (`6×6 -> 14×14`)** vs. `53.0 %` Deep-CNN (`16.2 KB`) |
+
+---
+
+## Forschungsrichtungen & Kernergebnisse (Wiki-Portal)
+
+> Vollständige Übersicht im **[Wiki-Portal (`wiki/Home.md`)](wiki/Home.md)** sowie im reproduzierbaren **[Forschungs-Logbuch (`wiki/RESEARCH_LOG.md`)](wiki/RESEARCH_LOG.md)**.
+
+| Forschungsrichtung | Wiki-Seite | Experimente | Wichtigste Messwerte & Befunde |
+| :--- | :--- | :--- | :--- |
+| **1. Architektur, Ökosystem & Emergente Physik** | [01 — Architektur & Physik](wiki/01_Architektur_und_Oekosystem.md) | Baseline, Exp. 1–3 | `~2.5 Mio. Zellen/s` NumPy (`223 B/Zelle`); Massenerhaltung (`<= 2.3e-13`); Edge-of-Chaos (`0.9167`); Wander-Wellen (`ShCorr = 0.937`) |
+| **2. Berechnung, Gedächtnis & Sezierung** | [02 — Berechnung & Sezierung](wiki/02_Berechnung_Gedaechtnis_Sezierung.md) | Exp. 4–10 | `sum2_eq` (`90.0 %`, `JUMP % 8`-Beweis); `T-Maze Embodied Memory` in **7 Wörtern = `10.5 B`** (`83.5 %` Success, Zelle-6-Transplantation) |
+| **3. Kompetitive Co-Evolution & Brettspiele** | [03 — Co-Evolution & Spiele](wiki/03_CoEvolution_und_Brettspiele.md) | Exp. 11–16 | **1.5-B** `1`-Opcode-*Blondie24* (`1465.9 Elo` > `AB(d=2)`); **9-B** `L2->L0` *Breakthrough* (`1749.1 Elo`); **3-B** `Capture-First` (`1670.9 Elo`) |
+| **4. Symbolischer Bitvektor-Compiler & Beweiser** | [04 — Formale Verifikation](wiki/04_Formale_Verifikation.md) | Exp. 17–19 | **4-Tier-Solver** (`tier1_aig_const`, `tier2_bitparallel`, `tier2_5_robdd`, `tier3_dpll`): *Blondie24* ($3.81\cdot 10^{12}$ Bretter), CartPole ($2^{40}$ Zustände in `0.16 s`) |
+| **5. Track B: Zertifizierte Roboter-Steuerung** | [05 — Track B: Roboter-Steuerung](wiki/05_Track_B_Roboter_Steuerung.md) | Exp. 18 | `L1_hom_cert` (**`9.0 B`** aktiv): **`96 %` OOD-Survival** (`0.9005`) vs. Deep-MLP (`41 %`); `int16`-Bug in `0.0014 s` widerlegt, Fix formal **`PROVED`** |
+| **6. Track A: Bilderkennung & Pfad-Topologie** | [06 — Track A: Bilderkennung](wiki/06_Track_A_Bilderkennung.md) | Exp. 19 | `digits_8x8`: MLPs gewinnen (`85.0 %` OOD vs. `34.5 %` ProveNet); `topo_reach`: **`21.0 B`** Wellen-ROM skaliert **`100.0 %` (`6×6 -> 14×14`)** & ist **`PROVED`** |
+
+Weitere Basis-Dokumente: [SPEC.md](wiki/SPEC.md) · [DECISIONS.md](wiki/DECISIONS.md) · [LAB_LOG.md](wiki/LAB_LOG.md) · [RESEARCH_ROADMAP.md](wiki/RESEARCH_ROADMAP.md)
+
+---
 
 ## Projektstruktur
 
 ```text
 ProveNet/
+├── README.md                  # Projekt-Übersicht & Schnellstart
+├── pyproject.toml             # Paket- & Testkonfiguration
 ├── wiki/
-│   ├── SPEC.md             # Architekturspezifikation
-│   ├── DECISIONS.md        # Verbindliche Implementierungsentscheidungen
-│   ├── LAB_LOG.md          # Labor-Logbuch & Messergebnisse
-│   ├── RESEARCH_LOG.md     # Reproduzierbares Forschungs-Log (Paper-Grundlage)
-│   └── RESEARCH_ROADMAP.md # Forschungsrichtungen (A/B/C) & Prioritäten
+│   ├── Home.md                # Thematisches Wiki-Portal
+│   ├── 01_Architektur_und_Oekosystem.md
+│   ├── 02_Berechnung_Gedaechtnis_Sezierung.md
+│   ├── 03_CoEvolution_und_Brettspiele.md
+│   ├── 04_Formale_Verifikation.md
+│   ├── 05_Track_B_Roboter_Steuerung.md
+│   ├── 06_Track_A_Bilderkennung.md
+│   ├── images/                # Publikations-Plots, Kymographen & Duell-GIFs
+│   ├── SPEC.md / DECISIONS.md / LAB_LOG.md / RESEARCH_ROADMAP.md / RESEARCH_LOG.md
 ├── src/
-│   ├── topology.py      # Gitter-Geometrien (Ring1D, HexGrid2D)
-│   ├── isa.py           # 12-Bit-Befehlssatz, Decoder, vektorisierte ALU
-│   ├── stack.py         # Vertikale Kopplung L0..Lk, autonomer PC/MOD-Modus
-│   └── env.py           # Konservative Realitäts-Ebene (Diffusion, Pumpen, Energy-Clocking)
-├── tests/
-│   ├── test_topology.py # Topologie-, Symmetrie- & Modulo-Tests
-│   ├── test_isa.py      # Totalitäts-, Determinismus- & ALU-Tests
-│   └── test_env.py      # Erhaltungssatz-, Clocking- & Kopplungs-Tests
-└── experiments/
-    └── baseline.py      # 2-Ebenen-Experiment (Ring1D(64) & HexGrid2D(16, 16))
+│   ├── topology.py            # Ring1D, HexGrid2D (Odd-r Torus), BatchedTopology
+│   ├── isa.py                 # 12-Bit Zero-Immediate-ISA (16 totale Opcodes, ALU)
+│   ├── stack.py               # Vertikale Kopplung L0..L_{K-1}, PC/MOD, Harvester
+│   ├── env.py                 # Konservative Realitäts-Ebene R(x) & Energy-Clocking
+│   ├── physics_eval.py        # Edge-of-Chaos & Solitonen-Evaluator (Richtung B)
+│   ├── ladder_tasks.py        # Generalisierungs-Leiter & Lexicase Selection
+│   ├── continuous_tasks.py    # Kontinuierliche 8-Bit-Signale & Epsilon-Lexicase
+│   ├── mini_world.py          # Agentenzentrierte Mini-Welt (forage, obstacles, tmaze_mem)
+│   ├── board_games.py         # Brettspiele (tictactoe, breakthrough5, capture_go5, checkers6)
+│   ├── coevolution.py         # Symmetrische Self-Play-Arena, HoF, Elo & Blondie24-Suche
+│   ├── dissect.py             # Ablation, exaktes Befehls-Pruning & Tick-Trace
+│   ├── prove.py               # Symbolischer AIG-Compiler & 4-Tier-Beweiser (inkl. ROBDD)
+│   ├── robot_control.py       # Track B: CartPole-Physik, LQR/MLP/RNN & Evolution
+│   ├── vision_tasks.py        # Track A: digits_8x8, topo_reach & NumPy-CNN/MLP-Backprop
+│   ├── gui.py                 # Observer-GUI für Ökosystem & Physik-Genome
+│   ├── control_gui.py         # Interaktive Track-B CartPole-Duell-GUI
+│   └── vision_gui.py          # Interaktive Track-A Vision- & Topologie-Wellen-GUI
+├── tests/                     # Automatisierte Pytest-Suite (15 Testmodule, 61 Tests)
+└── experiments/               # Reproduzierbare Evolutions-, Sezier-, Beweis- & Plot-Skripte
+    ├── brains/                # Gespeicherte & geprunte JSON-Gehirne (Exp. 4–19)
+    └── genomes/               # Physik-Genome (Exp. 1–3)
 ```
 
-## Setup & Ausführung
+---
+
+## Setup, Tests & Interaktive GUIs
 
 ```powershell
-# Virtuelle Umgebung (mit vorhandenem System-NumPy) anlegen & pytest installieren
+# 1. Virtuelle Umgebung (mit System-NumPy) einrichten & Paket installieren
 python -m venv --system-site-packages .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 
-# Tests ausführen
+# 2. Vollständige Testsuite ausführen
 .\.venv\Scripts\python.exe -m pytest -v
 
-# Baseline-Experiment starten
-.\.venv\Scripts\python.exe experiments/baseline.py --epochs 10 --steps-per-epoch 100
+# 3. Interaktive Live-GUIs starten:
+.\.venv\Scripts\python.exe -m src.gui          # Zell-Ökosystem & Physik-Genome
+.\.venv\Scripts\python.exe src/control_gui.py  # Track B: CartPole (ProveNet 9 B vs. MLP)
+.\.venv\Scripts\python.exe src/vision_gui.py   # Track A: Hex-Pfad-Welle & 8x8 Ziffern
 
-# Kleine Beobachtungsexperimente starten
-.\.venv\Scripts\python.exe experiments/observe_small.py
-
-# Prio 1: Universen-Suche (homogenes ROM, Edge-of-Chaos)
-.\.venv\Scripts\python.exe experiments/evolve_physics.py
-
-# Prio 2 (Stufe 1): Zelluläre Rechenaufgaben (Parität, Kompression, Vorhersage, Subset-Sum)
-.\.venv\Scripts\python.exe experiments/evolve_compute.py
-
-# Leichtgewichtige Observer-GUI (Tkinter) starten
-.\.venv\Scripts\python.exe -m src.gui
+# 4. Zentrale Experiment-Suites reproduzieren:
+.\.venv\Scripts\python.exe experiments/prove_champions.py         # Exp. 17: Alle Champion-Beweise
+.\.venv\Scripts\python.exe experiments/certify_and_plot_control.py # Exp. 18: Track B ROBDD-Zertifizierung & Plots
+.\.venv\Scripts\python.exe experiments/certify_and_plot_vision.py  # Exp. 19: Track A Zertifizierung & Plots
+.\.venv\Scripts\python.exe experiments/generate_wiki_visuals.py    # Wiki-Übersichtsgrafiken
 ```

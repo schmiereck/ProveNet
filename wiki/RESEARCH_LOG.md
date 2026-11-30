@@ -646,6 +646,52 @@ Test in [experiments/evolve_hierarchy.py](file:///C:/Users/thomas/Projekte/Prove
    - **Theorem 3 (`PROVED`, `tier1_aig_const`):** Ursprungs-Gleichgewicht bei `(0,0,0,0) -> +0.000 N (raw=0)`.
 - **Publikations-Visualisierungen:** [exp18_pareto_efficiency.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp18_pareto_efficiency.png), [exp18_trajectory_duel.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp18_trajectory_duel.png), [exp18_safety_phase_portrait.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp18_safety_phase_portrait.png) und animiertes Duell-GIF [exp18_cartpole_duel.gif](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp18_cartpole_duel.gif).
 
+---
+
+## 22. Experiment 19 — Track A: Kompakte Bilderkennung & Skalierende 2D-Pfadtopologie vs. MLP/CNN
+
+- **Implementierung & GUI:**
+  - Benchmarks, NumPy-Adam/Backprop-NN/CNN-Baselines & Evolution: [src/vision_tasks.py](file:///C:/Users/thomas/Projekte/ProveNet/src/vision_tasks.py) (`digits_8x8` über `0, 1, 3, 7` auf `HexGrid2D(8, 8)` mit globalem 4-Nibble-Pooling; `topo_reach` sehnenfreie 6-Nachbar-Hex-Pfade mit BFS-Verifikation auf `HexGrid2D(W, H)` ohne Torus-Kurzschluss und balancierter Pixeldichte; zertifiziertes 14-Befehl-Wellen-ROM `build_topo_wave_cert_genome()`).
+  - Interaktive Live-GUI & Wellen-Duell-Renderer: [src/vision_gui.py](file:///C:/Users/thomas/Projekte/ProveNet/src/vision_gui.py) (`VisionSimGUI`, `render_vision_duel_frame_pil`).
+  - Tests: [tests/test_vision_tasks.py](file:///C:/Users/thomas/Projekte/ProveNet/tests/test_vision_tasks.py) (`3 passed in 0.68 s`; Conv2D-Backprop per finiter Differenz bis `<= 1.5e-10` verifiziert).
+  - Skripte & Artefakte: [experiments/evolve_vision.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/evolve_vision.py), [experiments/certify_and_plot_vision.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/certify_and_plot_vision.py), [experiments/brains/exp19_vision_digits8x8.json](file:///C:/Users/thomas/Projekte/ProveNet/experiments/brains/exp19_vision_digits8x8.json), [experiments/brains/exp19_vision_topo_reach.json](file:///C:/Users/thomas/Projekte/ProveNet/experiments/brains/exp19_vision_topo_reach.json).
+
+### Benchmarks
+
+**Aufgabe A1 (`digits_8x8`: Ziffern `0, 1, 3, 7`, `N_train = 1200`, `Test400_ID`, `Test400_OOD` mit Kontrast `0.65` + `10 %` Salt-&-Pepper):**
+
+| Modell | Aktive Größe (Bytes `fp32` / ROM) | Parameter / Wörter | ID-Accuracy | OOD-Accuracy | Trainingszeit |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `Linear-Probe (64->4)` | `1040 B` *(int8: `260 B`)* | `260 Params` | **`1.0000`** | `0.8325` | `0.15 s` |
+| `Tiny-MLP 64-8-4` | `2224 B` *(int8: `556 B`)* | `556 Params` | **`1.0000`** | **`0.8500`** | `0.20 s` |
+| `Tiny-CNN (c4, 2L)` | `832 B` *(int8: `208 B`)* | `208 Params` | `0.9975` | `0.4300` | `4.88 s` |
+| `Std-CNN (c12, 2L)` | `5920 B` *(int8: `1480 B`)* | `1480 Params` | **`1.0000`** | `0.2725` | `9.92 s` |
+| `ProveNet L1_hom` (evo) | `4.5 B` *(24 B ROM)* | `3/16` Wörter | `0.2875` (`Val=0.3150`) | `0.3450` | `23.18 s` |
+| `ProveNet L2_hom` (evo) | `9.0 B` *(24 B ROM)* | `6/16` Wörter | `0.2475` (`Val=0.2600`) | `0.2325` | `41.23 s` |
+| `ProveNet L1_het` (evo) | `214.5 B` *(1536 B ROM)* | `143/1024` Wörter | `0.3600` (`Val=0.4200`) | `0.2775` | `39.61 s` |
+
+**Aufgabe A2 (`topo_reach`: Training NUR auf `6×6` (`N_train = 1200`), Zero-Shot-Skalierung auf `Test200_{6x6, 10x10, 14x14}`):**
+
+| Modell | Größe (Bytes) | `6×6` (ID) | `10×10` (Zero-Shot) | `14×14` (Zero-Shot) | Formale Zertifizierung (`src/prove.py`) |
+| :--- | ---: | ---: | ---: | ---: | :--- |
+| **`ProveNet L1_hom_cert` (14W, handkonstr.)** | **`21.0 B`** *(24 B ROM)* | **`1.0000`** | **`1.0000`** | **`1.0000`** | **`PROVED` Thm 1–3 (`tier1_aig_const`, `0.0000 s`)** |
+| `Tiny-MLP (6x6 flat)` | `7112 B` *(1778 P.)* | `0.9500` | `N/A (Grid fix)` | `N/A (Grid fix)` | Black-Box |
+| `Tiny-CNN (2L, RF=2)` | `3368 B` *(842 P.)* | `0.9300` | `0.5700` | `0.5250` | Black-Box (RF-Radius 2) |
+| `Deep-CNN (4L, RF=4)` | `16160 B` *(4040 P.)* | **`0.9650`** | `0.5650` | `0.5300` | Black-Box (RF-Radius 4) |
+| `ProveNet L1_hom` (evo, 15W) | `22.5 B` *(24 B ROM)* | `0.4550` (`Val=0.6188`) | `0.5800` | `0.5000` | Zufalls-Plateau (de-novo) |
+| `ProveNet L2_hom` (evo, 15W) | `22.5 B` *(24 B ROM)* | `0.5600` (`Val=0.5938`) | `0.5150` | `0.4550` | Zufalls-Plateau (de-novo) |
+| `ProveNet L1_het` (evo, 325W) | `487.5 B` *(864 B ROM)* | `0.5250` (`Val=0.5438`) | `N/A (Grid fix)` | `N/A (Grid fix)` | Zufalls-Plateau (de-novo) |
+
+### Ehrliche Einordnung & Formale Verifikation (`HexGrid2D(6, 6)`)
+
+1. **Wo Gradienten-NNs klar gewinnen (Aufgabe A1 `digits_8x8`):** Auf rauschbehafteter kontinuierlicher Grauwert-Mustererkennung lernen `Linear-Probe` (`1040 B`, `100 %` ID / `83.25 %` OOD) und `Tiny-MLP` (`2224 B`, `100 %` ID / `85.0 %` OOD) per Adam in `0.2 s` nahezu perfekt; unregularisierte CNNs (`Std-CNN 5.9 KB`) überfitten saubere ID-Kontraste (`100 % -> 27.25 %` OOD). Die freie Evolution diskreter `12-Bit`-ROMs ohne differenzierbare Schwellenwerte findet über `8` Takte nur grobe Heuristiken (`28.8 %–36.0 %` ID; auch eine separate 4-Bit-Sensor-Vorstudie mit `NOP`-Initialisierung kam über `49 %` homogen / `65 %` heterogen nicht hinaus).
+2. **Wo ProveNet fundamentale Grenzen der CNNs überwindet (Aufgabe A2 `topo_reach` — Minsky-Papert-Grenze):** Konvolutionsnetze konvergieren auf dem Trainingsgitter (`Deep-CNN 16.2 KB`: `96.5 %` auf `6×6`), brechen beim Zero-Shot-Transfer auf größere Labyrinthe wegen ihres festen Rezeptivfelds (`RF = 4`) jedoch auf Zufallsniveau ein (`56.5 %` auf `10×10`, `53.0 %` auf `14×14`). Ein in `ProveNet` de-novo evolviertes Wellen-ROM entsteht in `90` Generationen nicht automatisch (weil eine ungerichtete Flutung `bit15` erst nach sauberem `COND_NZ(down)` + geschütztem `SELECT(o, down)` über alle 6 Richtungen ohne Wand-Leck stabilisiert), doch das handkonstruierte **`21.0 B` (`14/16` Wörter) `L1_hom_cert`-Wellen-ROM** (`pc0=COND_NZ(down), pc1=OR(o, down), pc2..13 = {OR(o, Nk), SELECT(o, down)}`) löst **`100.0 %` auf `6×6`, `10×10` und `14×14` ohne jedes Neutraining** — und wird durch [src/prove.py](file:///C:/Users/thomas/Projekte/ProveNet/src/prove.py) **algebraisch universell bewiesen**:
+   - **Theorem 1 (`PROVED`, `tier1_aig_const`, `0.0000 s`):** *Barrier Cut Soundness* über alle $2^{10} = 1.024$ Labyrinthe mit Sperrwand `r=2` (`T = 48`).
+   - **Theorem 2 (`PROVED`, `tier1_aig_const`, `0.0000 s`):** *Distractor-Immune Path Completeness* über alle $2^{11} = 2.048$ Labyrinthe mit festem 4-Hop-Pfad (`T = 82`).
+   - **Theorem 3 (`PROVED`, `tier1_aig_const`, `0.0000 s`):** *Source-Free Quietness* über alle $2^{16} = 65.536$ quellenfreie Netze (`T = 48`).
+- **Publikations-Visualisierungen & Live-GUI:** [exp19_vision_pareto_scaling.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp19_vision_pareto_scaling.png), [exp19_vision_wave_vs_cnn.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp19_vision_wave_vs_cnn.png), animiertes Wellen-Duell-GIF [exp19_topo_wave_duel.gif](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp19_topo_wave_duel.gif) sowie interaktive Live-GUI [src/vision_gui.py](file:///C:/Users/thomas/Projekte/ProveNet/src/vision_gui.py).
+
+
 
 
 

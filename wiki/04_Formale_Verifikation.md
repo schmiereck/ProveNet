@@ -1,0 +1,48 @@
+# 04 — Symbolischer Bitvektor-Compiler & Formaler Beweiser (`src/prove.py`)
+
+[<- Zurück zur Wiki-Startseite](Home.md) | [RESEARCH_LOG.md (Exp. 17–19)](RESEARCH_LOG.md#20-experiment-17-2026-11-29--symbolischer-bitvektor-compiler--formaler-beweiser-srcprovepy)
+
+---
+
+## 1. Architektur des 4-Tier-Beweisers (`0` externe Abhängigkeiten)
+
+Weil ProveNet streng der **Single-Top-ROM-Invariante** folgt, lässt sich jedes ein- oder mehrschichtige Zellnetz über beliebige Zeitschritte hinweg **bitgenau in einen And-Inverter-Graphen (AIG)** ausrollen (`unroll_stack_symbolic`) — inklusive symbolischer `16`-Bit-Barrel-Shifter, dynamischer `(mod, pc)`-Multiplexer, Multiset-Summenvergleich (`bv_sums_slt`) und vollständigem `L1 -> L0`-Befehlsdecoder.
+
+```mermaid
+flowchart TD
+    PROP["Sicherheits-/Logik-Theorem (~prop -> bad_lit)"] --> AIG["Strukturell gehashter AIG + 2-Ebenen-Kürzung"]
+    AIG --> T1{"Tier 1: Konstante (CONST_FALSE/TRUE)?"}
+    T1 -->|"Ja (0 Vars)"| RES1["PROVED / REFUTED (0.0000 s)"]
+    T1 -->|"Nein"| COI["Cone of Influence (vars k, gates g)"]
+    COI -->|"k <= 20"| T2["Tier 2: Bit-paralleler uint64 Sweep (alle 2^k Belegungen)"]
+    COI -->|"k > 20"| T25["Tier 2.5: Exakter ROBDD (verschränktes Bit-Slice-Ordering)"]
+    T25 -->|"<= 200k Knoten"| RES25["PROVED / REFUTED + verifizierter Zeuge"]
+    T25 -->|"> 200k Knoten"| T3["Tier 3: Tseitin-CNF + 2-Watched-Literal-DPLL"]
+    T2 --> RES25
+    T3 --> RES3["PROVED / REFUTED / UNKNOWN"]
+```
+
+- **Tier 2.5 (`_solve_robdd`, ergänzt in Exp. 18):** Sortiert Eingabevariablen im verschränkten LSB-zuerst Bit-Slice-Ordering (`_parse_bit_index`: `ex[0], xd[0], th[0], thd[0], ex[1], ...`). Dadurch bleiben Ripple-Carry-Addierer-Breiten $O(1)$, und `40`-Bit-Arithmetikbeweise über **$2^{40} \approx 1.1 \times 10^{12}$ Zustände** laufen in **`0.16 s`** statt im DPLL-Conflict-Budget zu scheitern.
+- **Null Blindvertrauen (`_verify_witness`):** Jede Widerlegung (`REFUTED`) durchläuft eine direkte Gatter-für-Gatter-Verifikation des Gegenbeispiels und lässt sich im `LayerStack` sofort nachsimulieren.
+
+---
+
+## 2. Gesamt-Matrix aller formal bewiesenen & widerlegten Theoreme (Exp. 17–19)
+
+| Suite / Experiment | Theorem / Invariante | Status | Solver-Tier | Kegel (`Vars / Gates`) | Laufzeit | Befund / Gegenbeispiel |
+| :--- | :--- | :---: | :--- | :---: | :---: | :--- |
+| **Exp. 17 (1a/1b)** | `Harvester L2->L0 == 0xFFF0` ($t=16, 17$, $2^{128}$ Zust.) | **`PROVED`** | `tier1_aig_const` | `0 / 0` | `0.0000 s` | Vollständig algebraisch bewiesen |
+| **Exp. 17 (2)** | `Breakthrough5 L1` Capture-First ($\ge 2^{576}$ Zust.) | **`PROVED`** | `tier3_dpll` | `50 / 64` | `0.0003 s` | Jeder Schlagzug dominiert jeden ruhigen Zug |
+| **Exp. 17 (3a/3b)** | `T-Maze` Cue-Bifurkation & Closed-Loop (`sr=6`) | **`PROVED`** | `tier1_aig_const` | `0 / 0` | `0.0000 s` | `cue=1 -> (1,1)`, `cue=255 -> (1,7)` exakt |
+| **Exp. 17 (3c)** | `T-Maze` Korridor-Transfer `sr=4, 8, 10` | **`REFUTED`** | `tier1 / tier2` | `0–1 / 0` | `0.0001 s` | Fail bei `sr=4, 8, 10` exakt identifiziert |
+| **Exp. 17 (4a/4b)** | `sum2_eq` Exaktheit & Kommutativität | **`REFUTED`** | `tier2_bitparallel` | `13 / 338–567` | `0.0010 s` | Gegenbeispiel `(8, 8, T=8) -> pred=1` |
+| **Exp. 17 (5a)** | `Exp 14 Dame L1_hom_zero_signed` Monotonie | **`REFUTED`** | `tier2_bitparallel` | `8 / 1914–1931` | `0.0035 s` | Belegt Fehlen reiner Materialmonotonie |
+| **Exp. 17 (5c)** | **`Exp 15 Blondie24` Universal ($5^{18} = 3.81\cdot 10^{12}$ Bretter)** | **`PROVED`** | **`tier1_aig_const`** | **`0 / 0`** | **`0.0000 s`** | **`V(Dame@2,2) > V(Stein@2,2)` universell!** |
+| **Exp. 17 (5d)** | `Exp 16 Breakthrough5 L2->L0` (`3^22` Restbretter) | **`PROVED`** | `tier2_bitparallel` | `5 / 15` | `0.0002 s` | Wild evolvierter `L2->L0`-Stapel schlag-dominant |
+| **Exp. 18 (Bug)** | `CartPole L1_hom` (evo, `7.5 B`) Thm 1 & 2 | **`REFUTED`** | `tier2_bitparallel` | `—` | **`0.0014 s`** | **`int16`-Wraparound `@ (511, 511, 1279, 1279) -> -15.0 N`** |
+| **Exp. 18 (Fix 1)** | **`CartPole L1_hom_cert` (`9.0 B`) Rechts-Kipp-Schub ($2^{40}$)** | **`PROVED`** | **`tier2_5_robdd`** | **`40 / 710`** | **`0.1603 s`** | **Garantiert $F > 0$ für alle $\theta,\dot{\theta}\in[256..1720]$** |
+| **Exp. 18 (Fix 2)** | **`CartPole L1_hom_cert` (`9.0 B`) Links-Kipp-Schub ($2^{40}$)** | **`PROVED`** | **`tier2_5_robdd`** | **`40 / 896`** | **`0.1643 s`** | **Garantiert $F < 0$ für alle $\theta,\dot{\theta}\in[-1720..-256]$** |
+| **Exp. 18 (Fix 3)** | `CartPole L1_hom_cert` Ursprungs-Gleichgewicht | **`PROVED`** | `tier1_aig_const` | `0 / 0` | `0.0000 s` | `(0,0,0,0) -> +0.000 N (raw=0)` |
+| **Exp. 19 (Thm 1)** | **`topo_reach L1_hom_cert` (`21.0 B`) Barrier Cut ($2^{10}$ Netze)** | **`PROVED`** | **`tier1_aig_const`** | **`0 / 0`** | **`0.0000 s`** | **Sperrwand `r=2` verhindert falschen Ziel-Treffer** |
+| **Exp. 19 (Thm 2)** | **`topo_reach L1_hom_cert` (`21.0 B`) Path Completeness ($2^{11}$)** | **`PROVED`** | **`tier1_aig_const`** | **`0 / 0`** | **`0.0000 s`** | **Ziel feuert unter allen `2048` Störmustern** |
+| **Exp. 19 (Thm 3)** | `topo_reach L1_hom_cert` (`21.0 B`) Source-Free Quietness ($2^{16}$) | **`PROVED`** | `tier1_aig_const` | `0 / 0` | `0.0000 s` | **Ohne Quelle bleibt Ausgang stets `0`** |

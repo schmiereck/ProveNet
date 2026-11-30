@@ -1,0 +1,40 @@
+# ProveNet Wiki — Forschungsportal
+
+Willkommen im thematisch gegliederten Wiki von **ProveNet**, einer minimalen, Turing-vollständigen und **100 % totalen** hierarchischen Zellular-Architektur (`12-Bit` Zero-Immediate-ISA, `uint16`-Register, thermodynamische Realitäts-Ebene und eingebauter symbolischer Formal-Beweiser).
+
+---
+
+## System-Übersicht (Single-Top-ROM-Invariante)
+
+```mermaid
+flowchart LR
+    R["Realität / Umwelt R(x) & Sensoren"] -->|"i_down (uint16)"| L0["Ebene L0 (ALU-Zellen ohne verstecktes ROM)"]
+    L0 -->|"o -> i_down"| L1["Oberste ROM-Ebene L_{K-1} (PC/MOD + ROM)"]
+    L1 -->|"o -> i_up (12-Bit Opcode)"| L0
+    L0 -->|"Aktorik o (Motor / Zug / Klassifikation)"| R
+    L1 -.->|"Symbolisches Unrolling"| PROVE["src/prove.py (AIG + Bit-Parallel + ROBDD + DPLL)"]
+    PROVE -.->|"PROVED / REFUTED + Gegenbeispiel"| VERDICT["Mathematischer Sicherheits- & Logikbeweis"]
+```
+
+---
+
+## Themen-Navigation
+
+| Nr. | Wiki-Seite | Experimente | Kernergebnis & Grafik |
+| :---: | :--- | :--- | :--- |
+| **01** | [Architektur, Thermodynamik & Emergente Physik](01_Architektur_und_Oekosystem.md) | Baseline, Exp. 1–3 | `~2.5 Mio. Zellen/s`, `223 B/Zelle`, Massenerhaltung (`<= 2.3e-13`), Edge-of-Chaos (`0.9167`) & Wander-Wellen (`ShCorr=0.937`) |
+| **02** | [Zelluläre Berechnung, Gedächtnis & Sezierung](02_Berechnung_Gedaechtnis_Sezierung.md) | Exp. 4–10 | `sum2_eq` (`90.0 %`, `JUMP % 8`-Beweis), `T-Maze Embodied Memory` in **7 Wörtern = `10.5 B`** (`83.5 %`), Zelle-6-Transplantation |
+| **03** | [Kompetitive Co-Evolution, Brettspiele & *Blondie24*](03_CoEvolution_und_Brettspiele.md) | Exp. 11–16 | **1.5-B** `1`-Opcode-*Blondie24* (`1465.9 Elo` > `AB(d=2)`), **9-B** `L2->L0` *Breakthrough* (`1749.1 Elo`), **3-B** `Capture-First` |
+| **04** | [Symbolischer Bitvektor-Compiler & Formaler Beweiser](04_Formale_Verifikation.md) | Exp. 17–19 | **4-Tier-Solver** ohne Drittanbieter-Abhängigkeiten: *Blondie24* ($3.81\times 10^{12}$ Bretter), CartPole ($2^{40}$ Zustände, `0.16 s`) |
+| **05** | [Track B: Zertifizierte Roboter-Steuerung (CartPole vs. NN)](05_Track_B_Roboter_Steuerung.md) | Exp. 18 | **`9.0 B` `L1_hom_cert`**: **`96 %` OOD-Survival** (`0.9005`) vs. Deep-MLP `4996 B` (`41 %`), formal **`PROVED` (`tier2_5_robdd`)** |
+| **06** | [Track A: Kompakte Bilderkennung & Skalierende Topologie](06_Track_A_Bilderkennung.md) | Exp. 19 | **`21.0 B` Wellen-ROM**: **`100 %` Zero-Shot `6×6 -> 10×10 -> 14×14`** vs. Deep-CNN (`53.0 %`), **`PROVED` (`tier1_aig_const`)** |
+
+---
+
+## Basis-Dokumentation & Roh-Logs
+
+- [SPEC.md](SPEC.md) — Formale Architektur-Spezifikation (Topologien, 12-Bit-ISA, Stacking, Realitäts-Ebene)
+- [DECISIONS.md](DECISIONS.md) — Verbindliche Implementierungsentscheidungen & Randfälle
+- [LAB_LOG.md](LAB_LOG.md) — Frühe Labor-Messreihen, horizontale Übernahme & CPU/RAM-Skalierungsbenchmark
+- [RESEARCH_ROADMAP.md](RESEARCH_ROADMAP.md) — Entflechtung der Forschungsrichtungen (Zell-Gehirn, Universen-Suche, Ökosystem)
+- [RESEARCH_LOG.md](RESEARCH_LOG.md) — Vollständiges, reproduzierbares Forschungs-Logbuch (**Experimente 1–19**)
