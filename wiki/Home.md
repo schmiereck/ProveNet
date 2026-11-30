@@ -33,6 +33,7 @@ flowchart LR
 | **09** | [CEGIS & Multi-ROM-Sezierung: Beweisgeführte Synthese](09_CEGIS_und_MultiROM_Sezierung.md) | Exp. 22 | **CEGIS** durchbricht `MIS`-Skalenfalle (**`3.0 B` `PROVED @ Gen 44`**, `N=160: 0.3941`); `L2_mod` auf **`4.5 B`** geprunt; **`L3_mod`-Hierarchie** kausal bewiesen |
 | **10** | [Bare-Metal Hardware-Export: C99 & Verilog-2001](10_Hardware_Export_C_und_Verilog.md) | Exp. 23 | **`0/1000` Bit-Abweichungen** (`gcc -Werror`); **`cartpole_l1_cert` `592 B` Flash** (`9.1×` < Deep-MLP, **`260.8 ns`**) & Verilog mit `0 DSPs` |
 | **11** | [Track D: MDL-Kompression & Visueller Latent Space](11_Track_D_Kompression_und_Latent_Space.md) | Exp. 24 | **`7.5 B` ARX = `30.5 B` MDL (`67.0×` > `LZMA`)**; **`133.5 B` `L2_mod` Latent Encoder `100 %` OOD/`99 %` `12×12`** vs. CNN (`0 %` OOD), **`PROVED`** |
+| **12** | [End-to-End Visual Servoing (Kamera $\to$ Latent $\to$ Motor)](12_End_to_End_Visual_Servoing.md) | Exp. 25 | **`142.5 B` ROM (`9/9 PROVED`, inkl. Lyapunov)**; **`100 %` Capture in ID, Noise, OOD & `12×12`** vs. CNN/MLP (`0–2 %` OOD); **`2960 B` E2E C99** (`0/100` Fehler) |
 
 ---
 
@@ -42,4 +43,4 @@ flowchart LR
 - [DECISIONS.md](DECISIONS.md) — Verbindliche Implementierungsentscheidungen & Randfälle
 - [LAB_LOG.md](LAB_LOG.md) — Frühe Labor-Messreihen, horizontale Übernahme & CPU/RAM-Skalierungsbenchmark
 - [RESEARCH_ROADMAP.md](RESEARCH_ROADMAP.md) — Entflechtung der Forschungsrichtungen (Zell-Gehirn, Universen-Suche, Ökosystem)
-- [RESEARCH_LOG.md](RESEARCH_LOG.md) — Vollständiges, reproduzierbares Forschungs-Logbuch (**Experimente 1–24**)
+- [RESEARCH_LOG.md](RESEARCH_LOG.md) — Vollständiges, reproduzierbares Forschungs-Logbuch (**Experimente 1–25**)

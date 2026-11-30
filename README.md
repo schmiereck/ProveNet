@@ -32,6 +32,7 @@ Durch die **Single-Top-ROM-Invariante** (nur die oberste Ebene $L_{K-1}$ trägt 
 | **9. CEGIS & Multi-ROM-Sezierung** | [09 — CEGIS & Sezierung](wiki/09_CEGIS_und_MultiROM_Sezierung.md) | Exp. 22 | **CEGIS** heilt `MIS`-Skalenfalle (**`3.0 B` `PROVED @ Gen 44`**, `N=160: 0.3941`); `L2_mod` auf **`4.5 B`** geprunt; **`L3_mod`-Hierarchie** kausal bewiesen |
 | **10. Hardware-Export (C99 & Verilog)** | [10 — C99 & Verilog Export](wiki/10_Hardware_Export_C_und_Verilog.md) | Exp. 23 | **`0/1000` Abweichungen** unter `gcc -Werror`; **`cartpole_l1_cert` `592 B` Flash** (`9.1×` < Deep-MLP, **`260.8 ns`**) & Verilog (`0 DSPs`) |
 | **11. Track D: MDL-Kompression & Latent Space** | [11 — Kompression & Latent](wiki/11_Track_D_Kompression_und_Latent_Space.md) | Exp. 24 | **`7.5 B` ARX = `67.0×` MDL** (`> LZMA`); **`133.5 B` `L2_mod` Kamera-Latent `100 %` OOD / `99 %` `12×12`** vs. CNN (`0 %`), **`PROVED`** |
+| **12. End-to-End Visual Servoing (2D)** | [12 — Visual Servoing](wiki/12_End_to_End_Visual_Servoing.md) | Exp. 25 | **`142.5 B` ROM (`9/9 PROVED`, inkl. Lyapunov)**; **`100 %` Capture (ID, Noise, OOD, `12×12`)** vs. CNN/MLP (`0–2 %`); **`2960 B` C99** (`0/100` Fehler) |
 
 Weitere Basis-Dokumente: [SPEC.md](wiki/SPEC.md) · [DECISIONS.md](wiki/DECISIONS.md) · [LAB_LOG.md](wiki/LAB_LOG.md) · [RESEARCH_ROADMAP.md](wiki/RESEARCH_ROADMAP.md)
 
@@ -56,6 +57,7 @@ ProveNet/
 │   ├── 09_CEGIS_und_MultiROM_Sezierung.md
 │   ├── 10_Hardware_Export_C_und_Verilog.md
 │   ├── 11_Track_D_Kompression_und_Latent_Space.md
+│   ├── 12_End_to_End_Visual_Servoing.md
 │   ├── images/                # Publikations-Plots, Kymographen & Duell-GIFs
 │   ├── SPEC.md / DECISIONS.md / LAB_LOG.md / RESEARCH_ROADMAP.md / RESEARCH_LOG.md
 ├── src/
@@ -77,6 +79,7 @@ ProveNet/
 │   ├── vision_tasks.py        # Track A: digits_8x8, topo_reach & NumPy-CNN/MLP-Backprop
 │   ├── graph_np.py            # Track C: 3-reg. Graphen, Max-Cut/MIS SIMD & PI-GNN
 │   ├── compression_tasks.py   # Track D: MDL-Kompression & Visueller Kamera-Latent-Encoder
+│   ├── visual_servo.py        # End-to-End 2D Visual Servoing (Kamera -> Latent -> Motor)
 │   ├── gui.py                 # Observer-GUI für Ökosystem & Physik-Genome
 │   ├── control_gui.py         # Interaktive Track-B CartPole-Duell-GUI
 │   ├── vision_gui.py          # Interaktive Track-A Vision- & Topologie-Wellen-GUI
@@ -119,5 +122,7 @@ python -m venv --system-site-packages .venv
 .\.venv\Scripts\python.exe experiments/plot_hw_export.py           # Exp. 23: Hardware-Export-Grafik
 .\.venv\Scripts\python.exe experiments/run_compression_and_latent.py  # Exp. 24: Track D MDL & Latent
 .\.venv\Scripts\python.exe experiments/plot_compression_and_latent.py # Exp. 24: Track D Plot & GIF
+.\.venv\Scripts\python.exe experiments/run_visual_servo.py          # Exp. 25: End-to-End Visual Servoing
+.\.venv\Scripts\python.exe experiments/plot_visual_servo.py         # Exp. 25: Visual-Servo Plot & Duell-GIF
 .\.venv\Scripts\python.exe experiments/generate_wiki_visuals.py     # Wiki-Übersichtsgrafiken
 ```

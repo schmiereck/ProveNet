@@ -823,6 +823,21 @@ Test in [experiments/evolve_hierarchy.py](file:///C:/Users/thomas/Projekte/Prove
 - **`ProveNet L1_hom_evo` (Orientierungsklasse):** `ID Clean = 0.4150`, `OOD = 0.2350`, `12×12 = 0.2600`.
 - Gesamtlaufzeit (`run_compression_and_latent.py`): **`128.1 s`**. Grafik & GIF: [exp24_compression_and_latent.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp24_compression_and_latent.png) · [exp24_latent_wave_demo.gif](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp24_latent_wave_demo.gif) · Wiki: [11_Track_D_Kompression_und_Latent_Space.md](file:///C:/Users/thomas/Projekte/ProveNet/wiki/11_Track_D_Kompression_und_Latent_Space.md).
 
+---
+
+## 28. Experiment 25 — End-to-End 2D Visual-Servoing: Kamera -> 16-Bit Latent -> Motor-Servo (`run_visual_servo.py`)
+
+**Motivation:** Geschlossene Robotik-Regelschleife (Closed-Loop) direkt aus der verrauschten `8×8`-/`12×12`-Hex-Kamera von Exp. 24 bis zum 3-Achs-Aktor `(u_r, u_c, u_ori)` eines driftenden Ziels, inklusive End-to-End-Beweis und kombiniertem Bare-Metal-C99-Export.
+
+- **Architektur (`95W = 142.5 B ROM`):** Vision-Chip (`L2_mod_latent_cert`, `89W = 133.5 B`, `44` Takte) speist Fail-Safe-geprüft den homogenen Motor-Servo-Chip (`L1_hom` auf `BatchedTopology(Ring1D(2), 3)`, **`6W = 9.0 B`**, `6` Takte).
+- **Closed-Loop Benchmark (`60` Episoden je Regime, Train nur auf clean `8×8 Q0/Q3`):**
+  - **`ProveNet E2E` (`142.5 B`):** `id_clean = 1.000 (L1=0.00)`, `id_noisy3 = 1.000 (L1=0.00)`, **`ood_quad = 1.000 (L1=0.00)`**, **`zs_12x12 = 1.000 (L1=0.01)`**.
+  - **`VisionServoCNN` (`18.896 B`):** `id_clean = 0.033 (1.63)`, `id_noisy3 = 0.000 (1.89)`, `ood_quad = 0.000 (2.63)`, `zs_12x12 = 0.000 (3.71)`.
+  - **`VisionServoMLP` (`19.748 B`):** `id_clean = 0.500 (0.66)`, `id_noisy3 = 0.050 (1.37)`, `ood_quad = 0.017 (2.66)`, `zs_12x12 = 0.000 (3.59)`.
+- **Formale Verifikation (`9/9 PROVED`):** Vision `5/5` (`tier1_aig_const`) + Motor `thm2_gt_pos1` (`tier2_5_robdd`, `0.0028 s`), `thm3_lt_neg1` (`tier2_5_robdd`, `0.0025 s`), `thm4_eq_zero` (`tier1_aig_const`, `0.0000 s`), `thm5_lyapunov_contraction` (`tier2_bitparallel`, `0.0011 s`).
+- **Bare-Metal C99 & Verilog-2001:** Vision `2304 B` (`44.26 µs`, `0/24`), Motor `752 B` (`216.9 ns`, `0/48`), **kombiniert `2960 B` Flash**, **`40.98 µs/Frame`**, **`0/100` Bit-Abweichungen** (`gcc -Werror`).
+- Laufzeit: `18.06 s`. Grafik & GIF: [exp25_visual_servo_benchmark.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp25_visual_servo_benchmark.png) · [exp25_visual_servo_duel.gif](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp25_visual_servo_duel.gif) · Wiki: [12_End_to_End_Visual_Servoing.md](file:///C:/Users/thomas/Projekte/ProveNet/wiki/12_End_to_End_Visual_Servoing.md).
+
 
 
 

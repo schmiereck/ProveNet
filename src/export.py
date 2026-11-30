@@ -269,12 +269,12 @@ def export_to_c99(
         o_init_decl = ""
         reset_o_stmt = "            st->o[m][c] = 0u;"
 
-    shift_decls = (
-        "    const uint32_t sh = (uint32_t)(b & 0x0Fu);\n"
-        "    const uint32_t inv_sh = (16u - sh) & 0x0Fu;\n"
-        if needs_shift
-        else ""
-    )
+    needs_rot = bool(set(active_ops) & {"ROL", "ROR"})
+    shift_decls = ""
+    if needs_shift:
+        shift_decls = "    const uint32_t sh = (uint32_t)(b & 0x0Fu);\n"
+        if needs_rot:
+            shift_decls += "    const uint32_t inv_sh = (16u - sh) & 0x0Fu;\n"
     suppress_pc = "" if needs_jump_or_mod else "    (void)pc_cur;\n    (void)use_pc;\n"
 
     if coupling_mode == "modulative":
