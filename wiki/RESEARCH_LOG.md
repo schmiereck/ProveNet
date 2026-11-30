@@ -739,6 +739,32 @@ Test in [experiments/evolve_hierarchy.py](file:///C:/Users/thomas/Projekte/Prove
    - **Thm MIS-2 (`PROVED`, `tier1_aig_const`, `0.0000 s`):** Universelle Maximalität (`~N0 & ~N1 & ~N2 -> o=1`) über alle `16` Lanes ($2^{48}$ Zustände).
 - **Publikations-Visualisierungen & Live-GUI:** [exp20_np_scaling_pareto.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp20_np_scaling_pareto.png), [exp20_np_relaxation_curves.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp20_np_relaxation_curves.png), animiertes Max-Cut-Duell-GIF [exp20_maxcut_duel.gif](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp20_maxcut_duel.gif) sowie [src/graph_gui.py](file:///C:/Users/thomas/Projekte/ProveNet/src/graph_gui.py).
 
+---
+
+## 24. Experiment 21 — Architektur-Hebel: Layer-Tiefe (`L1..L3`), Bootstrap & Modulative Multi-ROMs (`study_architecture_levers.py`)
+
+**Motivation:** Beantwortung zweier grundlegender Designfragen: (1) Was passiert bei Erhöhung der vertikalen Layer-Zahl $L = 1 \to 2 \to 3$ (im Unterschied zu horizontalen Bit-Lanes in einem `uint16`-Wort)? (2) Was bewirkt ein **Bootstrap-Präfix** unter dem bisherigen Single-Top-ROM-Invarianten (`coupling_mode="opcode"`), und was leisten eigenständige **Multi-ROMs je Layer** (`coupling_mode="modulative"`, Modulwahl `L_{m+1}.o % num_mods`) sowohl bei Aufgabenleistung als auch bei der formalen AIG/ROBDD-Beweisbarkeit?
+
+**Implementierung:**
+- [src/stack.py](file:///C:/Users/thomas/Projekte/ProveNet/src/stack.py): `build_l2_bootstrap_prefix`, `build_l3_bootstrap_prefix`, `LayerStack(..., coupling_mode="opcode"|"modulative", layer_genomes=...)`.
+- [src/prove.py](file:///C:/Users/thomas/Projekte/ProveNet/src/prove.py): `unroll_stack_symbolic(..., coupling_mode=...)` erweitert um symbolische `o_cur[m+1] % num_mods`-Multiplexer und PC/MOD-Propagation pro Layer; Bit-exakte Übereinstimmung mit `LayerStack` über 6 Ticks in [tests/test_stack_modulative.py](file:///C:/Users/thomas/Projekte/ProveNet/tests/test_stack_modulative.py) verifiziert.
+- Evaluierungs-Budget (`POP_SIZE = 36`, `NUM_MODS = 2`, `MOD_LEN = 8`, Epsilon-Lexicase-Selektion): `sum2_eq` (`Gen=80, Batch=64, Test=400`), `tmaze_mem` (`Gen=80, Batch=24, Test=200`), `cartpole_full` & `cartpole_blind_vel` (`Gen=45, Batch=12, max_steps=100, ticks_per_step=5`, `Test60 x 300 Steps`). Gesamtlaufzeit aller 7 Architekturen inkl. Beweis-Audits: `1113.9 s`.
+
+| Architektur | $L$ | Kopplung | ROM | `sum2_eq` | `tmaze_mem` | `cartpole` ID / OOD | `blind_vel` ID / OOD | Mean | Thm 1 (`vars/gates`, Zeit) | `Origin0` |
+| :--- | ---: | :--- | ---: | ---: | ---: | :---: | :---: | ---: | :--- | :---: |
+| **`L1_op`** | 1 | `opcode` | `24 B` | **`0.6450`** | `0.5000` | **`0.7783` / `0.6140`** | `0.2620` / `0.1772` | `0.5053` | **`PROVED`** (`64/216`, `0.0186s`) | **`PROVED`** |
+| `L2_op_raw` | 2 | `opcode` | `24 B` | `0.5000` | `0.5000` | `0.0707` / `0.0792` | `0.1027` / `0.0969` | `0.2955` | `—` | `—` |
+| `L2_op_boot` | 2 | `opcode`+Boot | `24 B` | `0.4875` | `0.5000` | `0.1863` / `0.1582` | `0.2220` / `0.1693` | `0.3419` | **`PROVED`** (`64/107`, `0.0067s`) | **`PROVED`** |
+| `L3_op_raw` | 3 | `opcode` | `24 B` | `0.4900` | `0.5000` | `0.0707` / `0.0792` | `0.0707` / `0.0792` | `0.2850` | `—` | `—` |
+| `L3_op_boot` | 3 | `opcode`+Boot | `24 B` | `0.5075` | `0.5000` | `0.0707` / `0.0792` | `0.0707` / `0.0792` | `0.2893` | `REFUTED` (`64/93`, `0.0045s`) | `PROVED` |
+| `L2_mod` | 2 | `modulative` | `48 B` | `0.5375` | `0.5000` | `0.5886` / `0.2692` | `0.5050` / **`0.1858`** | `0.4529` | **`PROVED`** (`64/107`, `0.0043s`) | `REFUTED` |
+| **`L3_mod`** | 3 | `modulative` | `72 B` | `0.4800` | **`1.0000`** | `0.5886` / `0.2692` | **`0.5106`** / `0.1831` | **`0.5649`** | **`PROVED`** (`64/109`, `0.0057s`) | `REFUTED` |
+
+**Zentrale Schlussfolgerungen:**
+1. **Single-Top-ROM (`opcode`) verliert mit Tiefe $L>1$:** Ohne Bootstrap bleibt `L2_op_raw`/`L3_op_raw` im Reset-Deadlock (`0.0707` CartPole); selbst mit Bootstrap erreicht `L2_op_boot` nur `0.1863`, und `L3_op_boot` kollabiert am 2-Hop-Transport (`0.0707`, `Thm1=REFUTED`). Für rein reaktive Aufgaben bleibt flaches **`L1_op` (`24 B`)** überlegen (`0.6450` `sum2_eq`, `0.7783` / `0.6140` CartPole).
+2. **Modulative Multi-ROMs erschließen Gedächtnis & blinde Regelung:** `L2_mod` und `L3_mod` verdoppeln `cartpole_blind_vel` (`0.5050` / `0.5106` vs. `0.2620`), und **`L3_mod` (`72 B`) erreicht `1.0000` auf `tmaze_mem`** sowie den höchsten Gesamtdurchschnitt (`0.5649`).
+3. **Verifizierbarkeit bleibt intakt:** Beide Multi-ROMs bleiben für `Thm1` per `tier2_5_robdd` mit nur `107–109` AIG-Gattern in **`0.0043–0.0057 s`** beweisbar (`PROVED`). Visualisierung: [exp21_architecture_levers.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp21_architecture_levers.png) und Wiki-Seite [08_Architektur_Hebel_und_MultiROM.md](file:///C:/Users/thomas/Projekte/ProveNet/wiki/08_Architektur_Hebel_und_MultiROM.md).
+
 
 
 

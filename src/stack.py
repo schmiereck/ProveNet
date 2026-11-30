@@ -54,6 +54,42 @@ def build_harvester_genome(num_mods: int = 4, mod_len: int = 16) -> np.ndarray:
     return genome
 
 
+def build_l2_bootstrap_prefix(num_mods: int = 2, mod_len: int = 8) -> np.ndarray:
+    """Minimaler L2-Bootstrap (3 Befehle): synthetisiert 0x0018 = ROR(down, o) fuer L0."""
+    if mod_len < 3:
+        raise ValueError(f"L2 bootstrap requires mod_len >= 3, got {mod_len}")
+    g = np.zeros((num_mods, mod_len), dtype=np.uint16)
+    g[0, :3] = np.asarray(
+        [
+            encode_instruction(Op.SET_ONE),
+            encode_instruction(Op.SHR, Src.O, 1, Src.O, 1),
+            encode_instruction(Op.SHL, Src.O, 0, Src.O, 0),
+        ],
+        dtype=np.uint16,
+    )
+    return g
+
+
+def build_l3_bootstrap_prefix(num_mods: int = 2, mod_len: int = 8) -> np.ndarray:
+    """Minimaler L3-Bootstrap: L2 sendet 0xFFF9=SET_ONE und 0x0004=ADD(o,o) an L1."""
+    if mod_len < 7:
+        raise ValueError(f"L3 bootstrap requires mod_len >= 7, got {mod_len}")
+    g = np.zeros((num_mods, mod_len), dtype=np.uint16)
+    g[0, :7] = np.asarray(
+        [
+            encode_instruction(Op.SET_ONE),
+            encode_instruction(Op.SHR, Src.O, 1, Src.O, 1),
+            encode_instruction(Op.ADD, Src.O, 0, Src.O, 0),
+            encode_instruction(Op.OR, Src.O, 1, Src.O, 1),
+            encode_instruction(Op.SET_ONE),
+            encode_instruction(Op.ADD, Src.O, 0, Src.O, 0),
+            encode_instruction(Op.ADD, Src.O, 0, Src.O, 0),
+        ],
+        dtype=np.uint16,
+    )
+    return g
+
+
 class LayerStack:
     """Stapel aus K homogenen Zell-Ebenen über einer gemeinsamen Topologie.
 
@@ -76,6 +112,8 @@ class LayerStack:
         seed_positions: tuple[int, ...] | list[int] | None = None,
         shared_genome: np.ndarray | None = None,
         rng: np.random.Generator | None = None,
+        coupling_mode: str = "opcode",
+        layer_genomes: np.ndarray | None = None,
     ) -> None:
         if num_layers < 1:
             raise ValueError(f"num_layers must be >= 1, got {num_layers}")
@@ -87,6 +125,10 @@ class LayerStack:
             raise ValueError(
                 f"init_mode must be 'random', 'seeded', 'zero', or 'homogeneous', got {init_mode!r}"
             )
+        if coupling_mode not in ("opcode", "modulative"):
+            raise ValueError(
+                f"coupling_mode must be 'opcode' or 'modulative', got {coupling_mode!r}"
+            )
 
         self.topology = topology
         self.num_layers = int(num_layers)
@@ -95,6 +137,7 @@ class LayerStack:
         self.mod_len = int(mod_len)
         self.init_mode = init_mode
         self.rng = np.random.default_rng() if rng is None else rng
+        self.coupling_mode = coupling_mode
 
         n = topology.num_cells
         if init_mode in ("zero", "homogeneous"):
@@ -105,7 +148,39 @@ class LayerStack:
             )
         self.cond = np.zeros((self.num_layers, n), dtype=np.bool_)
 
-        if self.autonomous_top:
+        if self.coupling_mode == "modulative":
+            self.layer_pc: np.ndarray | None = np.zeros((self.num_layers, n), dtype=np.uint16)
+            self.layer_mod: np.ndarray | None = np.zeros((self.num_layers, n), dtype=np.uint16)
+            if layer_genomes is not None:
+                lg = np.asarray(layer_genomes, dtype=np.uint16) & np.uint16(0x0FFF)
+                if lg.shape == (self.num_layers, self.num_mods, self.mod_len):
+                    self.layer_memories: np.ndarray | None = np.broadcast_to(
+                        lg[:, None, :, :], (self.num_layers, n, self.num_mods, self.mod_len)
+                    ).copy()
+                elif lg.shape == (self.num_layers, n, self.num_mods, self.mod_len):
+                    self.layer_memories = lg.copy()
+                else:
+                    raise ValueError(
+                        f"layer_genomes shape mismatch for modulative mode: {lg.shape}"
+                    )
+            elif init_mode == "homogeneous":
+                one_lg = self.rng.integers(
+                    0, 4096, size=(self.num_layers, 1, self.num_mods, self.mod_len), dtype=np.uint16
+                )
+                self.layer_memories = np.broadcast_to(
+                    one_lg, (self.num_layers, n, self.num_mods, self.mod_len)
+                ).copy()
+            else:
+                self.layer_memories = self.rng.integers(
+                    0, 4096, size=(self.num_layers, n, self.num_mods, self.mod_len), dtype=np.uint16
+                )
+            self.pc = self.layer_pc[-1]
+            self.mod = self.layer_mod[-1]
+            self.memory = self.layer_memories[-1]
+        elif self.autonomous_top:
+            self.layer_pc = None
+            self.layer_mod = None
+            self.layer_memories = None
             self.pc: np.ndarray | None = np.zeros(n, dtype=np.uint16)
             self.mod: np.ndarray | None = np.zeros(n, dtype=np.uint16)
             if shared_genome is not None:
@@ -129,6 +204,9 @@ class LayerStack:
                     0, 4096, size=(n, self.num_mods, self.mod_len), dtype=np.uint16
                 )
         else:
+            self.layer_pc = None
+            self.layer_mod = None
+            self.layer_memories = None
             self.pc = None
             self.mod = None
             self.memory = None
@@ -211,10 +289,60 @@ class LayerStack:
         new_mod = mod_prev
 
         cell_idx = np.arange(n, dtype=np.intp)
+        new_layer_pc = self.layer_pc
+        new_layer_mod = self.layer_mod
+        if self.coupling_mode == "modulative":
+            assert self.layer_pc is not None and self.layer_mod is not None
+            new_layer_pc = self.layer_pc.copy()
+            new_layer_mod = self.layer_mod.copy()
 
         for m in range(self.num_layers):
             i_down = i_down_bottom if m == 0 else o_prev[m - 1]
             is_top = m == self.num_layers - 1
+
+            if self.coupling_mode == "modulative":
+                assert self.layer_memories is not None
+                assert self.layer_pc is not None and self.layer_mod is not None
+                assert new_layer_pc is not None and new_layer_mod is not None
+                if is_top:
+                    use_pc = self.autonomous_top
+                    pc_arg = self.layer_pc[m] if use_pc else None
+                    mod_arg = self.layer_mod[m] if use_pc else None
+                    if use_pc:
+                        i_up = self.layer_memories[m][cell_idx, mod_arg, pc_arg]
+                    elif top_i_up is not None:
+                        i_up = top_i_up
+                    else:
+                        i_up = np.zeros(n, dtype=np.uint16)
+                else:
+                    use_pc = True
+                    pc_arg = self.layer_pc[m]
+                    active_mod = (o_prev[m + 1] % np.uint16(self.num_mods)).astype(np.uint16)
+                    mod_arg = active_mod
+                    i_up = self.layer_memories[m][cell_idx, active_mod, pc_arg]
+
+                layer_o, layer_cond, layer_pc, layer_mod = step_layer(
+                    o=o_prev[m],
+                    cond=cond_prev[m],
+                    i_down=i_down,
+                    i_up=i_up,
+                    topology=self.topology,
+                    active_mask=active_mask,
+                    pc=pc_arg,
+                    mod=mod_arg,
+                    num_mods=self.num_mods,
+                    mod_len=self.mod_len,
+                )
+                new_o[m] = layer_o
+                new_cond[m] = layer_cond
+                if use_pc:
+                    assert layer_pc is not None and layer_mod is not None
+                    new_layer_pc[m] = layer_pc
+                    new_layer_mod[m] = layer_mod
+                    if is_top:
+                        new_pc = layer_pc
+                        new_mod = layer_mod
+                continue
 
             if not is_top:
                 i_up = o_prev[m + 1]
@@ -248,7 +376,13 @@ class LayerStack:
 
         self.o = new_o
         self.cond = new_cond
-        if self.autonomous_top:
+        if self.coupling_mode == "modulative":
+            self.layer_pc = new_layer_pc
+            self.layer_mod = new_layer_mod
+            assert new_layer_pc is not None and new_layer_mod is not None
+            self.pc = new_layer_pc[-1]
+            self.mod = new_layer_mod[-1]
+        elif self.autonomous_top:
             self.pc = new_pc
             self.mod = new_mod
 

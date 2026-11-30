@@ -404,17 +404,37 @@ def unroll_stack_symbolic(
     i_down_per_tick: Sequence[Sequence[BV16]],
     o_init_mode: str = "zero",
     o_init_concrete: np.ndarray | None = None,
+    coupling_mode: str = "opcode",
 ) -> SymbolicTrace:
     """Rollt einen LayerStack symbolisch über `ticks` Takte exakt aus."""
+    if coupling_mode not in ("opcode", "modulative"):
+        raise ValueError(f"coupling_mode must be 'opcode' or 'modulative', got {coupling_mode!r}")
     n = topology.num_cells
     g = np.asarray(genome, dtype=np.uint16) & np.uint16(0x0FFF)
-    if g.ndim == 2:
-        mem = np.broadcast_to(g[None, :, :], (n, g.shape[0], g.shape[1])).copy()
-    elif g.ndim == 3:
-        mem = g.copy()
+    if coupling_mode == "opcode":
+        if g.ndim == 2:
+            mem = np.broadcast_to(g[None, :, :], (n, g.shape[0], g.shape[1])).copy()
+        elif g.ndim == 3:
+            mem = g.copy()
+        else:
+            raise ValueError(f"Expected 2D or 3D genome, got {g.shape}")
+        layer_mems = [mem] * (max(0, num_layers - 1)) + [mem]
+        num_mods, mod_len = mem.shape[1], mem.shape[2]
     else:
-        raise ValueError(f"Expected 2D or 3D genome, got {g.shape}")
-    num_mods, mod_len = mem.shape[1], mem.shape[2]
+        if g.ndim == 3:
+            if g.shape[0] != num_layers:
+                raise ValueError(f"Expected {num_layers} layer ROMs, got {g.shape}")
+            layer_mems = [
+                np.broadcast_to(g[m][None, :, :], (n, g.shape[1], g.shape[2])).copy()
+                for m in range(num_layers)
+            ]
+        elif g.ndim == 4:
+            if g.shape[0] != num_layers or g.shape[1] != n:
+                raise ValueError(f"Expected ({num_layers}, {n}, M, L), got {g.shape}")
+            layer_mems = [g[m].copy() for m in range(num_layers)]
+        else:
+            raise ValueError(f"Expected 3D or 4D genome for modulative mode, got {g.shape}")
+        num_mods, mod_len = layer_mems[0].shape[1], layer_mems[0].shape[2]
 
     if o_init_concrete is not None:
         o_cur: list[list[BV16]] = [
@@ -433,21 +453,25 @@ def unroll_stack_symbolic(
         raise ValueError(f"o_init_mode must be 'zero' or 'symbolic', got {o_init_mode!r}")
 
     cond_cur: list[list[int]] = [[CONST_FALSE for _ in range(n)] for _ in range(num_layers)]
-    pc_states: list[dict[tuple[int, int], int]] = [{(0, 0): CONST_TRUE} for _ in range(n)]
+    pc_states_layers: list[list[dict[tuple[int, int], int]]] = [
+        [{(0, 0): CONST_TRUE} for _ in range(n)] for _ in range(num_layers)
+    ]
     nb_table = topology.neighbor_table_6
 
     for t in range(ticks):
         i_down_bottom = i_down_per_tick[t]
         o_nxt: list[list[BV16]] = []
         cond_nxt: list[list[int]] = []
-        pc_nxt = pc_states
+        pc_nxt_layers: list[list[dict[tuple[int, int], int]]] = [
+            [dict() for _ in range(n)] for _ in range(num_layers)
+        ]
 
         for m in range(num_layers):
             is_top = m == num_layers - 1
+            mem = layer_mems[m]
             layer_o: list[BV16] = []
             layer_c: list[int] = []
-            if is_top:
-                pc_nxt = [dict() for _ in range(n)]
+            pc_nxt = pc_nxt_layers[m]
 
             for c in range(n):
                 down_bv = i_down_bottom[c] if m == 0 else o_cur[m - 1][c]
@@ -455,7 +479,7 @@ def unroll_stack_symbolic(
                 o_c = o_cur[m][c]
                 c_c = cond_cur[m][c]
 
-                if not is_top:
+                if not is_top and coupling_mode == "opcode":
                     # Gesteuert durch L_{m+1}.o: hier muss i_up symbolisch (mux über Bits/konstant) wirken
                     up_bv = o_cur[m + 1][c]
                     up_const = _bv_to_const(up_bv)
@@ -471,7 +495,35 @@ def unroll_stack_symbolic(
                     layer_o.append(out_o)
                     layer_c.append(out_c)
                 else:
-                    smap = pc_states[c]
+                    if is_top:
+                        smap = pc_states_layers[m][c]
+                    else:
+                        up_bv = o_cur[m + 1][c]
+                        up_const = _bv_to_const(up_bv)
+                        if up_const is not None:
+                            mod_hits = {up_const % num_mods: CONST_TRUE}
+                        else:
+                            if (num_mods & (num_mods - 1)) != 0:
+                                raise NotImplementedError(
+                                    "Symbolic modulative coupling requires power-of-2 num_mods"
+                                )
+                            kbits = num_mods.bit_length() - 1
+                            mod_hits = {
+                                cm: (
+                                    mgr.bv_eq(up_bv[:kbits], mgr.bv_const(cm, kbits))
+                                    if kbits > 0
+                                    else CONST_TRUE
+                                )
+                                for cm in range(num_mods)
+                            }
+                        smap = {}
+                        for (_old_m, pc_i), pc_act in pc_states_layers[m][c].items():
+                            for cm, m_hit in mod_hits.items():
+                                comb = mgr.and_(pc_act, m_hit)
+                                if comb != CONST_FALSE:
+                                    key_cm = (cm, pc_i)
+                                    smap[key_cm] = mgr.or_(smap.get(key_cm, CONST_FALSE), comb)
+
                     if len(smap) == 1:
                         (mod_i, pc_i), act = next(iter(smap.items()))
                         assert act == CONST_TRUE
@@ -484,47 +536,48 @@ def unroll_stack_symbolic(
 
                         op = Op(word & 0x0F)
                         def_pc = (pc_i + 1) % mod_len
+                        def_mod = mod_i if is_top else 0
                         if op == Op.JUMP and c_c != CONST_FALSE:
                             a_const = _bv_to_const(a_bv)
                             if c_c == CONST_TRUE and a_const is not None:
                                 off = np.int16(np.uint16(a_const)).item()
-                                pc_nxt[c][(mod_i, (pc_i + off) % mod_len)] = CONST_TRUE
+                                pc_nxt[c][(def_mod, (pc_i + off) % mod_len)] = CONST_TRUE
                             elif a_const is not None:
                                 off = np.int16(np.uint16(a_const)).item()
-                                t_key = (mod_i, (pc_i + off) % mod_len)
-                                f_key = (mod_i, def_pc)
+                                t_key = (def_mod, (pc_i + off) % mod_len)
+                                f_key = (def_mod, def_pc)
                                 if t_key == f_key:
                                     pc_nxt[c][t_key] = CONST_TRUE
                                 else:
                                     pc_nxt[c][t_key] = c_c
                                     pc_nxt[c][f_key] = c_c ^ 1
                             else:
-                                pc_nxt[c][(mod_i, def_pc)] = c_c ^ 1
+                                pc_nxt[c][(def_mod, def_pc)] = c_c ^ 1
                                 for cand_p in range(mod_len):
-                                    # Alle möglichen Sprungziele nur falls nötig
                                     hit = _symbolic_jump_hit(mgr, a_bv, pc_i, mod_len, cand_p)
                                     act_hit = mgr.and_(c_c, hit)
                                     if act_hit != CONST_FALSE:
-                                        key = (mod_i, cand_p)
+                                        key = (def_mod, cand_p)
                                         pc_nxt[c][key] = mgr.or_(
                                             pc_nxt[c].get(key, CONST_FALSE), act_hit
                                         )
                         elif op == Op.MOD and c_c != CONST_FALSE:
                             a_const = _bv_to_const(a_bv)
                             if c_c == CONST_TRUE and a_const is not None:
-                                pc_nxt[c][(a_const % num_mods, 0)] = CONST_TRUE
+                                tk_m = (a_const % num_mods) if is_top else 0
+                                pc_nxt[c][(tk_m, 0)] = CONST_TRUE
                             elif a_const is not None:
-                                t_key = (a_const % num_mods, 0)
-                                f_key = (mod_i, def_pc)
+                                tk_m = (a_const % num_mods) if is_top else 0
+                                t_key = (tk_m, 0)
+                                f_key = (def_mod, def_pc)
                                 if t_key == f_key:
                                     pc_nxt[c][t_key] = CONST_TRUE
                                 else:
                                     pc_nxt[c][t_key] = c_c
                                     pc_nxt[c][f_key] = c_c ^ 1
                             else:
-                                pc_nxt[c][(mod_i, def_pc)] = c_c ^ 1
+                                pc_nxt[c][(def_mod, def_pc)] = c_c ^ 1
                                 for cand_m in range(num_mods):
-                                    # Exakte Bedingung a_bv % num_mods == cand_m (für Zweierpotenzen exakt auf unteren Bits)
                                     if num_mods & (num_mods - 1) == 0:
                                         kbits = num_mods.bit_length() - 1
                                         hit = mgr.bv_eq(a_bv[:kbits], mgr.bv_const(cand_m, kbits))
@@ -532,14 +585,13 @@ def unroll_stack_symbolic(
                                         raise NotImplementedError("Symbolic MOD requires power-of-2 num_mods")
                                     act_hit = mgr.and_(c_c, hit)
                                     if act_hit != CONST_FALSE:
-                                        key = (cand_m, 0)
+                                        key = (cand_m if is_top else 0, 0)
                                         pc_nxt[c][key] = mgr.or_(
                                             pc_nxt[c].get(key, CONST_FALSE), act_hit
                                         )
                         else:
-                            pc_nxt[c][(mod_i, def_pc)] = CONST_TRUE
+                            pc_nxt[c][(def_mod, def_pc)] = CONST_TRUE
                     else:
-                        # Mehrere aktive (mod, pc)-Zustände -> gruppiere nach Instruktion
                         word_acts: dict[int, int] = {}
                         for (mod_i, pc_i), act in smap.items():
                             w = int(mem[c, mod_i, pc_i])
@@ -564,11 +616,11 @@ def unroll_stack_symbolic(
                         layer_o.append(acc_o)
                         layer_c.append(acc_c)
 
-                        # Update next (mod, pc) Zustände
                         for (mod_i, pc_i), act in smap.items():
                             w = int(mem[c, mod_i, pc_i])
                             op = Op(w & 0x0F)
                             def_pc = (pc_i + 1) % mod_len
+                            def_mod = mod_i if is_top else 0
                             if op in (Op.JUMP, Op.MOD) and c_c != CONST_FALSE:
                                 _, _, a_bv = _apply_symbolic_instruction(
                                     mgr, w, o_c, c_c, down_bv, nbs
@@ -576,7 +628,7 @@ def unroll_stack_symbolic(
                                 a_const = _bv_to_const(a_bv)
                                 not_cond = mgr.and_(act, c_c ^ 1)
                                 if not_cond != CONST_FALSE:
-                                    fk = (mod_i, def_pc)
+                                    fk = (def_mod, def_pc)
                                     pc_nxt[c][fk] = mgr.or_(
                                         pc_nxt[c].get(fk, CONST_FALSE), not_cond
                                     )
@@ -585,9 +637,9 @@ def unroll_stack_symbolic(
                                     if a_const is not None:
                                         if op == Op.JUMP:
                                             off = np.int16(np.uint16(a_const)).item()
-                                            tk = (mod_i, (pc_i + off) % mod_len)
+                                            tk = (def_mod, (pc_i + off) % mod_len)
                                         else:
-                                            tk = (a_const % num_mods, 0)
+                                            tk = ((a_const % num_mods) if is_top else 0, 0)
                                         pc_nxt[c][tk] = mgr.or_(
                                             pc_nxt[c].get(tk, CONST_FALSE), yes_cond
                                         )
@@ -596,7 +648,7 @@ def unroll_stack_symbolic(
                                             hit = _symbolic_jump_hit(mgr, a_bv, pc_i, mod_len, cand_p)
                                             ah = mgr.and_(yes_cond, hit)
                                             if ah != CONST_FALSE:
-                                                tk = (mod_i, cand_p)
+                                                tk = (def_mod, cand_p)
                                                 pc_nxt[c][tk] = mgr.or_(
                                                     pc_nxt[c].get(tk, CONST_FALSE), ah
                                                 )
@@ -607,12 +659,12 @@ def unroll_stack_symbolic(
                                             hit = mgr.bv_eq(a_bv[:kbits], mgr.bv_const(cand_m, kbits))
                                             ah = mgr.and_(yes_cond, hit)
                                             if ah != CONST_FALSE:
-                                                tk = (cand_m, 0)
+                                                tk = (cand_m if is_top else 0, 0)
                                                 pc_nxt[c][tk] = mgr.or_(
                                                     pc_nxt[c].get(tk, CONST_FALSE), ah
                                                 )
                             else:
-                                fk = (mod_i, def_pc)
+                                fk = (def_mod, def_pc)
                                 pc_nxt[c][fk] = mgr.or_(
                                     pc_nxt[c].get(fk, CONST_FALSE), act
                                 )
@@ -622,10 +674,9 @@ def unroll_stack_symbolic(
 
         o_cur = o_nxt
         cond_cur = cond_nxt
-        if num_layers >= 1:
-            pc_states = pc_nxt
+        pc_states_layers = pc_nxt_layers
 
-    return SymbolicTrace(o_layers=o_cur, cond_layers=cond_cur, pc_states=pc_states)
+    return SymbolicTrace(o_layers=o_cur, cond_layers=cond_cur, pc_states=pc_states_layers[-1])
 
 
 def _symbolic_jump_hit(

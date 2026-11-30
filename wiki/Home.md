@@ -29,6 +29,7 @@ flowchart LR
 | **05** | [Track B: Zertifizierte Roboter-Steuerung (CartPole vs. NN)](05_Track_B_Roboter_Steuerung.md) | Exp. 18 | **`9.0 B` `L1_hom_cert`**: **`96 %` OOD-Survival** (`0.9005`) vs. Deep-MLP `4996 B` (`41 %`), formal **`PROVED` (`tier2_5_robdd`)** |
 | **06** | [Track A: Kompakte Bilderkennung & Skalierende Topologie](06_Track_A_Bilderkennung.md) | Exp. 19 | **`21.0 B` Wellen-ROM**: **`100 %` Zero-Shot `6×6 -> 10×10 -> 14×14`** vs. Deep-CNN (`53.0 %`), **`PROVED` (`tier1_aig_const`)** |
 | **07** | [Track C: Bit-Parallele NP-Graphen (`Max-Cut` & `MIS`)](07_Track_C_NP_Graphen.md) | Exp. 20 | **`6.0 B` `7-Way` Max-Cut (`0.8661` @ `N=160`)** > `PI-GNN 2.8 KB` (`0.7928`); **`3.0 B` `16-Way` MIS**, alle **`PROVED`** ($2^{21}$/$2^{48}$) |
+| **08** | [Architektur-Hebel: Layer-Tiefe `L1..L3`, Bootstrap & Multi-ROMs](08_Architektur_Hebel_und_MultiROM.md) | Exp. 21 | **Lanes vs. Layer**; `L1_op` beste Reaktivität (`0.6140` OOD); **`L3_mod` (`72 B` Multi-ROM) `100 %` `tmaze_mem` & `~2×` `blind_vel` (`PROVED` in `5.7 ms`)** |
 
 ---
 
@@ -38,4 +39,4 @@ flowchart LR
 - [DECISIONS.md](DECISIONS.md) — Verbindliche Implementierungsentscheidungen & Randfälle
 - [LAB_LOG.md](LAB_LOG.md) — Frühe Labor-Messreihen, horizontale Übernahme & CPU/RAM-Skalierungsbenchmark
 - [RESEARCH_ROADMAP.md](RESEARCH_ROADMAP.md) — Entflechtung der Forschungsrichtungen (Zell-Gehirn, Universen-Suche, Ökosystem)
-- [RESEARCH_LOG.md](RESEARCH_LOG.md) — Vollständiges, reproduzierbares Forschungs-Logbuch (**Experimente 1–19**)
+- [RESEARCH_LOG.md](RESEARCH_LOG.md) — Vollständiges, reproduzierbares Forschungs-Logbuch (**Experimente 1–21**)

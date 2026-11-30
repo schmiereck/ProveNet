@@ -28,6 +28,7 @@ Durch die **Single-Top-ROM-Invariante** (nur die oberste Ebene $L_{K-1}$ trägt 
 | **5. Track B: Zertifizierte Roboter-Steuerung** | [05 — Track B: Roboter-Steuerung](wiki/05_Track_B_Roboter_Steuerung.md) | Exp. 18 | `L1_hom_cert` (**`9.0 B`** aktiv): **`96 %` OOD-Survival** (`0.9005`) vs. Deep-MLP (`41 %`); `int16`-Bug in `0.0014 s` widerlegt, Fix formal **`PROVED`** |
 | **6. Track A: Bilderkennung & Pfad-Topologie** | [06 — Track A: Bilderkennung](wiki/06_Track_A_Bilderkennung.md) | Exp. 19 | `digits_8x8`: MLPs gewinnen (`85.0 %` OOD vs. `34.5 %` ProveNet); `topo_reach`: **`21.0 B`** Wellen-ROM skaliert **`100.0 %` (`6×6 -> 14×14`)** & ist **`PROVED`** |
 | **7. Track C: Bit-Parallele NP-Graphen** | [07 — Track C: NP-Graphen](wiki/07_Track_C_NP_Graphen.md) | Exp. 20 | `Max-Cut` **`6.0 B`** (`7-Way` SIMD): **`0.8661`** @ `N=160` > `PI-GNN 2756 B` (`0.7928`); `MIS` **`3.0 B`** (`16-Way`), **5 Theoreme `PROVED`** |
+| **8. Architektur-Hebel & Multi-ROMs** | [08 — Architektur-Hebel](wiki/08_Architektur_Hebel_und_MultiROM.md) | Exp. 21 | **Lanes vs. Layer**; `L1_op` beste Reaktivität (`0.6140` OOD); **`L3_mod` (`72 B` Multi-ROM) `100 %` `tmaze_mem` & `~2×` `blind_vel` (`PROVED` in `5.7 ms`)** |
 
 Weitere Basis-Dokumente: [SPEC.md](wiki/SPEC.md) · [DECISIONS.md](wiki/DECISIONS.md) · [LAB_LOG.md](wiki/LAB_LOG.md) · [RESEARCH_ROADMAP.md](wiki/RESEARCH_ROADMAP.md)
 
@@ -48,6 +49,7 @@ ProveNet/
 │   ├── 05_Track_B_Roboter_Steuerung.md
 │   ├── 06_Track_A_Bilderkennung.md
 │   ├── 07_Track_C_NP_Graphen.md
+│   ├── 08_Architektur_Hebel_und_MultiROM.md
 │   ├── images/                # Publikations-Plots, Kymographen & Duell-GIFs
 │   ├── SPEC.md / DECISIONS.md / LAB_LOG.md / RESEARCH_ROADMAP.md / RESEARCH_LOG.md
 ├── src/
@@ -70,9 +72,9 @@ ProveNet/
 │   ├── control_gui.py         # Interaktive Track-B CartPole-Duell-GUI
 │   ├── vision_gui.py          # Interaktive Track-A Vision- & Topologie-Wellen-GUI
 │   └── graph_gui.py           # Interaktive Track-C NP-Graphen-Relaxations-GUI
-├── tests/                     # Automatisierte Pytest-Suite (16 Testmodule, 64 Tests)
+├── tests/                     # Automatisierte Pytest-Suite (17 Testmodule, 67 Tests)
 └── experiments/               # Reproduzierbare Evolutions-, Sezier-, Beweis- & Plot-Skripte
-    ├── brains/                # Gespeicherte & geprunte JSON-Gehirne (Exp. 4–20)
+    ├── brains/                # Gespeicherte & geprunte JSON-Gehirne (Exp. 4–21)
     └── genomes/               # Physik-Genome (Exp. 1–3)
 ```
 
@@ -99,5 +101,7 @@ python -m venv --system-site-packages .venv
 .\.venv\Scripts\python.exe experiments/certify_and_plot_control.py # Exp. 18: Track B ROBDD-Zertifizierung & Plots
 .\.venv\Scripts\python.exe experiments/certify_and_plot_vision.py  # Exp. 19: Track A Zertifizierung & Plots
 .\.venv\Scripts\python.exe experiments/certify_and_plot_graph_np.py# Exp. 20: Track C Zertifizierung & Plots
+.\.venv\Scripts\python.exe experiments/study_architecture_levers.py # Exp. 21: L1..L3, Bootstrap & Multi-ROM
+.\.venv\Scripts\python.exe experiments/plot_architecture_levers.py  # Exp. 21: Architektur-Vergleichsgrafik
 .\.venv\Scripts\python.exe experiments/generate_wiki_visuals.py     # Wiki-Übersichtsgrafiken
 ```
