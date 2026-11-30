@@ -32,6 +32,7 @@ flowchart LR
 | **08** | [Architektur-Hebel: Layer-Tiefe `L1..L3`, Bootstrap & Multi-ROMs](08_Architektur_Hebel_und_MultiROM.md) | Exp. 21 | **Lanes vs. Layer**; `L1_op` beste Reaktivität (`0.6140` OOD); **`L3_mod` (`72 B` Multi-ROM) `100 %` `tmaze_mem` & `~2×` `blind_vel` (`PROVED` in `5.7 ms`)** |
 | **09** | [CEGIS & Multi-ROM-Sezierung: Beweisgeführte Synthese](09_CEGIS_und_MultiROM_Sezierung.md) | Exp. 22 | **CEGIS** durchbricht `MIS`-Skalenfalle (**`3.0 B` `PROVED @ Gen 44`**, `N=160: 0.3941`); `L2_mod` auf **`4.5 B`** geprunt; **`L3_mod`-Hierarchie** kausal bewiesen |
 | **10** | [Bare-Metal Hardware-Export: C99 & Verilog-2001](10_Hardware_Export_C_und_Verilog.md) | Exp. 23 | **`0/1000` Bit-Abweichungen** (`gcc -Werror`); **`cartpole_l1_cert` `592 B` Flash** (`9.1×` < Deep-MLP, **`260.8 ns`**) & Verilog mit `0 DSPs` |
+| **11** | [Track D: MDL-Kompression & Visueller Latent Space](11_Track_D_Kompression_und_Latent_Space.md) | Exp. 24 | **`7.5 B` ARX = `30.5 B` MDL (`67.0×` > `LZMA`)**; **`133.5 B` `L2_mod` Latent Encoder `100 %` OOD/`99 %` `12×12`** vs. CNN (`0 %` OOD), **`PROVED`** |
 
 ---
 
@@ -41,4 +42,4 @@ flowchart LR
 - [DECISIONS.md](DECISIONS.md) — Verbindliche Implementierungsentscheidungen & Randfälle
 - [LAB_LOG.md](LAB_LOG.md) — Frühe Labor-Messreihen, horizontale Übernahme & CPU/RAM-Skalierungsbenchmark
 - [RESEARCH_ROADMAP.md](RESEARCH_ROADMAP.md) — Entflechtung der Forschungsrichtungen (Zell-Gehirn, Universen-Suche, Ökosystem)
-- [RESEARCH_LOG.md](RESEARCH_LOG.md) — Vollständiges, reproduzierbares Forschungs-Logbuch (**Experimente 1–23**)
+- [RESEARCH_LOG.md](RESEARCH_LOG.md) — Vollständiges, reproduzierbares Forschungs-Logbuch (**Experimente 1–24**)

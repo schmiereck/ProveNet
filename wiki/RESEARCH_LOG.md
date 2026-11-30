@@ -806,6 +806,23 @@ Test in [experiments/evolve_hierarchy.py](file:///C:/Users/thomas/Projekte/Prove
 2. **Minimaler MCU-/FPGA-Footprint:** `cartpole_l1_cert` belegt als Objektdatei nur **`592 B`** (`9.1×` kleiner als `Deep-MLP` mit `5392 B`, bei NNs zuzüglich `libm`/`tanhf`), läuft **`3.8×` schneller** als `Deep-MLP` (`260.8 ns` vs. `986.7 ns`) und synthetisiert in Verilog-2001 mit **1 einzigen aktiven Opcode-Einheit (`4'd4: ADD`)** und **0 DSPs/FPUs**.
 - Exporte: [`exports/`](file:///C:/Users/thomas/Projekte/ProveNet/exports) · Visualisierung: [exp23_hw_export_benchmark.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp23_hw_export_benchmark.png) · Wiki: [10_Hardware_Export_C_und_Verilog.md](file:///C:/Users/thomas/Projekte/ProveNet/wiki/10_Hardware_Export_C_und_Verilog.md).
 
+---
+
+## 27. Experiment 24 — Track D: Algorithmische MDL-Kompression & Visueller Latent-Space-Encoder (`run_compression_and_latent.py`)
+
+**Motivation:** Umsetzung von **Track D (Kompression & Prädiktion)** in zwei Richtungen: (1) Verlustfreie Minimum Description Length (`Model_Bytes + zlib(Residuen)`) auf deterministischen Bitströmen vs. statistische Packer & MLPs, (2) semantische Kompression ganzer `8×8`/`12×12` Robotik-Kamerabilder in einen **16-Bit Latent Pose- & Klassen-Code `(r, c, Orientierung)`** über ein modulative-gesteuertes `L2_mod`-Zellnetz vs. `VisionPoseCNN` / `VisionPoseMLP`.
+
+### Teil 1 — MDL-Kompression (`Train 1024 -> Unseen Test 1024`, `Raw = 2044 B`)
+- **`arx_chaotic`** ($x_{t+1} = (\text{rol}_{16}(x_t, 1) + x_t) \oplus x_{t-1}$): `zlib = 2055.0 B`, `LZMA = 2104.0 B`, `MLP (3200 B) = 5255.0 B`, `ProveNet-Evo (4.5 B) = 1710.5 B (exact=0.027)`, **`ProveNet-Cert (7.5 B = 5W, PROVED tier1_aig_const) = 30.5 B (67.0×, exact=1.000)`**.
+- **`pendulum_traj`** (gedämpftes Pendel `int16`): `zlib = 1877.0 B`, `LZMA = 1852.0 B`, `Delta+zlib = 1416.0 B`, `MLP (260 B) = 1704.0 B`, **`ProveNet-Evo (6.0 B) = 1477.0 B (1.4×, MAE=109.7)`**.
+
+### Teil 2 — Visueller Semantik-Latent-Encoder (`Train 400 x 8x8 Q0/Q3 -> Test 200`)
+- **`ProveNet L2_mod_latent_cert` (`89W = 133.5 B`, `Thm-Lat-1` + `4× Thm-Lat-2 = PROVED` `tier1_aig_const`):** `ID Clean = 1.0000`, `3-px Iso-Noise = 1.0000`, `3-px Raw-Noise = 0.7950`, **`Unseen Quadrants Q1/Q2 (OOD) = 1.0000`**, **`Zero-Shot 12×12 = 0.9900`**.
+- **`VisionPoseCNN` (`12.632 B`, `Conv 3×3 + Flatten`):** `ID Clean = 1.0000`, `3-px Iso-Noise = 0.0100`, `OOD Q1/Q2 = 0.0000`, `12×12 = N/A`.
+- **`VisionPoseMLP` (`18.200 B`, `64->64->6`):** `ID Clean = 1.0000`, `3-px Iso-Noise = 0.1250`, `OOD Q1/Q2 = 0.0100`, `12×12 = N/A`.
+- **`ProveNet L1_hom_evo` (Orientierungsklasse):** `ID Clean = 0.4150`, `OOD = 0.2350`, `12×12 = 0.2600`.
+- Gesamtlaufzeit (`run_compression_and_latent.py`): **`128.1 s`**. Grafik & GIF: [exp24_compression_and_latent.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp24_compression_and_latent.png) · [exp24_latent_wave_demo.gif](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp24_latent_wave_demo.gif) · Wiki: [11_Track_D_Kompression_und_Latent_Space.md](file:///C:/Users/thomas/Projekte/ProveNet/wiki/11_Track_D_Kompression_und_Latent_Space.md).
+
 
 
 

@@ -31,6 +31,7 @@ Durch die **Single-Top-ROM-Invariante** (nur die oberste Ebene $L_{K-1}$ trägt 
 | **8. Architektur-Hebel & Multi-ROMs** | [08 — Architektur-Hebel](wiki/08_Architektur_Hebel_und_MultiROM.md) | Exp. 21 | **Lanes vs. Layer**; `L1_op` beste Reaktivität (`0.6140` OOD); **`L3_mod` (`72 B` Multi-ROM) `100 %` `tmaze_mem` & `~2×` `blind_vel` (`PROVED` in `5.7 ms`)** |
 | **9. CEGIS & Multi-ROM-Sezierung** | [09 — CEGIS & Sezierung](wiki/09_CEGIS_und_MultiROM_Sezierung.md) | Exp. 22 | **CEGIS** heilt `MIS`-Skalenfalle (**`3.0 B` `PROVED @ Gen 44`**, `N=160: 0.3941`); `L2_mod` auf **`4.5 B`** geprunt; **`L3_mod`-Hierarchie** kausal bewiesen |
 | **10. Hardware-Export (C99 & Verilog)** | [10 — C99 & Verilog Export](wiki/10_Hardware_Export_C_und_Verilog.md) | Exp. 23 | **`0/1000` Abweichungen** unter `gcc -Werror`; **`cartpole_l1_cert` `592 B` Flash** (`9.1×` < Deep-MLP, **`260.8 ns`**) & Verilog (`0 DSPs`) |
+| **11. Track D: MDL-Kompression & Latent Space** | [11 — Kompression & Latent](wiki/11_Track_D_Kompression_und_Latent_Space.md) | Exp. 24 | **`7.5 B` ARX = `67.0×` MDL** (`> LZMA`); **`133.5 B` `L2_mod` Kamera-Latent `100 %` OOD / `99 %` `12×12`** vs. CNN (`0 %`), **`PROVED`** |
 
 Weitere Basis-Dokumente: [SPEC.md](wiki/SPEC.md) · [DECISIONS.md](wiki/DECISIONS.md) · [LAB_LOG.md](wiki/LAB_LOG.md) · [RESEARCH_ROADMAP.md](wiki/RESEARCH_ROADMAP.md)
 
@@ -54,6 +55,7 @@ ProveNet/
 │   ├── 08_Architektur_Hebel_und_MultiROM.md
 │   ├── 09_CEGIS_und_MultiROM_Sezierung.md
 │   ├── 10_Hardware_Export_C_und_Verilog.md
+│   ├── 11_Track_D_Kompression_und_Latent_Space.md
 │   ├── images/                # Publikations-Plots, Kymographen & Duell-GIFs
 │   ├── SPEC.md / DECISIONS.md / LAB_LOG.md / RESEARCH_ROADMAP.md / RESEARCH_LOG.md
 ├── src/
@@ -74,14 +76,15 @@ ProveNet/
 │   ├── robot_control.py       # Track B: CartPole-Physik, LQR/MLP/RNN & Evolution
 │   ├── vision_tasks.py        # Track A: digits_8x8, topo_reach & NumPy-CNN/MLP-Backprop
 │   ├── graph_np.py            # Track C: 3-reg. Graphen, Max-Cut/MIS SIMD & PI-GNN
+│   ├── compression_tasks.py   # Track D: MDL-Kompression & Visueller Kamera-Latent-Encoder
 │   ├── gui.py                 # Observer-GUI für Ökosystem & Physik-Genome
 │   ├── control_gui.py         # Interaktive Track-B CartPole-Duell-GUI
 │   ├── vision_gui.py          # Interaktive Track-A Vision- & Topologie-Wellen-GUI
 │   └── graph_gui.py           # Interaktive Track-C NP-Graphen-Relaxations-GUI
 ├── exports/                   # Generierte C99-, Verilog-2001- & Testbench-Kernels (Exp. 23)
-├── tests/                     # Automatisierte Pytest-Suite (19 Testmodule, 75 Tests)
+├── tests/                     # Automatisierte Pytest-Suite (20 Testmodule, 79 Tests)
 └── experiments/               # Reproduzierbare Evolutions-, Sezier-, Beweis- & Plot-Skripte
-    ├── brains/                # Gespeicherte & geprunte JSON-Gehirne (Exp. 4–23)
+    ├── brains/                # Gespeicherte & geprunte JSON-Gehirne (Exp. 4–24)
     └── genomes/               # Physik-Genome (Exp. 1–3)
 ```
 
@@ -114,5 +117,7 @@ python -m venv --system-site-packages .venv
 .\.venv\Scripts\python.exe experiments/plot_cegis_and_dissect.py    # Exp. 22: CEGIS-/Sezier-Grafik
 .\.venv\Scripts\python.exe experiments/export_and_benchmark_hw.py  # Exp. 23: C99/Verilog Export & GCC-Bench
 .\.venv\Scripts\python.exe experiments/plot_hw_export.py           # Exp. 23: Hardware-Export-Grafik
+.\.venv\Scripts\python.exe experiments/run_compression_and_latent.py  # Exp. 24: Track D MDL & Latent
+.\.venv\Scripts\python.exe experiments/plot_compression_and_latent.py # Exp. 24: Track D Plot & GIF
 .\.venv\Scripts\python.exe experiments/generate_wiki_visuals.py     # Wiki-Übersichtsgrafiken
 ```
