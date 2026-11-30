@@ -34,13 +34,14 @@ flowchart LR
 | **10** | [Bare-Metal Hardware-Export: C99 & Verilog-2001](10_Hardware_Export_C_und_Verilog.md) | Exp. 23 | **`0/1000` Bit-Abweichungen** (`gcc -Werror`); **`cartpole_l1_cert` `592 B` Flash** (`9.1×` < Deep-MLP, **`260.8 ns`**) & Verilog mit `0 DSPs` |
 | **11** | [Track D: MDL-Kompression & Visueller Latent Space](11_Track_D_Kompression_und_Latent_Space.md) | Exp. 24 | **`7.5 B` ARX = `30.5 B` MDL (`67.0×` > `LZMA`)**; **`133.5 B` `L2_mod` Latent Encoder `100 %` OOD/`99 %` `12×12`** vs. CNN (`0 %` OOD), **`PROVED`** |
 | **12** | [End-to-End Visual Servoing (Kamera $\to$ Latent $\to$ Motor)](12_End_to_End_Visual_Servoing.md) | Exp. 25 | **`142.5 B` ROM (`9/9 PROVED`, inkl. Lyapunov)**; **`100 %` Capture in ID, Noise, OOD & `12×12`** vs. CNN/MLP (`0–2 %` OOD); **`2960 B` E2E C99** (`0/100` Fehler) |
+| **13** | [3D-FCC Topologie (`12` Nachbarn) & `14-Bit` ISA](13_3D_FCC_Topologie_und_14Bit_ISA.md) | Exp. 26 | **`FCCGrid3D` + `14-Bit` ISA**; **`45.5 B` 3D-Welle (`100 %` `4^3..8^3`)**; **`428.75 B` 3D Latent `100 %` OOD/`8^3` (`8/8 PROVED`)** vs. 3D-MLP (`1.9 %`); **`0/60` C99-Fehler** |
 
 ---
 
 ## Basis-Dokumentation & Roh-Logs
 
-- [SPEC.md](SPEC.md) — Formale Architektur-Spezifikation (Topologien, 12-Bit-ISA, Stacking, Realitäts-Ebene)
+- [SPEC.md](SPEC.md) — Formale Architektur-Spezifikation (Topologien, 12-/14-Bit-ISA, Stacking, Realitäts-Ebene)
 - [DECISIONS.md](DECISIONS.md) — Verbindliche Implementierungsentscheidungen & Randfälle
 - [LAB_LOG.md](LAB_LOG.md) — Frühe Labor-Messreihen, horizontale Übernahme & CPU/RAM-Skalierungsbenchmark
 - [RESEARCH_ROADMAP.md](RESEARCH_ROADMAP.md) — Entflechtung der Forschungsrichtungen (Zell-Gehirn, Universen-Suche, Ökosystem)
-- [RESEARCH_LOG.md](RESEARCH_LOG.md) — Vollständiges, reproduzierbares Forschungs-Logbuch (**Experimente 1–25**)
+- [RESEARCH_LOG.md](RESEARCH_LOG.md) — Vollständiges, reproduzierbares Forschungs-Logbuch (**Experimente 1–26**)

@@ -20,10 +20,16 @@ class Topology(ABC):
     num_neighbors: int
     neighbors: np.ndarray
     neighbor_table_6: np.ndarray
+    neighbor_table_12: np.ndarray
 
     def _build_neighbor_table_6(self) -> np.ndarray:
         """Erzeugt die 6-Spalten-Nachbartabelle via (src - 2) % num_neighbors."""
         slots = np.arange(6, dtype=np.int32) % self.num_neighbors
+        return np.ascontiguousarray(self.neighbors[:, slots], dtype=np.int32)
+
+    def _build_neighbor_table_12(self) -> np.ndarray:
+        """Erzeugt die 12-Spalten-Nachbartabelle für 14-Bit-ISA via (src - 2) % num_neighbors."""
+        slots = np.arange(12, dtype=np.int32) % self.num_neighbors
         return np.ascontiguousarray(self.neighbors[:, slots], dtype=np.int32)
 
 
@@ -42,6 +48,7 @@ class Ring1D(Topology):
         right = (idx + 1) % self.size
         self.neighbors = np.stack((left, right), axis=1)
         self.neighbor_table_6 = self._build_neighbor_table_6()
+        self.neighbor_table_12 = self._build_neighbor_table_12()
 
 
 class HexGrid2D(Topology):
@@ -94,9 +101,74 @@ class HexGrid2D(Topology):
 
         self.neighbors = np.stack(neighbor_cols, axis=1).astype(np.int32)
         self.neighbor_table_6 = self._build_neighbor_table_6()
+        self.neighbor_table_12 = self._build_neighbor_table_12()
 
 
 TriangularGrid2D = HexGrid2D
+
+
+class FCCGrid3D(Topology):
+    """3D-Kubisch-Flächenzentriertes Gitter (FCC, 12 direkte Nachbarn, periodischer 3D-Torus).
+
+    Enthält alle Gitterpunkte ``(x, y, z) in [0, nx) x [0, ny) x [0, nz)`` mit
+    ``(x + y + z) % 2 == 0``, sodass ``num_cells = (nx * ny * nz) // 2`` gilt.
+    Alle Dimensionen ``nx, ny, nz`` müssen gerade und ``>= 4`` sein, damit die
+    12 Nachbarn streng reziprok und kollisionsfrei sind.
+
+    Die 12 Nachbarn sind so geordnet, dass ``(k, (k + 6) % 12)`` stets exakt
+    entgegengesetzte 3D-Raumrichtungen bilden.
+    """
+
+    OFFSETS_12: tuple[tuple[int, int, int], ...] = (
+        (+1, +1, 0),   # N0  <-> N6
+        (+1, -1, 0),   # N1  <-> N7
+        (+1, 0, +1),   # N2  <-> N8
+        (+1, 0, -1),   # N3  <-> N9
+        (0, +1, +1),   # N4  <-> N10
+        (0, +1, -1),   # N5  <-> N11
+        (-1, -1, 0),   # N6  <-> N0
+        (-1, +1, 0),   # N7  <-> N1
+        (-1, 0, -1),   # N8  <-> N2
+        (-1, 0, +1),   # N9  <-> N3
+        (0, -1, -1),   # N10 <-> N4
+        (0, -1, +1),   # N11 <-> N5
+    )
+
+    def __init__(self, nx: int = 6, ny: int = 6, nz: int = 6) -> None:
+        if nx < 4 or ny < 4 or nz < 4 or (nx % 2 != 0) or (ny % 2 != 0) or (nz % 2 != 0):
+            raise ValueError(
+                "FCCGrid3D requires even dimensions >= 4 for periodic 12-neighbor symmetry, "
+                f"got ({nx}, {ny}, {nz})"
+            )
+        self.nx = int(nx)
+        self.ny = int(ny)
+        self.nz = int(nz)
+        coords_list: list[tuple[int, int, int]] = []
+        coord_to_idx: dict[tuple[int, int, int], int] = {}
+        for x in range(self.nx):
+            for y in range(self.ny):
+                for z in range(self.nz):
+                    if (x + y + z) % 2 == 0:
+                        idx = len(coords_list)
+                        coords_list.append((x, y, z))
+                        coord_to_idx[(x, y, z)] = idx
+
+        self.coords = np.asarray(coords_list, dtype=np.int32)
+        self.coord_to_idx = coord_to_idx
+        self.num_cells = len(coords_list)
+        self.num_neighbors = 12
+
+        nbrs = np.empty((self.num_cells, 12), dtype=np.int32)
+        for idx, (x, y, z) in enumerate(coords_list):
+            for k, (dx, dy, dz) in enumerate(self.OFFSETS_12):
+                nx_c = (x + dx) % self.nx
+                ny_c = (y + dy) % self.ny
+                nz_c = (z + dz) % self.nz
+                nbrs[idx, k] = coord_to_idx[(nx_c, ny_c, nz_c)]
+
+        self.neighbors = np.ascontiguousarray(nbrs, dtype=np.int32)
+        self.neighbor_table_6 = self._build_neighbor_table_6()
+        self.neighbor_table_12 = self._build_neighbor_table_12()
 
 
 class BatchedTopology(Topology):
@@ -125,3 +197,4 @@ class BatchedTopology(Topology):
             dtype=np.int32,
         )
         self.neighbor_table_6 = self._build_neighbor_table_6()
+        self.neighbor_table_12 = self._build_neighbor_table_12()

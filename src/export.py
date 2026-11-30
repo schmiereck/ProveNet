@@ -48,12 +48,19 @@ def _sanitize_c_ident(name: str) -> str:
 
 
 def _unpack_genome(
-    genome: np.ndarray, topology: Topology, num_layers: int, coupling_mode: str
+    genome: np.ndarray,
+    topology: Topology,
+    num_layers: int,
+    coupling_mode: str,
+    isa_bits: int = 12,
 ) -> tuple[np.ndarray, int, int, bool]:
     """Normalisiert Genom -> `(array, num_mods, mod_len, is_per_cell)`."""
+    if isa_bits not in (12, 14):
+        raise ValueError(f"isa_bits must be 12 or 14, got {isa_bits}")
     if coupling_mode not in ("opcode", "modulative"):
         raise ValueError(f"Unsupported coupling_mode {coupling_mode!r}")
-    g = np.asarray(genome, dtype=np.uint16) & np.uint16(0x0FFF)
+    mask = np.uint16(0x0FFF if isa_bits == 12 else 0x3FFF)
+    g = np.asarray(genome, dtype=np.uint16) & mask
     n_cells = topology.num_cells
 
     if coupling_mode == "opcode":
@@ -74,12 +81,16 @@ def _unpack_genome(
 
 
 def analyze_active_opcodes(
-    genome: np.ndarray, num_layers: int = 1, coupling_mode: str = "opcode"
+    genome: np.ndarray,
+    num_layers: int = 1,
+    coupling_mode: str = "opcode",
+    isa_bits: int = 12,
 ) -> list[str]:
     """Bestimmt die exakt benötigte Opcode-Menge (alle 16 bei dynamischem Multi-Layer-Opcode)."""
     if coupling_mode == "opcode" and num_layers > 1:
         return list(_ALL_OP_NAMES)
-    g = np.asarray(genome, dtype=np.uint16) & np.uint16(0x0FFF)
+    mask = np.uint16(0x0FFF if isa_bits == 12 else 0x3FFF)
+    g = np.asarray(genome, dtype=np.uint16) & mask
     active_ids = sorted({int(w) & 0x0F for w in g.ravel() if int(w) != 0})
     return [Op(op_i).name for op_i in active_ids]
 
@@ -89,13 +100,16 @@ def estimate_hardware_resources(
     topology: Topology,
     num_layers: int = 1,
     coupling_mode: str = "opcode",
+    isa_bits: int = 12,
 ) -> dict[str, Any]:
     """Berechnet exakte ROM-Bits, Flip-Flops, aktive Opcodes & geschätzte FPGA-LUT4s."""
     g_arr, num_mods, mod_len, is_per_cell = _unpack_genome(
-        genome, topology, num_layers, coupling_mode
+        genome, topology, num_layers, coupling_mode, isa_bits=isa_bits
     )
     active_words = int(np.count_nonzero(g_arr))
-    active_ops = analyze_active_opcodes(g_arr, num_layers=num_layers, coupling_mode=coupling_mode)
+    active_ops = analyze_active_opcodes(
+        g_arr, num_layers=num_layers, coupling_mode=coupling_mode, isa_bits=isa_bits
+    )
     n_cells = topology.num_cells
 
     pc_bits = max(1, (mod_len - 1).bit_length()) if mod_len > 1 else 0
@@ -108,10 +122,11 @@ def estimate_hardware_resources(
     flip_flops = ff_cells + ff_ctrl
 
     alu_luts_per_cell = max(16, sum(_OP_LUT_COST.get(op_n, 16) for op_n in active_ops))
-    # 8:1 16-bit MUX (src_a/src_b) + neg/decode overhead pro aktivem Zellkern
-    est_lut4_total = n_cells * num_layers * (alu_luts_per_cell + 64)
+    mux_overhead = 64 if isa_bits == 12 else 96
+    est_lut4_total = n_cells * num_layers * (alu_luts_per_cell + mux_overhead)
 
     return {
+        "isa_bits": int(isa_bits),
         "num_layers": int(num_layers),
         "num_cells": int(n_cells),
         "coupling_mode": coupling_mode,
@@ -119,8 +134,8 @@ def estimate_hardware_resources(
         "num_mods": int(num_mods),
         "mod_len": int(mod_len),
         "active_words": active_words,
-        "rom_bits_active": active_words * 12,
-        "rom_bytes_active": round(active_words * 1.5, 1),
+        "rom_bits_active": active_words * int(isa_bits),
+        "rom_bytes_active": round(active_words * (isa_bits / 8.0), 2),
         "flip_flops": int(flip_flops),
         "active_opcodes": active_ops,
         "uses_multiplier": False,
@@ -195,16 +210,22 @@ def export_to_c99(
     out_cell: int = 0,
     o_init: np.ndarray | None = None,
     certificate_summary: str = "",
+    isa_bits: int = 12,
 ) -> str:
     """Exportiert ein ProveNet-Gehirn in abhängigkeitsfreies C99 (integer-only, zero FPU/malloc)."""
     ident = _sanitize_c_ident(name)
     upper = ident.upper()
     g_arr, num_mods, mod_len, is_per_cell = _unpack_genome(
-        genome, topology, num_layers, coupling_mode
+        genome, topology, num_layers, coupling_mode, isa_bits=isa_bits
     )
     n_cells = topology.num_cells
-    nbrs = topology.neighbor_table_6
-    active_ops = analyze_active_opcodes(g_arr, num_layers=num_layers, coupling_mode=coupling_mode)
+    n_nbr = 6 if isa_bits == 12 else 12
+    n_chan = 8 if isa_bits == 12 else 16
+    nbrs = topology.neighbor_table_6 if isa_bits == 12 else topology.neighbor_table_12
+    hex_digits = 3 if isa_bits == 12 else 4
+    active_ops = analyze_active_opcodes(
+        g_arr, num_layers=num_layers, coupling_mode=coupling_mode, isa_bits=isa_bits
+    )
     needs_shift = bool(set(active_ops) & _SHIFT_OPS)
     needs_jump_or_mod = bool({"JUMP", "MOD"} & set(active_ops))
 
@@ -221,7 +242,7 @@ def export_to_c99(
         rom_blocks = []
         for l_i in range(num_layers):
             m_rows = ",\n        ".join(
-                "{" + ", ".join(f"0x{int(g_arr[l_i, m_i, p]):03X}u" for p in range(mod_len)) + "}"
+                "{" + ", ".join(f"0x{int(g_arr[l_i, m_i, p]):0{hex_digits}X}u" for p in range(mod_len)) + "}"
                 for m_i in range(num_mods)
             )
             rom_blocks.append("    {\n        " + m_rows + "\n    }")
@@ -234,7 +255,7 @@ def export_to_c99(
         c_blocks = []
         for c_i in range(n_cells):
             m_rows = ",\n        ".join(
-                "{" + ", ".join(f"0x{int(g_arr[c_i, m_i, p]):03X}u" for p in range(mod_len)) + "}"
+                "{" + ", ".join(f"0x{int(g_arr[c_i, m_i, p]):0{hex_digits}X}u" for p in range(mod_len)) + "}"
                 for m_i in range(num_mods)
             )
             c_blocks.append("    {\n        " + m_rows + "\n    }")
@@ -245,7 +266,7 @@ def export_to_c99(
         )
     else:
         m_rows = ",\n    ".join(
-            "{" + ", ".join(f"0x{int(g_arr[m_i, p]):03X}u" for p in range(mod_len)) + "}"
+            "{" + ", ".join(f"0x{int(g_arr[m_i, p]):0{hex_digits}X}u" for p in range(mod_len)) + "}"
             for m_i in range(num_mods)
         )
         rom_decl = (
@@ -313,8 +334,29 @@ def export_to_c99(
     cert_line = f"/* Certificate: {certificate_summary} */\n" if certificate_summary else ""
     active_ops_str = ", ".join(active_ops) if active_ops else "NOP"
 
+    if isa_bits == 12:
+        decode_block = (
+            "    const uint16_t w = instr & 0x0FFFu;\n"
+            "    const uint16_t op = w & 0x0Fu;\n"
+            "    const uint16_t src_a = (w >> 4u) & 0x07u;\n"
+            "    const uint16_t neg_a = (w >> 7u) & 0x01u;\n"
+            "    const uint16_t src_b = (w >> 8u) & 0x07u;\n"
+            "    const uint16_t neg_b = (w >> 11u) & 0x01u;"
+        )
+        extra_chans = ""
+    else:
+        decode_block = (
+            "    const uint16_t w = instr & 0x3FFFu;\n"
+            "    const uint16_t op = w & 0x0Fu;\n"
+            "    const uint16_t src_a = (w >> 4u) & 0x0Fu;\n"
+            "    const uint16_t neg_a = (w >> 8u) & 0x01u;\n"
+            "    const uint16_t src_b = (w >> 9u) & 0x0Fu;\n"
+            "    const uint16_t neg_b = (w >> 13u) & 0x01u;"
+        )
+        extra_chans = "    chans[14] = o_prev;\n    chans[15] = i_down;\n"
+
     return f"""/* Auto-generated by ProveNet src/export.py (C99 Integer-Only, Zero FPU / Zero Malloc) */
-/* Kernel: {ident} | Layers: {num_layers} | Mode: {coupling_mode} | Ticks: {ticks} | Active Opcodes: {active_ops_str} */
+/* Kernel: {ident} | ISA: {isa_bits}-bit | Layers: {num_layers} | Mode: {coupling_mode} | Ticks: {ticks} | Active Opcodes: {active_ops_str} */
 {cert_line}#include <stdint.h>
 
 #define {upper}_LAYERS   {num_layers}u
@@ -331,7 +373,7 @@ typedef struct {{
     uint16_t mod[{num_layers}][{n_cells}];
 }} {ident}_state_t;
 
-static const uint16_t {ident}_nbrs[{n_cells}][6] = {{
+static const uint16_t {ident}_nbrs[{n_cells}][{n_nbr}] = {{
     {nbr_rows}
 }};
 
@@ -352,19 +394,15 @@ static const uint16_t {ident}_nbrs[{n_cells}][6] = {{
     uint16_t *res_pc,
     uint16_t *res_mod
 ) {{
-    const uint16_t w = instr & 0x0FFFu;
-    const uint16_t op = w & 0x0Fu;
-    const uint16_t src_a = (w >> 4u) & 0x07u;
-    const uint16_t neg_a = (w >> 7u) & 0x01u;
-    const uint16_t src_b = (w >> 8u) & 0x07u;
-    const uint16_t neg_b = (w >> 11u) & 0x01u;
+{decode_block}
 
-    uint16_t chans[8];
+    uint16_t chans[{n_chan}];
     chans[0] = o_prev;
     chans[1] = i_down;
-    for (uint16_t nb = 0u; nb < 6u; ++nb) {{
+    for (uint16_t nb = 0u; nb < {n_nbr}u; ++nb) {{
         chans[2u + nb] = layer_o[{ident}_nbrs[cell_id][nb]];
     }}
+{extra_chans}
 
     uint16_t a = chans[src_a];
     uint16_t b = chans[src_b];
@@ -451,22 +489,28 @@ def export_to_verilog(
     coupling_mode: str = "opcode",
     out_cell: int = 0,
     certificate_summary: str = "",
+    isa_bits: int = 12,
 ) -> str:
     """Exportiert ein ProveNet-Gehirn in synthetisierbares Verilog-2001 (Zero Multiplier / Zero FPU)."""
     ident = _sanitize_c_ident(name)
     g_arr, num_mods, mod_len, is_per_cell = _unpack_genome(
-        genome, topology, num_layers, coupling_mode
+        genome, topology, num_layers, coupling_mode, isa_bits=isa_bits
     )
     n_cells = topology.num_cells
-    nbrs = topology.neighbor_table_6
-    active_ops = analyze_active_opcodes(g_arr, num_layers=num_layers, coupling_mode=coupling_mode)
+    n_nbr = 6 if isa_bits == 12 else 12
+    nbrs = topology.neighbor_table_6 if isa_bits == 12 else topology.neighbor_table_12
+    rom_msb = isa_bits - 1
+    hex_digits = 3 if isa_bits == 12 else 4
+    active_ops = analyze_active_opcodes(
+        g_arr, num_layers=num_layers, coupling_mode=coupling_mode, isa_bits=isa_bits
+    )
     op_set = set(active_ops)
 
     # Kombinatorische Nachbartabellen- & ROM-Lookup-Funktionen (Verilog-2001 kompatibel)
     nbr_cases = []
     for c_i in range(n_cells):
-        for nb_i in range(6):
-            idx_key = c_i * 6 + nb_i
+        for nb_i in range(n_nbr):
+            idx_key = c_i * n_nbr + nb_i
             nbr_cases.append(f"            {idx_key}: get_nbr_idx = {int(nbrs[c_i, nb_i])};")
     nbr_cases_str = "\n".join(nbr_cases)
 
@@ -478,7 +522,7 @@ def export_to_verilog(
                     w = int(g_arr[l_i, m_i, p_i])
                     if w != 0:
                         key = (l_i * num_mods + m_i) * mod_len + p_i
-                        rom_cases.append(f"            {key}: rom_lookup = 12'h{w:03X};")
+                        rom_cases.append(f"            {key}: rom_lookup = {isa_bits}'h{w:0{hex_digits}X};")
     elif is_per_cell:
         for c_i in range(n_cells):
             for m_i in range(num_mods):
@@ -486,14 +530,14 @@ def export_to_verilog(
                     w = int(g_arr[c_i, m_i, p_i])
                     if w != 0:
                         key = (c_i * num_mods + m_i) * mod_len + p_i
-                        rom_cases.append(f"            {key}: rom_lookup = 12'h{w:03X};")
+                        rom_cases.append(f"            {key}: rom_lookup = {isa_bits}'h{w:0{hex_digits}X};")
     else:
         for m_i in range(num_mods):
             for p_i in range(mod_len):
                 w = int(g_arr[m_i, p_i])
                 if w != 0:
                     key = m_i * mod_len + p_i
-                    rom_cases.append(f"            {key}: rom_lookup = 12'h{w:03X};")
+                    rom_cases.append(f"            {key}: rom_lookup = {isa_bits}'h{w:0{hex_digits}X};")
     rom_cases_str = "\n".join(rom_cases) if rom_cases else "            // all NOP"
 
     case_lines = []
@@ -553,7 +597,7 @@ def export_to_verilog(
         )
         rom_fetch_v = (
             f"v_mod_cur = mod_reg[m * {n_cells} + c];\n"
-            f"                v_instr = (m == {num_layers - 1}) ? rom_lookup({key_expr}) : o_reg[(m + 1) * {n_cells} + c][11:0];"
+            f"                v_instr = (m == {num_layers - 1}) ? rom_lookup({key_expr}) : o_reg[(m + 1) * {n_cells} + c][{rom_msb}:0];"
         )
         use_pc_cond = f"(m == {num_layers - 1})"
 
@@ -605,20 +649,20 @@ module {ident} (
         end
     endfunction
 
-    function [11:0] rom_lookup;
+    function [{rom_msb}:0] rom_lookup;
         input integer addr;
         begin
             case (addr)
 {rom_cases_str}
-                default: rom_lookup = 12'h000;
+                default: rom_lookup = {isa_bits}'h0;
             endcase
         end
     endfunction
 
     integer m, c, idx;
-    reg [11:0] v_instr;
+    reg [{rom_msb}:0] v_instr;
     reg [3:0]  v_op;
-    reg [2:0]  v_sa, v_sb;
+    reg [{2 if isa_bits == 12 else 3}:0]  v_sa, v_sb;
     reg        v_na, v_nb, v_cond, v_out_c;
     reg [15:0] v_down, v_a, v_b, v_out_o;
     reg [31:0] v_dbl;
@@ -632,20 +676,20 @@ module {ident} (
                 {rom_fetch_v}
 
                 v_op = v_instr[3:0];
-                v_sa = v_instr[6:4];
-                v_na = v_instr[7];
-                v_sb = v_instr[10:8];
-                v_nb = v_instr[11];
+                v_sa = {'v_instr[6:4]' if isa_bits == 12 else 'v_instr[7:4]'};
+                v_na = {'v_instr[7]' if isa_bits == 12 else 'v_instr[8]'};
+                v_sb = {'v_instr[10:8]' if isa_bits == 12 else 'v_instr[12:9]'};
+                v_nb = {'v_instr[11]' if isa_bits == 12 else 'v_instr[13]'};
 
                 case (v_sa)
-                    3'd0: v_a = o_reg[idx];
-                    3'd1: v_a = v_down;
-                    default: v_a = o_reg[m * CELLS + get_nbr_idx(c * 6 + (v_sa - 2))];
+                    {3 if isa_bits == 12 else 4}'d0: v_a = o_reg[idx];
+                    {3 if isa_bits == 12 else 4}'d1: v_a = v_down;
+                    {"" if isa_bits == 12 else "4'd14: v_a = o_reg[idx];\n                    4'd15: v_a = v_down;\n                    "}default: v_a = o_reg[m * CELLS + get_nbr_idx(c * {n_nbr} + (v_sa - 2))];
                 endcase
                 case (v_sb)
-                    3'd0: v_b = o_reg[idx];
-                    3'd1: v_b = v_down;
-                    default: v_b = o_reg[m * CELLS + get_nbr_idx(c * 6 + (v_sb - 2))];
+                    {3 if isa_bits == 12 else 4}'d0: v_b = o_reg[idx];
+                    {3 if isa_bits == 12 else 4}'d1: v_b = v_down;
+                    {"" if isa_bits == 12 else "4'd14: v_b = o_reg[idx];\n                    4'd15: v_b = v_down;\n                    "}default: v_b = o_reg[m * CELLS + get_nbr_idx(c * {n_nbr} + (v_sb - 2))];
                 endcase
                 if (v_na) v_a = ~v_a;
                 if (v_nb) v_b = ~v_b;
@@ -803,9 +847,10 @@ def _compute_python_reference_l0(
     ticks: int,
     stateful: bool,
     o_init: np.ndarray | None,
+    isa_bits: int = 12,
 ) -> np.ndarray:
     g_arr, num_mods, mod_len, is_per_cell = _unpack_genome(
-        genome, topology, num_layers, coupling_mode
+        genome, topology, num_layers, coupling_mode, isa_bits=isa_bits
     )
     n_cells = topology.num_cells
     kwargs: dict[str, Any] = {
@@ -816,6 +861,7 @@ def _compute_python_reference_l0(
         "mod_len": mod_len,
         "init_mode": "zero",
         "coupling_mode": coupling_mode,
+        "isa_bits": isa_bits,
     }
     if coupling_mode == "modulative":
         kwargs["layer_genomes"] = g_arr
@@ -867,13 +913,14 @@ def compile_and_verify_c99(
     o_init: np.ndarray | None = None,
     bench_iters: int = 200_000,
     out_dir: Path | None = None,
+    isa_bits: int = 12,
 ) -> dict[str, Any]:
     """Kompiliert C99-Code via GCC, prüft Bit-Exaktheit gegen `LayerStack` & misst Inferenzzeit."""
     ident = _sanitize_c_ident(name)
     n_cells = topology.num_cells
     n_vec = int(test_inputs.shape[0])
     py_ref = _compute_python_reference_l0(
-        genome, topology, test_inputs, num_layers, coupling_mode, ticks, stateful, o_init
+        genome, topology, test_inputs, num_layers, coupling_mode, ticks, stateful, o_init, isa_bits=isa_bits
     )
 
     in_rows = ",\n    ".join(

@@ -336,16 +336,28 @@ def _apply_symbolic_instruction(
     cond_cur: int,
     down_bv: BV16,
     neighbor_bvs: Sequence[BV16],
+    isa_bits: int = 12,
 ) -> tuple[BV16, int, BV16]:
-    """Wendet eine konkrete 12-Bit-Instruktion symbolisch an und gibt (o', cond', a_bv) zurück."""
-    w = int(instr_word) & 0x0FFF
-    op = Op(w & 0x0F)
-    src_a = (w >> 4) & 0x07
-    neg_a = bool((w >> 7) & 0x01)
-    src_b = (w >> 8) & 0x07
-    neg_b = bool((w >> 11) & 0x01)
+    """Wendet eine konkrete 12- oder 14-Bit-Instruktion symbolisch an und gibt (o', cond', a_bv) zurück."""
+    if isa_bits == 12:
+        w = int(instr_word) & 0x0FFF
+        op = Op(w & 0x0F)
+        src_a = (w >> 4) & 0x07
+        neg_a = bool((w >> 7) & 0x01)
+        src_b = (w >> 8) & 0x07
+        neg_b = bool((w >> 11) & 0x01)
+        chans = (o_cur, down_bv, *neighbor_bvs)
+    elif isa_bits == 14:
+        w = int(instr_word) & 0x3FFF
+        op = Op(w & 0x0F)
+        src_a = (w >> 4) & 0x0F
+        neg_a = bool((w >> 8) & 0x01)
+        src_b = (w >> 9) & 0x0F
+        neg_b = bool((w >> 13) & 0x01)
+        chans = (o_cur, down_bv, *neighbor_bvs, o_cur, down_bv)
+    else:
+        raise ValueError(f"isa_bits must be 12 or 14, got {isa_bits}")
 
-    chans = (o_cur, down_bv, *neighbor_bvs)
     a_bv = chans[src_a]
     b_bv = chans[src_b]
     if neg_a:
@@ -405,12 +417,16 @@ def unroll_stack_symbolic(
     o_init_mode: str = "zero",
     o_init_concrete: np.ndarray | None = None,
     coupling_mode: str = "opcode",
+    isa_bits: int = 12,
 ) -> SymbolicTrace:
     """Rollt einen LayerStack symbolisch über `ticks` Takte exakt aus."""
+    if isa_bits not in (12, 14):
+        raise ValueError(f"isa_bits must be 12 or 14, got {isa_bits}")
     if coupling_mode not in ("opcode", "modulative"):
         raise ValueError(f"coupling_mode must be 'opcode' or 'modulative', got {coupling_mode!r}")
     n = topology.num_cells
-    g = np.asarray(genome, dtype=np.uint16) & np.uint16(0x0FFF)
+    mask = np.uint16(0x0FFF if isa_bits == 12 else 0x3FFF)
+    g = np.asarray(genome, dtype=np.uint16) & mask
     if coupling_mode == "opcode":
         if g.ndim == 2:
             mem = np.broadcast_to(g[None, :, :], (n, g.shape[0], g.shape[1])).copy()
@@ -456,7 +472,8 @@ def unroll_stack_symbolic(
     pc_states_layers: list[list[dict[tuple[int, int], int]]] = [
         [{(0, 0): CONST_TRUE} for _ in range(n)] for _ in range(num_layers)
     ]
-    nb_table = topology.neighbor_table_6
+    nb_table = topology.neighbor_table_6 if isa_bits == 12 else topology.neighbor_table_12
+    n_nbr = 6 if isa_bits == 12 else 12
 
     for t in range(ticks):
         i_down_bottom = i_down_per_tick[t]
@@ -475,7 +492,7 @@ def unroll_stack_symbolic(
 
             for c in range(n):
                 down_bv = i_down_bottom[c] if m == 0 else o_cur[m - 1][c]
-                nbs = [o_cur[m][int(nb_table[c, k])] for k in range(6)]
+                nbs = [o_cur[m][int(nb_table[c, k])] for k in range(n_nbr)]
                 o_c = o_cur[m][c]
                 c_c = cond_cur[m][c]
 
@@ -485,12 +502,12 @@ def unroll_stack_symbolic(
                     up_const = _bv_to_const(up_bv)
                     if up_const is not None:
                         out_o, out_c, _ = _apply_symbolic_instruction(
-                            mgr, up_const, o_c, c_c, down_bv, nbs
+                            mgr, up_const, o_c, c_c, down_bv, nbs, isa_bits=isa_bits
                         )
                     else:
                         # Generischer symbolischer Befehlswort-Decoder für dynamische L1->L0-Kompilierung
                         out_o, out_c = _apply_symbolic_opcode_word(
-                            mgr, up_bv, o_c, c_c, down_bv, nbs
+                            mgr, up_bv, o_c, c_c, down_bv, nbs, isa_bits=isa_bits
                         )
                     layer_o.append(out_o)
                     layer_c.append(out_c)
@@ -529,7 +546,7 @@ def unroll_stack_symbolic(
                         assert act == CONST_TRUE
                         word = int(mem[c, mod_i, pc_i])
                         out_o, out_c, a_bv = _apply_symbolic_instruction(
-                            mgr, word, o_c, c_c, down_bv, nbs
+                            mgr, word, o_c, c_c, down_bv, nbs, isa_bits=isa_bits
                         )
                         layer_o.append(out_o)
                         layer_c.append(out_c)
@@ -602,7 +619,7 @@ def unroll_stack_symbolic(
                         first = True
                         for w, w_act in word_acts.items():
                             oo, cc, _ = _apply_symbolic_instruction(
-                                mgr, w, o_c, c_c, down_bv, nbs
+                                mgr, w, o_c, c_c, down_bv, nbs, isa_bits=isa_bits
                             )
                             if first:
                                 acc_o = oo
@@ -623,7 +640,7 @@ def unroll_stack_symbolic(
                             def_mod = mod_i if is_top else 0
                             if op in (Op.JUMP, Op.MOD) and c_c != CONST_FALSE:
                                 _, _, a_bv = _apply_symbolic_instruction(
-                                    mgr, w, o_c, c_c, down_bv, nbs
+                                    mgr, w, o_c, c_c, down_bv, nbs, isa_bits=isa_bits
                                 )
                                 a_const = _bv_to_const(a_bv)
                                 not_cond = mgr.and_(act, c_c ^ 1)
@@ -696,6 +713,12 @@ def _bv_mux_8(mgr: AIGManager, sel3: tuple[int, ...], items: Sequence[BV16]) -> 
     return mgr.bv_mux(s2, l1[1], l1[0])
 
 
+def _bv_mux_16(mgr: AIGManager, sel4: tuple[int, ...], items: Sequence[BV16]) -> BV16:
+    lo = _bv_mux_8(mgr, sel4[:3], items[:8])
+    hi = _bv_mux_8(mgr, sel4[:3], items[8:16])
+    return mgr.bv_mux(sel4[3], hi, lo)
+
+
 def _apply_symbolic_opcode_word(
     mgr: AIGManager,
     up_bv: BV16,
@@ -703,13 +726,21 @@ def _apply_symbolic_opcode_word(
     cond_cur: int,
     down_bv: BV16,
     neighbor_bvs: Sequence[BV16],
+    isa_bits: int = 12,
 ) -> tuple[BV16, int]:
-    """Vollständig symbolische ALU-Dekodierung eines 12-Bit-Steuerworts L_{m+1}.o."""
-    chans = (o_cur, down_bv, *neighbor_bvs)
-    raw_a = _bv_mux_8(mgr, up_bv[4:7], chans)
-    raw_b = _bv_mux_8(mgr, up_bv[8:11], chans)
-    a_bv = mgr.bv_mux(up_bv[7], mgr.bv_not(raw_a), raw_a)
-    b_bv = mgr.bv_mux(up_bv[11], mgr.bv_not(raw_b), raw_b)
+    """Vollständig symbolische ALU-Dekodierung eines 12-/14-Bit-Steuerworts L_{m+1}.o."""
+    if isa_bits == 12:
+        chans = (o_cur, down_bv, *neighbor_bvs)
+        raw_a = _bv_mux_8(mgr, up_bv[4:7], chans)
+        raw_b = _bv_mux_8(mgr, up_bv[8:11], chans)
+        a_bv = mgr.bv_mux(up_bv[7], mgr.bv_not(raw_a), raw_a)
+        b_bv = mgr.bv_mux(up_bv[11], mgr.bv_not(raw_b), raw_b)
+    else:
+        chans = (o_cur, down_bv, *neighbor_bvs, o_cur, down_bv)
+        raw_a = _bv_mux_16(mgr, up_bv[4:8], chans)
+        raw_b = _bv_mux_16(mgr, up_bv[9:13], chans)
+        a_bv = mgr.bv_mux(up_bv[8], mgr.bv_not(raw_a), raw_a)
+        b_bv = mgr.bv_mux(up_bv[13], mgr.bv_not(raw_b), raw_b)
 
     op4 = up_bv[0:4]
     op_eq = [mgr.bv_eq(op4, mgr.bv_const(k, 4)) for k in range(16)]

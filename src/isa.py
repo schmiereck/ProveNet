@@ -28,7 +28,7 @@ class Op(IntEnum):
 
 
 class Src(IntEnum):
-    """3-Bit Quell-Selektoren für SRC_A und SRC_B."""
+    """3-Bit Quell-Selektoren für SRC_A und SRC_B (12-Bit-ISA)."""
 
     O = 0
     DOWN = 1
@@ -38,6 +38,25 @@ class Src(IntEnum):
     N3 = 5
     N4 = 6
     N5 = 7
+
+
+class Src14(IntEnum):
+    """4-Bit Quell-Selektoren für SRC_A und SRC_B (14-Bit-ISA mit 12 Nachbarn, e.g. 3D-FCC)."""
+
+    O = 0
+    DOWN = 1
+    N0 = 2
+    N1 = 3
+    N2 = 4
+    N3 = 5
+    N4 = 6
+    N5 = 7
+    N6 = 8
+    N7 = 9
+    N8 = 10
+    N9 = 11
+    N10 = 12
+    N11 = 13
 
 
 def encode_instruction(
@@ -54,6 +73,24 @@ def encode_instruction(
         | ((1 if neg_a else 0) << 7)
         | ((int(src_b) & 0x07) << 8)
         | ((1 if neg_b else 0) << 11)
+    )
+    return np.uint16(word)
+
+
+def encode_instruction_14(
+    op: int,
+    src_a: int = 0,
+    neg_a: int = 0,
+    src_b: int = 0,
+    neg_b: int = 0,
+) -> np.uint16:
+    """Packt ein 14-Bit-Befehlswort (4-Bit src_a/src_b für 12 Nachbarn) in ein uint16."""
+    word = (
+        (int(op) & 0x0F)
+        | ((int(src_a) & 0x0F) << 4)
+        | ((1 if neg_a else 0) << 8)
+        | ((int(src_b) & 0x0F) << 9)
+        | ((1 if neg_b else 0) << 13)
     )
     return np.uint16(word)
 
@@ -75,7 +112,26 @@ def decode_instructions(
     return op, src_a, neg_a, src_b, neg_b
 
 
+def decode_instructions_14(
+    raw: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Dekodiert die unteren 14 Bit eines uint16-Arrays (3D-FCC / 12 Nachbarn)."""
+    instr = np.asarray(raw, dtype=np.uint16) & np.uint16(0x3FFF)
+    op = instr & np.uint16(0x000F)
+    src_a = (instr >> np.uint16(4)) & np.uint16(0x000F)
+    neg_a = ((instr >> np.uint16(8)) & np.uint16(0x0001)) != 0
+    src_b = (instr >> np.uint16(9)) & np.uint16(0x000F)
+    neg_b = ((instr >> np.uint16(13)) & np.uint16(0x0001)) != 0
+    return op, src_a, neg_a, src_b, neg_b
+
+
 _SRC_NAMES: tuple[str, ...] = ("o", "down", "N0", "N1", "N2", "N3", "N4", "N5")
+_SRC_NAMES_14: tuple[str, ...] = (
+    "o", "down",
+    "N0", "N1", "N2", "N3", "N4", "N5",
+    "N6", "N7", "N8", "N9", "N10", "N11",
+    "o", "down",
+)
 _ZERO_ARG_OPS = {Op.NOP, Op.SET_ONE}
 _ONE_ARG_OPS = {Op.COND_NZ, Op.JUMP, Op.MOD}
 
@@ -98,6 +154,24 @@ def disassemble_instruction(word: int) -> str:
     return f"{op.name}({arg_a}, {arg_b})"
 
 
+def disassemble_instruction_14(word: int) -> str:
+    """Dekodiert ein einzelnes 14-Bit-Befehlswort in lesbaren Assembler-Text."""
+    instr = int(word) & 0x3FFF
+    op = Op(instr & 0x0F)
+    src_a = (instr >> 4) & 0x0F
+    neg_a = bool((instr >> 8) & 0x01)
+    src_b = (instr >> 9) & 0x0F
+    neg_b = bool((instr >> 13) & 0x01)
+
+    if op in _ZERO_ARG_OPS:
+        return op.name
+    arg_a = f"{'~' if neg_a else ''}{_SRC_NAMES_14[src_a]}"
+    if op in _ONE_ARG_OPS:
+        return f"{op.name}({arg_a})"
+    arg_b = f"{'~' if neg_b else ''}{_SRC_NAMES_14[src_b]}"
+    return f"{op.name}({arg_a}, {arg_b})"
+
+
 def step_layer(
     o: np.ndarray,
     cond: np.ndarray,
@@ -109,6 +183,7 @@ def step_layer(
     mod: np.ndarray | None = None,
     num_mods: int = 1,
     mod_len: int = 1,
+    isa_bits: int = 12,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray | None, np.ndarray | None]:
     """Führt einen synchronen, double-buffered Takt auf einer Zell-Ebene aus.
 
@@ -116,6 +191,8 @@ def step_layer(
     Zeitpunkt t und schreiben in neue Ausgabepuffer für t + 1. Inaktive Zellen
     behalten ihren bisherigen Zustand bei.
     """
+    if isa_bits not in (12, 14):
+        raise ValueError(f"isa_bits must be 12 or 14, got {isa_bits}")
     n = topology.num_cells
     has_pc = pc is not None and mod is not None
     if has_pc and (num_mods < 1 or mod_len < 1):
@@ -138,13 +215,20 @@ def step_layer(
 
     o_act = o[idx]
     cond_act = cond[idx]
-    op, src_a, neg_a, src_b, neg_b = decode_instructions(i_up[idx])
-
-    # 8-Kanal-Matrix für aktive Zellen: 0=o, 1=i_down, 2..7=N0..N5
-    channels = np.empty((idx.size, 8), dtype=np.uint16)
-    channels[:, 0] = o_act
-    channels[:, 1] = i_down[idx]
-    channels[:, 2:8] = o[topology.neighbor_table_6[idx]]
+    if isa_bits == 12:
+        op, src_a, neg_a, src_b, neg_b = decode_instructions(i_up[idx])
+        channels = np.empty((idx.size, 8), dtype=np.uint16)
+        channels[:, 0] = o_act
+        channels[:, 1] = i_down[idx]
+        channels[:, 2:8] = o[topology.neighbor_table_6[idx]]
+    else:
+        op, src_a, neg_a, src_b, neg_b = decode_instructions_14(i_up[idx])
+        channels = np.empty((idx.size, 16), dtype=np.uint16)
+        channels[:, 0] = o_act
+        channels[:, 1] = i_down[idx]
+        channels[:, 2:14] = o[topology.neighbor_table_12[idx]]
+        channels[:, 14] = o_act
+        channels[:, 15] = channels[:, 1]
 
     rows = np.arange(idx.size, dtype=np.intp)
     a = channels[rows, src_a]

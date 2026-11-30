@@ -114,7 +114,10 @@ class LayerStack:
         rng: np.random.Generator | None = None,
         coupling_mode: str = "opcode",
         layer_genomes: np.ndarray | None = None,
+        isa_bits: int = 12,
     ) -> None:
+        if isa_bits not in (12, 14):
+            raise ValueError(f"isa_bits must be 12 or 14, got {isa_bits}")
         if num_layers < 1:
             raise ValueError(f"num_layers must be >= 1, got {num_layers}")
         if num_mods < 1 or mod_len < 1:
@@ -138,6 +141,9 @@ class LayerStack:
         self.init_mode = init_mode
         self.rng = np.random.default_rng() if rng is None else rng
         self.coupling_mode = coupling_mode
+        self.isa_bits = int(isa_bits)
+        self.instr_mask = np.uint16(0x0FFF if self.isa_bits == 12 else 0x3FFF)
+        self.instr_space = 1 << self.isa_bits
 
         n = topology.num_cells
         if init_mode in ("zero", "homogeneous"):
@@ -152,7 +158,7 @@ class LayerStack:
             self.layer_pc: np.ndarray | None = np.zeros((self.num_layers, n), dtype=np.uint16)
             self.layer_mod: np.ndarray | None = np.zeros((self.num_layers, n), dtype=np.uint16)
             if layer_genomes is not None:
-                lg = np.asarray(layer_genomes, dtype=np.uint16) & np.uint16(0x0FFF)
+                lg = np.asarray(layer_genomes, dtype=np.uint16) & self.instr_mask
                 if lg.shape == (self.num_layers, self.num_mods, self.mod_len):
                     self.layer_memories: np.ndarray | None = np.broadcast_to(
                         lg[:, None, :, :], (self.num_layers, n, self.num_mods, self.mod_len)
@@ -165,14 +171,14 @@ class LayerStack:
                     )
             elif init_mode == "homogeneous":
                 one_lg = self.rng.integers(
-                    0, 4096, size=(self.num_layers, 1, self.num_mods, self.mod_len), dtype=np.uint16
+                    0, self.instr_space, size=(self.num_layers, 1, self.num_mods, self.mod_len), dtype=np.uint16
                 )
                 self.layer_memories = np.broadcast_to(
                     one_lg, (self.num_layers, n, self.num_mods, self.mod_len)
                 ).copy()
             else:
                 self.layer_memories = self.rng.integers(
-                    0, 4096, size=(self.num_layers, n, self.num_mods, self.mod_len), dtype=np.uint16
+                    0, self.instr_space, size=(self.num_layers, n, self.num_mods, self.mod_len), dtype=np.uint16
                 )
             self.pc = self.layer_pc[-1]
             self.mod = self.layer_mod[-1]
@@ -184,7 +190,7 @@ class LayerStack:
             self.pc: np.ndarray | None = np.zeros(n, dtype=np.uint16)
             self.mod: np.ndarray | None = np.zeros(n, dtype=np.uint16)
             if shared_genome is not None:
-                g_arr = np.asarray(shared_genome, dtype=np.uint16) & np.uint16(0x0FFF)
+                g_arr = np.asarray(shared_genome, dtype=np.uint16) & self.instr_mask
                 if g_arr.shape != (self.num_mods, self.mod_len):
                     raise ValueError(
                         f"shared_genome shape must be ({self.num_mods}, {self.mod_len}), got {g_arr.shape}"
@@ -194,14 +200,14 @@ class LayerStack:
                 ).copy()
             elif init_mode == "homogeneous":
                 one_genome = self.rng.integers(
-                    0, 4096, size=(1, self.num_mods, self.mod_len), dtype=np.uint16
+                    0, self.instr_space, size=(1, self.num_mods, self.mod_len), dtype=np.uint16
                 )
                 self.memory = np.broadcast_to(
                     one_genome, (n, self.num_mods, self.mod_len)
                 ).copy()
             else:
                 self.memory = self.rng.integers(
-                    0, 4096, size=(n, self.num_mods, self.mod_len), dtype=np.uint16
+                    0, self.instr_space, size=(n, self.num_mods, self.mod_len), dtype=np.uint16
                 )
         else:
             self.layer_pc = None
@@ -256,7 +262,7 @@ class LayerStack:
                 rand_mod = active_rng.integers(0, self.num_mods, size=mut_idx.size)
                 rand_pos = active_rng.integers(0, self.mod_len, size=mut_idx.size)
                 rand_bit = active_rng.integers(
-                    0, 12, size=mut_idx.size, dtype=np.uint16
+                    0, self.isa_bits, size=mut_idx.size, dtype=np.uint16
                 )
                 copied[mut_idx, rand_mod, rand_pos] ^= np.uint16(1) << rand_bit
 
@@ -336,6 +342,7 @@ class LayerStack:
                     mod=mod_arg,
                     num_mods=self.num_mods,
                     mod_len=self.mod_len,
+                    isa_bits=self.isa_bits,
                 )
                 new_o[m] = layer_o
                 new_cond[m] = layer_cond
@@ -371,6 +378,7 @@ class LayerStack:
                 mod=mod_prev if use_pc else None,
                 num_mods=self.num_mods,
                 mod_len=self.mod_len,
+                isa_bits=self.isa_bits,
             )
             new_o[m] = layer_o
             new_cond[m] = layer_cond
@@ -404,7 +412,7 @@ class LayerStack:
                     rand_mod = active_rng.integers(0, self.num_mods, size=mut_cells.size)
                     rand_pos = active_rng.integers(0, self.mod_len, size=mut_cells.size)
                     rand_bit = active_rng.integers(
-                        0, 12, size=mut_cells.size, dtype=np.uint16
+                        0, self.isa_bits, size=mut_cells.size, dtype=np.uint16
                     )
                     self.memory[mut_cells, rand_mod, rand_pos] ^= (
                         np.uint16(1) << rand_bit

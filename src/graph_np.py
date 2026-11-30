@@ -29,6 +29,7 @@ class GraphTopology(Topology):
         self.num_cells = int(self.neighbors.shape[0])
         self.num_neighbors = int(self.neighbors.shape[1])
         self.neighbor_table_6 = self._build_neighbor_table_6()
+        self.neighbor_table_12 = self._build_neighbor_table_12()
 
 
 def sample_3regular_graphs(

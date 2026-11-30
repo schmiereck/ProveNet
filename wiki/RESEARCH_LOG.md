@@ -838,6 +838,19 @@ Test in [experiments/evolve_hierarchy.py](file:///C:/Users/thomas/Projekte/Prove
 - **Bare-Metal C99 & Verilog-2001:** Vision `2304 B` (`44.26 µs`, `0/24`), Motor `752 B` (`216.9 ns`, `0/48`), **kombiniert `2960 B` Flash**, **`40.98 µs/Frame`**, **`0/100` Bit-Abweichungen** (`gcc -Werror`).
 - Laufzeit: `18.06 s`. Grafik & GIF: [exp25_visual_servo_benchmark.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp25_visual_servo_benchmark.png) · [exp25_visual_servo_duel.gif](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp25_visual_servo_duel.gif) · Wiki: [12_End_to_End_Visual_Servoing.md](file:///C:/Users/thomas/Projekte/ProveNet/wiki/12_End_to_End_Visual_Servoing.md).
 
+---
+
+## 29. Experiment 26 — 3D-FCC Topologie (`12` Nachbarn) & `14-Bit` ISA-Erweiterung (`run_fcc3d.py`)
+
+**Motivation:** Umsetzung von `RESEARCH_ROADMAP.md` § 2: natives 3D-FCC-Gitter (`FCCGrid3D`, 12 reziproke Nachbarn `N0..N11`) mit rückwärtskompatibler `14-Bit`-ISA (`isa_bits=14`) in Simulator, AIG-Beweiser (`src/prove.py`) und C99/Verilog-Exporter (`src/export.py`).
+
+- **Teil 1 — 3D-FCC Hindernis-Welle (`26W = 45.5 B`, `wall_prob=0.82`, `ticks=512`):** `4×4×4` (`32` Zellen, `pos=0.87`) = `1.0000`, `6×6×6` (`108` Zellen, `pos=0.59`) = `1.0000`, `8×8×8` (`256` Zellen, `pos=0.45`) = `1.0000`. Formal: Wall-Isolation + 12/12 Richtungen `PROVED` (`tier1_aig_const`).
+- **Teil 2 — 3D-FCC Semantik-Latent-Encoder (`245W = 428.75 B`, `8/8 PROVED` über alle `512` `(x,y,z)`):**
+  - **`ProveNet 14-Bit L2_mod`:** `id_clean = 1.0000`, `id_noisy3 = 1.0000`, **`ood_octants = 1.0000`**, **`zs_8x8x8 = 1.0000`**.
+  - **`VisionPose3DMLP` (`45.736 B`):** `id_clean = 1.0000`, `id_noisy3 = 0.0437`, `ood_octants = 0.0187`, `zs_8x8x8 = N/A`.
+- **Bare-Metal `14-Bit` C99 (`exports/fcc3d_latent_cert.*`):** **`0/60` Bit-Abweichungen** (`gcc -Werror`), `4688 B` Flash (`-Os`), `415.1 µs/Frame`.
+- Laufzeit: `22.11 s`. Grafik & GIF: [exp26_fcc3d_benchmark.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp26_fcc3d_benchmark.png) · [exp26_fcc3d_wave_demo.gif](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp26_fcc3d_wave_demo.gif) · Wiki: [13_3D_FCC_Topologie_und_14Bit_ISA.md](file:///C:/Users/thomas/Projekte/ProveNet/wiki/13_3D_FCC_Topologie_und_14Bit_ISA.md).
+
 
 
 
