@@ -784,6 +784,28 @@ Test in [experiments/evolve_hierarchy.py](file:///C:/Users/thomas/Projekte/Prove
 - **`L3_mod cartpole_blind_vel` (`ID60`):** `baseline = 0.5106`, `silence_L1 = 0.1585 == freeze_mod_L0`, `silence_L2 = 0.1873 == freeze_mod_L1`; exakt geprunt auf **`18/48 Wörter [9, 5, 4] = 27.0 B`** (`L2 mod1` komplett ungenutzt, `ID60 = 0.5106`).
 - Gesamtlaufzeit (`run_cegis_and_dissect.py`): **`140.0 s`**. Grafik: [exp22_cegis_and_dissect.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp22_cegis_and_dissect.png) · Wiki: [09_CEGIS_und_MultiROM_Sezierung.md](file:///C:/Users/thomas/Projekte/ProveNet/wiki/09_CEGIS_und_MultiROM_Sezierung.md).
 
+---
+
+## 26. Experiment 23 — Zertifizierter Hardware- & Code-Export: C99 & Verilog-2001 (`export_and_benchmark_hw.py`)
+
+**Motivation:** Direkter Nachweis, dass sich formal bewiesene ProveNet-Gehirne (inkl. Multi-ROM `L2_mod`) ohne Verlust von Bit-Exaktheit in eigenständiges **C99** (integer-only, zero FPU/malloc/`libm`) und **synthetisierbares Verilog-2001** (inkl. selbstprüfender Testbench) übersetzen lassen und wie ihr real gemessener Flash-Footprint (`gcc -Os` `size -A`) sowie ihre `gcc -O2`-Inferenzlatenz im Vergleich zu `FP32 tanh`-MLPs ausfallen.
+
+**Ergebnisse (`1.000` zufällige/Domain-Testvektoren, `200.000` Läufe pro Latenzmessung):**
+
+| Target | Aktives ROM / Params | Objekt-Flash (`-Os`) | Aktive Opcodes | Latency (`-O2`) | FPGA `FFs` / `~LUT4` | Bit-Abweichung |
+| :--- | ---: | ---: | :--- | ---: | :---: | :---: |
+| `mis_16way_cegis` | `3.0 B` (`2W`) | **`608 B`** (`400 + 208`) | `AND, OR` | **`132.1 ns`** | `76 / ~384` | **`0/1000`** |
+| `cartpole_l2_mod_cegis` | `4.5 B` (`3W`) | **`880 B`** (`640 + 240`) | `SHR, ROR, SET_ONE` | `456.9 ns` | `328 / ~3136` | **`0/1000`** |
+| **`cartpole_l1_cert`** | **`9.0 B`** (`6W`) | **`592 B`** (`384 + 208`) | **`ADD`** | **`260.8 ns`** | `168 / ~768` | **`0/1000`** |
+| `topo_wave_cert` (`6×6`) | `21.0 B` (`14W`) | **`1056 B`** (`496 + 560`) | `OR, COND_NZ, SELECT` | `3178.9 ns` | `756 / ~3672` | **`0/1000`** |
+| `cartpole_std_mlp` (`4-16-1`) | `388 B` (`97 fp32`) | `672 B` (`176 + 496` *+ `libm`*) | `float` + `tanhf` | `120.0 ns` | — | Black-Box |
+| `cartpole_deep_mlp` (`4-32-32-1`) | `4996 B` (`1249 fp32`) | **`5392 B`** (`288 + 5104` *+ `libm`*) | `float` + `tanhf` | `986.7 ns` | — | Black-Box |
+
+**Kernaussagen:**
+1. **100 % Bit-Identität auf Bare-Metal:** Alle 4 zertifizierten ProveNet-Exporte kompilieren unter `gcc -std=c99 -Wall -Wextra -Werror` warnungsfrei und liefern `0/1000` Abweichungen gegen Python `LayerStack` (inkl. aller 16 Opcodes und `L2/L3` Multi-ROM in [tests/test_export.py](file:///C:/Users/thomas/Projekte/ProveNet/tests/test_export.py)).
+2. **Minimaler MCU-/FPGA-Footprint:** `cartpole_l1_cert` belegt als Objektdatei nur **`592 B`** (`9.1×` kleiner als `Deep-MLP` mit `5392 B`, bei NNs zuzüglich `libm`/`tanhf`), läuft **`3.8×` schneller** als `Deep-MLP` (`260.8 ns` vs. `986.7 ns`) und synthetisiert in Verilog-2001 mit **1 einzigen aktiven Opcode-Einheit (`4'd4: ADD`)** und **0 DSPs/FPUs**.
+- Exporte: [`exports/`](file:///C:/Users/thomas/Projekte/ProveNet/exports) · Visualisierung: [exp23_hw_export_benchmark.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp23_hw_export_benchmark.png) · Wiki: [10_Hardware_Export_C_und_Verilog.md](file:///C:/Users/thomas/Projekte/ProveNet/wiki/10_Hardware_Export_C_und_Verilog.md).
+
 
 
 

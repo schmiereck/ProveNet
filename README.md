@@ -30,6 +30,7 @@ Durch die **Single-Top-ROM-Invariante** (nur die oberste Ebene $L_{K-1}$ trägt 
 | **7. Track C: Bit-Parallele NP-Graphen** | [07 — Track C: NP-Graphen](wiki/07_Track_C_NP_Graphen.md) | Exp. 20 | `Max-Cut` **`6.0 B`** (`7-Way` SIMD): **`0.8661`** @ `N=160` > `PI-GNN 2756 B` (`0.7928`); `MIS` **`3.0 B`** (`16-Way`), **5 Theoreme `PROVED`** |
 | **8. Architektur-Hebel & Multi-ROMs** | [08 — Architektur-Hebel](wiki/08_Architektur_Hebel_und_MultiROM.md) | Exp. 21 | **Lanes vs. Layer**; `L1_op` beste Reaktivität (`0.6140` OOD); **`L3_mod` (`72 B` Multi-ROM) `100 %` `tmaze_mem` & `~2×` `blind_vel` (`PROVED` in `5.7 ms`)** |
 | **9. CEGIS & Multi-ROM-Sezierung** | [09 — CEGIS & Sezierung](wiki/09_CEGIS_und_MultiROM_Sezierung.md) | Exp. 22 | **CEGIS** heilt `MIS`-Skalenfalle (**`3.0 B` `PROVED @ Gen 44`**, `N=160: 0.3941`); `L2_mod` auf **`4.5 B`** geprunt; **`L3_mod`-Hierarchie** kausal bewiesen |
+| **10. Hardware-Export (C99 & Verilog)** | [10 — C99 & Verilog Export](wiki/10_Hardware_Export_C_und_Verilog.md) | Exp. 23 | **`0/1000` Abweichungen** unter `gcc -Werror`; **`cartpole_l1_cert` `592 B` Flash** (`9.1×` < Deep-MLP, **`260.8 ns`**) & Verilog (`0 DSPs`) |
 
 Weitere Basis-Dokumente: [SPEC.md](wiki/SPEC.md) · [DECISIONS.md](wiki/DECISIONS.md) · [LAB_LOG.md](wiki/LAB_LOG.md) · [RESEARCH_ROADMAP.md](wiki/RESEARCH_ROADMAP.md)
 
@@ -52,6 +53,7 @@ ProveNet/
 │   ├── 07_Track_C_NP_Graphen.md
 │   ├── 08_Architektur_Hebel_und_MultiROM.md
 │   ├── 09_CEGIS_und_MultiROM_Sezierung.md
+│   ├── 10_Hardware_Export_C_und_Verilog.md
 │   ├── images/                # Publikations-Plots, Kymographen & Duell-GIFs
 │   ├── SPEC.md / DECISIONS.md / LAB_LOG.md / RESEARCH_ROADMAP.md / RESEARCH_LOG.md
 ├── src/
@@ -68,6 +70,7 @@ ProveNet/
 │   ├── dissect.py             # Ablation, exaktes Befehls-Pruning & Tick-Trace
 │   ├── prove.py               # Symbolischer AIG-Compiler & 4-Tier-Beweiser (inkl. ROBDD)
 │   ├── cegis.py               # Counterexample-Guided Evolutionary Synthesis (MIS & Multi-ROM)
+│   ├── export.py              # Bare-Metal C99 & Verilog-2001 Exporter + GCC Benchmarks
 │   ├── robot_control.py       # Track B: CartPole-Physik, LQR/MLP/RNN & Evolution
 │   ├── vision_tasks.py        # Track A: digits_8x8, topo_reach & NumPy-CNN/MLP-Backprop
 │   ├── graph_np.py            # Track C: 3-reg. Graphen, Max-Cut/MIS SIMD & PI-GNN
@@ -75,9 +78,10 @@ ProveNet/
 │   ├── control_gui.py         # Interaktive Track-B CartPole-Duell-GUI
 │   ├── vision_gui.py          # Interaktive Track-A Vision- & Topologie-Wellen-GUI
 │   └── graph_gui.py           # Interaktive Track-C NP-Graphen-Relaxations-GUI
-├── tests/                     # Automatisierte Pytest-Suite (18 Testmodule, 71 Tests)
+├── exports/                   # Generierte C99-, Verilog-2001- & Testbench-Kernels (Exp. 23)
+├── tests/                     # Automatisierte Pytest-Suite (19 Testmodule, 75 Tests)
 └── experiments/               # Reproduzierbare Evolutions-, Sezier-, Beweis- & Plot-Skripte
-    ├── brains/                # Gespeicherte & geprunte JSON-Gehirne (Exp. 4–22)
+    ├── brains/                # Gespeicherte & geprunte JSON-Gehirne (Exp. 4–23)
     └── genomes/               # Physik-Genome (Exp. 1–3)
 ```
 
@@ -108,5 +112,7 @@ python -m venv --system-site-packages .venv
 .\.venv\Scripts\python.exe experiments/plot_architecture_levers.py  # Exp. 21: Architektur-Vergleichsgrafik
 .\.venv\Scripts\python.exe experiments/run_cegis_and_dissect.py     # Exp. 22: CEGIS & Multi-ROM-Sezierung
 .\.venv\Scripts\python.exe experiments/plot_cegis_and_dissect.py    # Exp. 22: CEGIS-/Sezier-Grafik
+.\.venv\Scripts\python.exe experiments/export_and_benchmark_hw.py  # Exp. 23: C99/Verilog Export & GCC-Bench
+.\.venv\Scripts\python.exe experiments/plot_hw_export.py           # Exp. 23: Hardware-Export-Grafik
 .\.venv\Scripts\python.exe experiments/generate_wiki_visuals.py     # Wiki-Übersichtsgrafiken
 ```

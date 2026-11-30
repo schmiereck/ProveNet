@@ -1,0 +1,178 @@
+{
+  "provenet": [
+    {
+      "name": "cartpole_l1_cert",
+      "label": "CartPole L1_cert (9.0 B)",
+      "category": "ProveNet",
+      "cert": "Exp.18 PROVED (Thm1..3, tier2_5_robdd, 2^40 states)",
+      "c_verify": {
+        "mismatches": 0,
+        "vectors_checked": 1000,
+        "ns_per_step": 260.788,
+        "text_bytes": 384,
+        "rodata_bytes": 208,
+        "data_bytes": 0,
+        "bss_bytes": 0,
+        "flash_total_bytes": 592
+      },
+      "hw_resources": {
+        "num_layers": 1,
+        "num_cells": 8,
+        "coupling_mode": "opcode",
+        "is_heterogeneous": false,
+        "num_mods": 2,
+        "mod_len": 8,
+        "active_words": 6,
+        "rom_bits_active": 72,
+        "rom_bytes_active": 9.0,
+        "flip_flops": 168,
+        "active_opcodes": [
+          "ADD"
+        ],
+        "uses_multiplier": false,
+        "uses_fpu": false,
+        "est_lut4_total": 768
+      }
+    },
+    {
+      "name": "cartpole_l2_mod_cegis",
+      "label": "CartPole L2_mod CEGIS (4.5 B)",
+      "category": "ProveNet",
+      "cert": "Exp.22 PROVED (Thm1, Thm2, Origin0, tier2_5_robdd)",
+      "c_verify": {
+        "mismatches": 0,
+        "vectors_checked": 1000,
+        "ns_per_step": 456.925,
+        "text_bytes": 640,
+        "rodata_bytes": 240,
+        "data_bytes": 0,
+        "bss_bytes": 0,
+        "flash_total_bytes": 880
+      },
+      "hw_resources": {
+        "num_layers": 2,
+        "num_cells": 8,
+        "coupling_mode": "modulative",
+        "is_heterogeneous": false,
+        "num_mods": 2,
+        "mod_len": 8,
+        "active_words": 3,
+        "rom_bits_active": 36,
+        "rom_bytes_active": 4.5,
+        "flip_flops": 328,
+        "active_opcodes": [
+          "SHR",
+          "ROR",
+          "SET_ONE"
+        ],
+        "uses_multiplier": false,
+        "uses_fpu": false,
+        "est_lut4_total": 3136
+      }
+    },
+    {
+      "name": "mis_16way_cegis",
+      "label": "MIS 16-Way CEGIS (3.0 B)",
+      "category": "ProveNet",
+      "cert": "Exp.22 PROVED (MIS-1 & MIS-2, 2^48 states @ Gen 44)",
+      "c_verify": {
+        "mismatches": 0,
+        "vectors_checked": 1000,
+        "ns_per_step": 132.136,
+        "text_bytes": 400,
+        "rodata_bytes": 208,
+        "data_bytes": 0,
+        "bss_bytes": 0,
+        "flash_total_bytes": 608
+      },
+      "hw_resources": {
+        "num_layers": 1,
+        "num_cells": 4,
+        "coupling_mode": "opcode",
+        "is_heterogeneous": false,
+        "num_mods": 1,
+        "mod_len": 4,
+        "active_words": 2,
+        "rom_bits_active": 24,
+        "rom_bytes_active": 3.0,
+        "flip_flops": 76,
+        "active_opcodes": [
+          "AND",
+          "OR"
+        ],
+        "uses_multiplier": false,
+        "uses_fpu": false,
+        "est_lut4_total": 384
+      }
+    },
+    {
+      "name": "topo_wave_cert",
+      "label": "Topo-Wave L1_cert (21.0 B)",
+      "category": "ProveNet",
+      "cert": "Exp.19 PROVED (Barrier/Completeness/Quietness, tier1_aig_const)",
+      "c_verify": {
+        "mismatches": 0,
+        "vectors_checked": 1000,
+        "ns_per_step": 3178.851,
+        "text_bytes": 496,
+        "rodata_bytes": 560,
+        "data_bytes": 0,
+        "bss_bytes": 0,
+        "flash_total_bytes": 1056
+      },
+      "hw_resources": {
+        "num_layers": 1,
+        "num_cells": 36,
+        "coupling_mode": "opcode",
+        "is_heterogeneous": false,
+        "num_mods": 1,
+        "mod_len": 16,
+        "active_words": 14,
+        "rom_bits_active": 168,
+        "rom_bytes_active": 21.0,
+        "flip_flops": 756,
+        "active_opcodes": [
+          "OR",
+          "COND_NZ",
+          "SELECT"
+        ],
+        "uses_multiplier": false,
+        "uses_fpu": false,
+        "est_lut4_total": 3672
+      }
+    }
+  ],
+  "nn_baselines": [
+    {
+      "name": "cartpole_std_mlp",
+      "label": "Std-MLP 4-16-1 (FP32)",
+      "category": "NN_FP32",
+      "num_params": 97,
+      "weight_bytes": 388,
+      "benchmark": {
+        "ns_per_step": 120.05,
+        "text_bytes": 176,
+        "rodata_bytes": 496,
+        "data_bytes": 0,
+        "bss_bytes": 0,
+        "flash_total_bytes": 672
+      }
+    },
+    {
+      "name": "cartpole_deep_mlp",
+      "label": "Deep-MLP 4-32-32-1 (FP32)",
+      "category": "NN_FP32",
+      "num_params": 1249,
+      "weight_bytes": 4996,
+      "benchmark": {
+        "ns_per_step": 986.691,
+        "text_bytes": 288,
+        "rodata_bytes": 5104,
+        "data_bytes": 0,
+        "bss_bytes": 0,
+        "flash_total_bytes": 5392
+      }
+    }
+  ],
+  "total_sec": 12.07
+}
