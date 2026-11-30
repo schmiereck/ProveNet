@@ -4,6 +4,7 @@ import numpy as np
 
 from src.isa import Op, encode_instruction, step_layer
 from src.prove import (
+    CONST_FALSE,
     CONST_TRUE,
     AIGManager,
     _apply_symbolic_opcode_word,
@@ -124,3 +125,23 @@ def test_prove_and_refute_with_verified_counterexample() -> None:
     )
     assert slt == CONST_TRUE
     assert prove_always_true(mgr_s, slt).status == "PROVED"
+
+    # Tier-2.5 ROBDD über > 20 Variablen (24-Bit Ripple-Carry Schranke + Gegenbeispiel)
+    mgr_r = AIGManager()
+    a12 = tuple([mgr_r.new_var(f"a[{i}]") for i in range(12)] + [CONST_FALSE] * 4)
+    b12 = tuple([mgr_r.new_var(f"b[{i}]") for i in range(12)] + [CONST_FALSE] * 4)
+    bound_ok = mgr_r.bv_sums_slt([a12, b12], [mgr_r.bv_const(8191)], width=16, signed=False)
+    res_proved = prove_always_true(mgr_r, bound_ok)
+    assert res_proved.status == "PROVED"
+    assert res_proved.tier == "tier2_5_robdd"
+    assert res_proved.cone_vars == 24
+
+    tight_bad = mgr_r.bv_sums_slt([a12, b12], [mgr_r.bv_const(8190)], width=16, signed=False)
+    res_refuted = prove_always_true(mgr_r, tight_bad)
+    assert res_refuted.status == "REFUTED"
+    assert res_refuted.tier == "tier2_5_robdd"
+    cex = res_refuted.counterexample
+    assert cex is not None
+    val_a = sum((cex[f"a[{i}]"] & 1) << i for i in range(12))
+    val_b = sum((cex[f"b[{i}]"] & 1) << i for i in range(12))
+    assert val_a + val_b == 8190

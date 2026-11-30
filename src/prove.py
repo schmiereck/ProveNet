@@ -777,7 +777,7 @@ def _solve_dpll_tseitin(
             watches[cl[0]].append(ci)
             watches[cl[1]].append(ci)
 
-    # Sortiere Entscheidungsvariablen nach Fanout im AIG
+    # Sortiere Entscheidungsvariablen: MSB (groesster Bit-Index) zuerst fuer schnelle Carry-/Schranken-Propagation
     fanout = {v: 0 for v in cone_vars}
     for _, a, b in topo_gates:
         va, vb = a >> 1, b >> 1
@@ -785,7 +785,23 @@ def _solve_dpll_tseitin(
             fanout[va] += 1
         if vb in fanout:
             fanout[vb] += 1
-    dec_vars = [nid_to_idx[v] for v in sorted(cone_vars, key=lambda x: -fanout[x])]
+
+    def _var_priority(v: int) -> tuple[int, int]:
+        name = mgr.var_names.get(v, "")
+        bit_idx = -1
+        if name.endswith("]") and "[" in name:
+            try:
+                bit_idx = int(name[name.rfind("[") + 1 : -1])
+            except ValueError:
+                bit_idx = -1
+        elif "_b" in name:
+            try:
+                bit_idx = int(name[name.rfind("_b") + 2 :])
+            except ValueError:
+                bit_idx = -1
+        return (-bit_idx, -fanout[v])
+
+    dec_vars = [nid_to_idx[v] for v in sorted(cone_vars, key=_var_priority)]
     dec_cone_map = {nid_to_idx[v]: v for v in cone_vars}
 
     trail: list[int] = []
@@ -886,6 +902,137 @@ def _solve_dpll_tseitin(
         continue
 
 
+class _BDDLimitExceeded(Exception):
+    """Wird ausgelöst, wenn der ROBDD das Knotenbudget überschreitet."""
+
+
+def _parse_bit_index(name: str) -> int:
+    """Extrahiert den Bit-Index (`foo[k]` oder `foo_bk`) für Interleaved-Ordering."""
+    if name.endswith("]") and "[" in name:
+        try:
+            return int(name[name.rfind("[") + 1 : -1])
+        except ValueError:
+            return 999
+    if "_b" in name:
+        try:
+            return int(name[name.rfind("_b") + 2 :])
+        except ValueError:
+            return 999
+    return 999
+
+
+def _solve_robdd(
+    mgr: AIGManager,
+    bad_lit: int,
+    cone_vars: list[int],
+    topo_gates: list[tuple[int, int, int]],
+    max_bdd_nodes: int = 200_000,
+) -> tuple[str, dict[int, int] | None]:
+    """Exakter Tier-2.5 ROBDD-Solver (ideal für Arithmetik / Ripple-Carry).
+
+    Verwendet ein verschränktes LSB-zuerst Bit-Slice-Ordering `(bit_idx, var_nid)`,
+    sodass Carry-Ketten konstante Schnittweite besitzen.
+    """
+    if len(cone_vars) > 400:
+        raise _BDDLimitExceeded()
+
+    ordered_vars = sorted(
+        cone_vars, key=lambda v: (_parse_bit_index(mgr.var_names.get(v, "")), v)
+    )
+    # Knoten: 0 = FALSE, 1 = TRUE, >= 2: (level, low, high)
+    nodes: list[tuple[int, int, int]] = [(-1, 0, 0), (-1, 1, 1)]
+    unique_table: dict[tuple[int, int, int], int] = {}
+    not_cache: dict[int, int] = {0: 1, 1: 0}
+    and_cache: dict[tuple[int, int], int] = {}
+
+    def mk(level: int, lo: int, hi: int) -> int:
+        if lo == hi:
+            return lo
+        key = (level, lo, hi)
+        res = unique_table.get(key)
+        if res is not None:
+            return res
+        idx = len(nodes)
+        if idx >= max_bdd_nodes:
+            raise _BDDLimitExceeded()
+        nodes.append(key)
+        unique_table[key] = idx
+        return idx
+
+    def bdd_not(u: int) -> int:
+        res = not_cache.get(u)
+        if res is not None:
+            return res
+        lv, lo, hi = nodes[u]
+        res = mk(lv, bdd_not(lo), bdd_not(hi))
+        not_cache[u] = res
+        return res
+
+    def bdd_and(u: int, v: int) -> int:
+        if u == 0 or v == 0:
+            return 0
+        if u == 1:
+            return v
+        if v == 1:
+            return u
+        if u == v:
+            return u
+        if u > v:
+            u, v = v, u
+        key = (u, v)
+        res = and_cache.get(key)
+        if res is not None:
+            return res
+        lu = nodes[u][0]
+        lv = nodes[v][0]
+        top = lu if (lv == -1 or (lu != -1 and lu < lv)) else lv
+        if lu == top:
+            lo_u, hi_u = nodes[u][1], nodes[u][2]
+        else:
+            lo_u, hi_u = u, u
+        if lv == top:
+            lo_v, hi_v = nodes[v][1], nodes[v][2]
+        else:
+            lo_v, hi_v = v, v
+        res = mk(top, bdd_and(lo_u, lo_v), bdd_and(hi_u, hi_v))
+        and_cache[key] = res
+        return res
+
+    bdd_env: dict[int, int] = {0: 0}
+    for lv, nid in enumerate(ordered_vars):
+        bdd_env[nid] = mk(lv, 0, 1)
+
+    for nid, a, b in topo_gates:
+        ba = bdd_env[a >> 1]
+        if a & 1:
+            ba = bdd_not(ba)
+        bb = bdd_env[b >> 1]
+        if b & 1:
+            bb = bdd_not(bb)
+        bdd_env[nid] = bdd_and(ba, bb)
+
+    root = bdd_env[bad_lit >> 1]
+    if bad_lit & 1:
+        root = bdd_not(root)
+
+    if root == 0:
+        return "UNSAT", None
+
+    # Beliebigen Pfad zum Terminal 1 als exaktes Gegenbeispiel extrahieren
+    cur = root
+    chosen: dict[int, int] = {}
+    while cur != 1:
+        lv, lo, hi = nodes[cur]
+        if hi != 0:
+            chosen[lv] = 1
+            cur = hi
+        else:
+            chosen[lv] = 0
+            cur = lo
+    witness = {nid: chosen.get(lv, 0) for lv, nid in enumerate(ordered_vars)}
+    return "SAT", witness
+
+
 def check_unsat(
     mgr: AIGManager, bad_lit: int, max_conflicts: int = 50_000
 ) -> ProofResult:
@@ -976,6 +1123,30 @@ def check_unsat(
             time_sec=round(time.perf_counter() - t0, 4),
             counterexample=cex,
         )
+
+    try:
+        bdd_status, bdd_witness = _solve_robdd(mgr, bad_lit, cone_vars, topo_gates)
+        if bdd_status == "UNSAT":
+            return ProofResult(
+                status="PROVED",
+                tier="tier2_5_robdd",
+                cone_vars=k,
+                cone_gates=len(topo_gates),
+                time_sec=round(time.perf_counter() - t0, 4),
+            )
+        if bdd_status == "SAT" and bdd_witness is not None:
+            assert _verify_witness(mgr, bad_lit, cone_vars, topo_gates, bdd_witness)
+            cex = {mgr.var_names[nid]: bit for nid, bit in bdd_witness.items()}
+            return ProofResult(
+                status="REFUTED",
+                tier="tier2_5_robdd",
+                cone_vars=k,
+                cone_gates=len(topo_gates),
+                time_sec=round(time.perf_counter() - t0, 4),
+                counterexample=cex,
+            )
+    except _BDDLimitExceeded:
+        pass
 
     sat_status, witness = _solve_dpll_tseitin(
         mgr, bad_lit, cone_vars, topo_gates, max_conflicts=max_conflicts

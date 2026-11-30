@@ -1,0 +1,372 @@
+{
+  "experiment": 18,
+  "task": "cartpole_full",
+  "table": [
+    {
+      "name": "LQR (linear)",
+      "category": "LQR",
+      "bytes": 16,
+      "id_score": 0.9681,
+      "id_full_surv": 1.0,
+      "ood_score": 0.1501,
+      "ood_full_surv": 0.0,
+      "track_mae_ood": 0.621
+    },
+    {
+      "name": "Tiny-MLP 4-4-1",
+      "category": "NN",
+      "bytes": 100,
+      "id_score": 0.9904,
+      "id_full_surv": 1.0,
+      "ood_score": 0.1704,
+      "ood_full_surv": 0.0,
+      "track_mae_ood": 0.4764
+    },
+    {
+      "name": "Std-MLP 4-16-1",
+      "category": "NN",
+      "bytes": 388,
+      "id_score": 0.9903,
+      "id_full_surv": 1.0,
+      "ood_score": 0.4191,
+      "ood_full_surv": 0.13,
+      "track_mae_ood": 0.5079
+    },
+    {
+      "name": "Deep-MLP 4-32-32-1",
+      "category": "NN",
+      "bytes": 4996,
+      "id_score": 0.9899,
+      "id_full_surv": 1.0,
+      "ood_score": 0.6755,
+      "ood_full_surv": 0.41,
+      "track_mae_ood": 0.5259
+    },
+    {
+      "name": "ProveNet L1_hom (5W)",
+      "category": "ProveNet",
+      "bytes": 7.5,
+      "rom_total_bytes": 24,
+      "active_words": 5,
+      "id_score": 0.9872,
+      "id_full_surv": 1.0,
+      "ood_score": 0.8427,
+      "ood_full_surv": 0.63,
+      "track_mae_ood": 0.4655
+    },
+    {
+      "name": "ProveNet L2_hom (3W)",
+      "category": "ProveNet",
+      "bytes": 4.5,
+      "rom_total_bytes": 24,
+      "active_words": 3,
+      "id_score": 0.0581,
+      "id_full_surv": 0.0,
+      "ood_score": 0.0598,
+      "ood_full_surv": 0.0,
+      "track_mae_ood": 0.4265
+    },
+    {
+      "name": "ProveNet L1_het (7W)",
+      "category": "ProveNet",
+      "bytes": 10.5,
+      "rom_total_bytes": 192,
+      "active_words": 7,
+      "id_score": 0.5905,
+      "id_full_surv": 0.33,
+      "ood_score": 0.1945,
+      "ood_full_surv": 0.0,
+      "track_mae_ood": 0.6603
+    },
+    {
+      "name": "ProveNet L1_hom_cert (6W)",
+      "category": "ProveNetCert",
+      "bytes": 9.0,
+      "rom_total_bytes": 24,
+      "active_words": 6,
+      "id_score": 0.9781,
+      "id_full_surv": 1.0,
+      "ood_score": 0.9005,
+      "ood_full_surv": 0.96,
+      "track_mae_ood": 0.9672
+    }
+  ],
+  "provenet": {
+    "label": "L1_hom_cert",
+    "num_layers": 1,
+    "ticks": 6,
+    "active_words": 6,
+    "pruned_genome": [
+      [
+        532,
+        1284,
+        516,
+        260,
+        4,
+        516,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ]
+  },
+  "l1_hom": {
+    "active_words": 5,
+    "pruned_genome": [
+      [
+        0,
+        105,
+        3512,
+        3351,
+        596,
+        516,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ]
+  },
+  "mlp_baseline": {
+    "hidden_dims": [
+      16
+    ],
+    "num_params": 97,
+    "bytes_fp32": 388,
+    "weights": [
+      -0.6116450343000095,
+      0.22404618886371844,
+      0.7364336178319721,
+      0.12161363430997338,
+      1.1166000447869968,
+      -1.0882765945681505,
+      -0.9189976854593677,
+      -0.42509021555073695,
+      1.3392149671710143,
+      -0.20237027334972646,
+      0.17735414382666564,
+      1.49690090246001,
+      -1.5769076797832469,
+      0.8852361513702676,
+      -1.2463811621283616,
+      -0.35424195285793714,
+      0.3650940988667307,
+      -0.3726221773092792,
+      1.5451652685860464,
+      0.6133974189026993,
+      0.6835794940371889,
+      -1.7774366190314386,
+      1.0014899790152294,
+      0.5368564275961534,
+      0.7804748502139769,
+      -1.428241716242382,
+      1.279272863780794,
+      1.9812004452191128,
+      0.4479545148809566,
+      0.8424490184707761,
+      1.524181155934207,
+      -0.9094658443195501,
+      0.4352351600573514,
+      -0.5975165867658868,
+      2.0167989910054773,
+      0.4699889206444208,
+      -0.23982456690568504,
+      -0.8339461606083355,
+      -1.0525161667303475,
+      1.496980009945876,
+      1.4685153311384933,
+      -1.6991189839868825,
+      1.2479034092400714,
+      1.1918715519604643,
+      1.277203432150233,
+      1.5017467479641584,
+      0.10814975998627765,
+      -1.782846463171234,
+      0.6416556473115842,
+      -1.2473073448689833,
+      1.3262462720307453,
+      1.1484952339962848,
+      -0.783326550150897,
+      -1.9488213953992986,
+      0.7873692454394875,
+      0.9283655538675074,
+      1.0960902613969656,
+      -1.0535833485809207,
+      1.5728889066629876,
+      1.113795782580563,
+      -1.5653587944857246,
+      1.5421734826842655,
+      1.195392747400467,
+      -1.350406257395189,
+      -0.6338131828753696,
+      0.47006240185144504,
+      -0.08837934875225967,
+      0.3829427256768612,
+      -1.1135513014213305,
+      -0.17307902350379353,
+      0.35803625237250514,
+      0.9529403097088568,
+      -0.41846204153145344,
+      0.0604966995386775,
+      0.0063392895817238545,
+      0.05589732774524063,
+      0.6248217803761682,
+      -0.014427192928936527,
+      0.6643318130894351,
+      0.18130507712547733,
+      1.0080576960788405,
+      -0.47298756990069657,
+      1.1399973845923603,
+      1.024990449890346,
+      -0.3099814417083459,
+      -1.6357730160483424,
+      1.1046366034502653,
+      0.8766386676433491,
+      1.2219777723897056,
+      -1.2163317675719765,
+      1.3265962272455567,
+      1.3642723085464568,
+      -0.34719912070876385,
+      1.5462507784486799,
+      1.4939327797172723,
+      -1.6276758062331969,
+      -0.8850131237501512
+    ]
+  },
+  "proofs": {
+    "best": [
+      {
+        "title": "Theorem 1: Rechts-Kipp-Schub (theta,theta_dot in [256..1720] -> F > 0)",
+        "status": "REFUTED",
+        "tier": "tier3_dpll",
+        "cone_vars": 40,
+        "cone_gates": 260,
+        "time_sec": 0.0014,
+        "cex_info": "cex(ex=511, xd=511, th=1279, thd=1279) -> F=-15.00N"
+      },
+      {
+        "title": "Theorem 2: Links-Kipp-Schub (theta,theta_dot in [-1720..-256] -> F < 0)",
+        "status": "REFUTED",
+        "tier": "tier3_dpll",
+        "cone_vars": 40,
+        "cone_gates": 387,
+        "time_sec": 0.0019,
+        "cex_info": "cex(ex=-511, xd=-511, th=-1279, thd=-1279) -> F=+15.00N"
+      },
+      {
+        "title": "Theorem 3: Ursprungsgleichgewicht",
+        "status": "PROVED",
+        "f0": 0.0,
+        "raw_word": 0
+      }
+    ],
+    "l1_hom": [
+      {
+        "title": "Theorem 1: Rechts-Kipp-Schub (theta,theta_dot in [256..1720] -> F > 0)",
+        "status": "REFUTED",
+        "tier": "tier3_dpll",
+        "cone_vars": 40,
+        "cone_gates": 260,
+        "time_sec": 0.0014,
+        "cex_info": "cex(ex=511, xd=511, th=1279, thd=1279) -> F=-15.00N"
+      },
+      {
+        "title": "Theorem 2: Links-Kipp-Schub (theta,theta_dot in [-1720..-256] -> F < 0)",
+        "status": "REFUTED",
+        "tier": "tier3_dpll",
+        "cone_vars": 40,
+        "cone_gates": 387,
+        "time_sec": 0.0019,
+        "cex_info": "cex(ex=-511, xd=-511, th=-1279, thd=-1279) -> F=+15.00N"
+      },
+      {
+        "title": "Theorem 3: Ursprungsgleichgewicht",
+        "status": "PROVED",
+        "f0": 0.0,
+        "raw_word": 0
+      }
+    ],
+    "l1_hom_cert": [
+      {
+        "title": "Theorem 1: Rechts-Kipp-Schub (theta,theta_dot in [256..1720] -> F > 0)",
+        "status": "PROVED",
+        "tier": "tier2_5_robdd",
+        "cone_vars": 40,
+        "cone_gates": 710,
+        "time_sec": 0.1603,
+        "cex_info": ""
+      },
+      {
+        "title": "Theorem 2: Links-Kipp-Schub (theta,theta_dot in [-1720..-256] -> F < 0)",
+        "status": "PROVED",
+        "tier": "tier2_5_robdd",
+        "cone_vars": 40,
+        "cone_gates": 896,
+        "time_sec": 0.1643,
+        "cex_info": ""
+      },
+      {
+        "title": "Theorem 3: Ursprungsgleichgewicht",
+        "status": "PROVED",
+        "f0": 0.0,
+        "raw_word": 0
+      }
+    ]
+  },
+  "l1_hom_cert": {
+    "active_words": 6,
+    "id_metrics": {
+      "score": 0.9781,
+      "survival": 1.0,
+      "full_surv_rate": 1.0,
+      "track_mae": 0.5308,
+      "peak_deg": 6.76
+    },
+    "ood_metrics": {
+      "score": 0.9005,
+      "survival": 0.9688,
+      "full_surv_rate": 0.96,
+      "track_mae": 0.9672,
+      "peak_deg": 10.31
+    },
+    "pruned_genome": [
+      [
+        532,
+        1284,
+        516,
+        260,
+        4,
+        516,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ]
+  }
+}

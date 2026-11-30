@@ -602,6 +602,51 @@ Test in [experiments/evolve_hierarchy.py](file:///C:/Users/thomas/Projekte/Prove
 | **5c.** **`Exp15 Blondie24` Universal (`5^18 = 3.81e12` Bretter)** | **`PROVED`** | **`tier1_aig_const`** | **`0 / 0`** | **`0.0000 s`** | **`V(B_king@2,2) > V(B_man@2,2)` auf ALLEN $3,81\cdot 10^{12}$ Brettern!** |
 | **5d.** **`Exp16 Breakthrough5 L2->L0` (`3^22` Restbretter)** | **`PROVED`** | **`tier2_bitparallel`** | **`5 / 15`** | **`0.0002 s`** | **Wild evolvierter `L2->L0`-Stapel bewiesen schlag-dominant über alleiniges `L1`-Top-ROM!** |
 
+---
+
+## 21. Experiment 18 — Track B: Formal zertifizierte Mini-Roboter-Steuerung (CartPole vs. Neuronale Netze & Tier-2.5 ROBDD)
+
+- **Implementierung & GUI:**
+  - Physik & Evolutions-Engine: [src/robot_control.py](file:///C:/Users/thomas/Projekte/ProveNet/src/robot_control.py) (nichtlineares BSA-1983 CartPole auf `HexGrid2D(4, 2)` (`8` Zellen, Motor `MOTOR_CELL = 2`), kontinuierlicher Schub `[-15, +15] N`, `±12 N` Windböen, Sollwertsprünge, OOD `2.2×` Pendelmasse & `1.5×` Stablänge, `12-Bit`-Sensor-Skalierung, `LQRController`, ES-trainierte `MLPController` / `ElmanRNNController` Baselines).
+  - Interaktive Live-GUI & PIL-Duell-Renderer: [src/control_gui.py](file:///C:/Users/thomas/Projekte/ProveNet/src/control_gui.py) (`ControlSimGUI`, `render_duel_frame_pil`).
+  - Tier-2.5 Exakter ROBDD-Solver in [src/prove.py](file:///C:/Users/thomas/Projekte/ProveNet/src/prove.py): Verschränktes LSB-zuerst Bit-Slice-Ordering (`_parse_bit_index`), um `40`-Bit-Ripple-Carry-Beweise über $2^{40} \approx 1.1 \times 10^{12}$ Zustände in `~0.16 s` exakt zu lösen (`_solve_robdd`).
+  - Tests: [tests/test_robot_control.py](file:///C:/Users/thomas/Projekte/ProveNet/tests/test_robot_control.py) + Tier-2.5 ROBDD-Tests in [tests/test_prove.py](file:///C:/Users/thomas/Projekte/ProveNet/tests/test_prove.py) (**Gesamtsuite: `58 passed in 13.79 s`**).
+  - Skripte & Artefakte: [experiments/evolve_robot_control.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/evolve_robot_control.py), [experiments/certify_and_plot_control.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/certify_and_plot_control.py), gespeicherte Gehirne in [experiments/brains/exp18_control_cartpole_full.json](file:///C:/Users/thomas/Projekte/ProveNet/experiments/brains/exp18_control_cartpole_full.json) & [experiments/brains/exp18_control_cartpole_blind.json](file:///C:/Users/thomas/Projekte/ProveNet/experiments/brains/exp18_control_cartpole_blind.json).
+
+### Benchmarks (`100` ID- + `100` OOD-Episoden à `400` Schritte)
+
+**Aufgabe 1 (`cartpole_full`, 4 Sensoren):**
+
+| Modell | Aktive Größe (Bytes) | ID-Score (Full Surv) | OOD-Score (Full Surv) | Verifikation (`src/prove.py`) |
+| :--- | ---: | ---: | ---: | :--- |
+| **`ProveNet L1_hom_cert` (6W)** | **9.0 B** *(24 B ROM)* | `0.9781` (`100%`) | **`0.9005` (`96%`)** | **`PROVED` Thm 1–3 (`tier2_5_robdd`, `0.16 s`)** |
+| `ProveNet L1_hom` (5W, evo) | 7.5 B *(24 B ROM)* | `0.9872` (`100%`) | `0.8427` (`63%`) | `REFUTED` Thm 1–2 (`0.0014 s`, `int16`-Wraparound) |
+| `ProveNet L1_het` (7W) | 10.5 B *(192 B ROM)* | `0.5905` (`33%`) | `0.1945` (`0%`) | — |
+| `ProveNet L2_hom` (3W) | 4.5 B | `0.0581` (`0%`) | `0.0598` (`0%`) | — |
+| `LQR (linear)` | 16 B | `0.9681` (`100%`) | `0.1501` (`0%`) | nicht im ISA |
+| `Tiny-MLP 4-4-1` | 100 B | `0.9904` (`100%`) | `0.1704` (`0%`) | Black-Box |
+| `Std-MLP 4-16-1` | 388 B | `0.9903` (`100%`) | `0.4191` (`13%`) | Black-Box |
+| `Deep-MLP 4-32-32-1` | 4996 B | `0.9899` (`100%`) | `0.6755` (`41%`) | Black-Box |
+
+**Aufgabe 2 (`cartpole_blind_vel`, nur 2 Sensoren $e_x, \theta$, Zustandsgedächtnis):**
+
+| Modell | Aktive Größe (Bytes) | ID-Score (Full Surv) | OOD-Score (Full Surv) |
+| :--- | ---: | ---: | ---: |
+| `Elman-RNN 2-8-1` | 388 B | **`0.9500` (`92%`)** | **`0.4992` (`6%`)** |
+| `FF-MLP 2-16-1 (blind)` | 260 B | `0.7300` (`68%`) | `0.2628` (`3%`) |
+| `ProveNet L1_hom_state` (12W) | 18.0 B | `0.5715` (`31%`) | `0.1662` (`0%`) |
+| `ProveNet L1_het_state` (46W) | 69.0 B | `0.5394` (`28%`) | `0.1459` (`1%`) |
+
+### Prover-geführte Reparatur & Exakte Formale Beweise
+
+1. Der evolviert geprunte Champion `L1_hom` (`5/16` Wörter = `7.5 B`: `pc1=SET_ONE, pc2=ROR(~N1, ~N3), pc3=ROL(down, ~N3), pc4=ADD(N3, N0), pc5=ADD(o, N0)`) erreichte bereits `OOD = 0.8427 (63%)`, wurde aber von [src/prove.py](file:///C:/Users/thomas/Projekte/ProveNet/src/prove.py) in `0.0014 s` formal widerlegt (`REFUTED` auf Theorem 1 & 2, Gegenbeispiel `(511, 511, 1279, 1279) -> F = -15.00 N`): `ROL(down, ~N3)` erzeugt bei großen Kippwinkeln ein `int16`-Wraparound mit Vorzeichenumkehr (`t = 5.5 s` Crash in der OOD-Stressepisode).
+2. Die überlaufsichere reine Adder-Reparatur `L1_hom_cert` (`6/16` Wörter = `9.0 B` aktiv / `24 B` ROM: `mod0: pc0=ADD(down, N0), pc1=ADD(o, N3), pc2=ADD(o, N0), pc3=ADD(o, down), pc4=ADD(o, o), pc5=ADD(o, N0)`, Motorausgang $o_2^{(6)} = 2 e_x + 2 \dot{x} + 8 \theta + 8 \dot{\theta}$, Worst Case `29,564 < 32,767`) verbessert nicht nur die Praxis-Performance massiv auf **`OOD = 0.9005 (96 % Voll-Überleben)`** (`MAE_OOD = 0.967`), sondern wird über den neuen `tier2_5_robdd`-Solver vollständig bewiesen:
+   - **Theorem 1 (`PROVED`, `tier2_5_robdd`, `vars=40`, `gates=710`, `0.1603 s`):** Rechts-Kipp-Schub ($\theta, \dot{\theta} \in [256..1720] \implies F > 0$ für alle $e_x, \dot{x} \in [-511..511]$).
+   - **Theorem 2 (`PROVED`, `tier2_5_robdd`, `vars=40`, `gates=896`, `0.1643 s`):** Links-Kipp-Schub ($\theta, \dot{\theta} \in [-1720..-256] \implies F < 0$ für alle $e_x, \dot{x} \in [-511..511]$).
+   - **Theorem 3 (`PROVED`, `tier1_aig_const`):** Ursprungs-Gleichgewicht bei `(0,0,0,0) -> +0.000 N (raw=0)`.
+- **Publikations-Visualisierungen:** [exp18_pareto_efficiency.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp18_pareto_efficiency.png), [exp18_trajectory_duel.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp18_trajectory_duel.png), [exp18_safety_phase_portrait.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp18_safety_phase_portrait.png) und animiertes Duell-GIF [exp18_cartpole_duel.gif](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp18_cartpole_duel.gif).
+
+
 
 
 
