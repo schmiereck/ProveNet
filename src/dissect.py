@@ -2,13 +2,26 @@
 
 from __future__ import annotations
 
+from typing import Any, Callable
+
 import numpy as np
 
 from src.board_games import encode_canonical_grid, get_game_spec, select_genome_move
 from src.coevolution import BatchedArenaEvaluator
 from src.isa import disassemble_instruction
 from src.ladder_tasks import DEFAULT_BASE_TOPO
-from src.mini_world import WorldBatch, _compute_sensors, _step_physics
+from src.mini_world import WorldBatch, _compute_sensors, _finalize_scores, _step_physics
+from src.robot_control import (
+    CONTROL_TOPO,
+    CartPoleBatch,
+    MOTOR_CELL,
+    THETA_LIMIT,
+    X_LIMIT,
+    compute_step_reward,
+    decode_motor_force,
+    encode_control_sensors,
+    step_cartpole_physics,
+)
 from src.stack import LayerStack
 from src.topology import BatchedTopology, Topology
 
@@ -679,3 +692,376 @@ def prune_arena_genome_exact(
             pruned[idx] = np.uint16(old_word)
 
     return pruned, int(np.count_nonzero(pruned))
+
+
+# ---------------------------------------------------------------------------
+# Multi-ROM Sezierung, Layer-Ablation & Exaktes Pruning (Exp. 21/22)
+# ---------------------------------------------------------------------------
+
+
+def format_modulative_rom(genome: np.ndarray) -> str:
+    """Formatiert alle aktiven (Nicht-NOP) Befehle pro Schicht eines Multi-ROM-Genoms."""
+    g = np.asarray(genome, dtype=np.uint16) & np.uint16(0x0FFF)
+    if g.ndim != 3:
+        raise ValueError(f"Expected 3D modulative genome (K, num_mods, mod_len), got {g.shape}")
+    k_l, n_mods, m_len = g.shape
+    lines = []
+    tot_active = int(np.count_nonzero(g))
+    lines.append(f"Total active: {tot_active} words ({tot_active * 1.5:.1f} B)")
+    for l_i in range(k_l):
+        l_cnt = int(np.count_nonzero(g[l_i]))
+        lines.append(f"  Layer L{l_i} ({l_cnt} words = {l_cnt * 1.5:.1f} B):")
+        for m_i in range(n_mods):
+            parts = [
+                f"pc{p}={disassemble_instruction(int(g[l_i, m_i, p]))}"
+                for p in range(m_len)
+                if g[l_i, m_i, p] != 0
+            ]
+            lines.append(f"    mod{m_i}: " + (", ".join(parts) if parts else "(all NOP)"))
+    return "\n".join(lines)
+
+
+def _prepare_modulative_stack(
+    genome: np.ndarray,
+    base_topo: Topology,
+    batch_size: int,
+    o_init_mode: str,
+    silence_layer: int | None = None,
+) -> LayerStack:
+    g = (np.asarray(genome, dtype=np.uint16) & np.uint16(0x0FFF)).copy()
+    if g.ndim != 3:
+        raise ValueError(f"Expected 3D modulative genome (K, num_mods, mod_len), got {g.shape}")
+    k_l, n_mods, m_len = g.shape
+    if silence_layer is not None:
+        if not (0 <= silence_layer < k_l):
+            raise ValueError(f"silence_layer={silence_layer} out of range [0, {k_l})")
+        g[silence_layer] = 0
+
+    btopo = BatchedTopology(base_topo, batch_size)
+    stack = LayerStack(
+        topology=btopo,
+        num_layers=k_l,
+        autonomous_top=True,
+        num_mods=n_mods,
+        mod_len=m_len,
+        init_mode="zero",
+        rng=np.random.default_rng(0),
+        coupling_mode="modulative",
+    )
+    n_cells = base_topo.num_cells
+    assert stack.layer_memories is not None
+    for l_i in range(k_l):
+        stack.layer_memories[l_i][:] = np.tile(g[l_i][None, :, :], (batch_size * n_cells, 1, 1))
+
+    if o_init_mode == "fixed_noise":
+        o_base = np.random.default_rng(777).integers(
+            1, 65536, size=(k_l, n_cells), dtype=np.uint16
+        )
+        stack.o = np.tile(o_base, (1, batch_size))
+    elif o_init_mode == "zero":
+        stack.o.fill(0)
+    else:
+        raise ValueError(f"Unknown o_init_mode {o_init_mode!r}")
+
+    if silence_layer is not None:
+        stack.o[silence_layer].fill(0)
+        stack.cond[silence_layer].fill(False)
+    return stack
+
+
+def _eval_modulative_world_batch(
+    genome: np.ndarray,
+    batch: WorldBatch,
+    base_topo: Topology = DEFAULT_BASE_TOPO,
+    ticks_per_step: int = 3,
+    silence_layer: int | None = None,
+    freeze_mod_layer: int | None = None,
+) -> tuple[float, float, list[list[int]]]:
+    stack = _prepare_modulative_stack(
+        genome, base_topo, batch.batch_size, "fixed_noise", silence_layer=silence_layer
+    )
+    freeze_t = (freeze_mod_layer,) if freeze_mod_layer is not None else ()
+    b = batch.batch_size
+    c = base_topo.num_cells
+    ep_idx = np.arange(b, dtype=np.intp)
+    r = batch.start_pos[:, 0].copy()
+    c_pos = batch.start_pos[:, 1].copy()
+    heading = batch.start_heading.copy()
+    done = np.zeros(b, dtype=np.bool_)
+    stage = np.zeros(b, dtype=np.intp)
+    foods = np.zeros(b, dtype=np.int32)
+    init_dist = np.abs(r - batch.goals[:, 0, 0]) + np.abs(c_pos - batch.goals[:, 0, 1])
+    min_dist = init_dist.copy()
+    min_row = r.copy()
+    hit_right = np.zeros(b, dtype=np.bool_)
+    hit_wrong = np.zeros(b, dtype=np.bool_)
+    steps_left = np.zeros(b, dtype=np.int32)
+    i_buf = np.zeros((b, c), dtype=np.uint16)
+    out_idx = ep_idx * c + (c - 1)
+    actions_hist: list[list[int]] = [[] for _ in range(b)]
+
+    for step_t in range(batch.max_steps):
+        if np.all(done):
+            break
+        ag = batch.goals[ep_idx, stage]
+        i_buf[:, :7] = _compute_sensors(
+            batch, r, c_pos, heading, ag[:, 0], ag[:, 1], step_t, ep_idx
+        )
+        i_flat = i_buf.ravel()
+        for _ in range(ticks_per_step):
+            stack.step(i_down_bottom=i_flat, freeze_mod_layers=freeze_t)
+            if silence_layer is not None:
+                stack.o[silence_layer].fill(0)
+                stack.cond[silence_layer].fill(False)
+        act = (stack.o[0, out_idx] & np.uint16(3)).astype(np.int32)
+        for i in range(b):
+            if not done[i]:
+                actions_hist[i].append(int(act[i]))
+        _step_physics(
+            batch, act, r, c_pos, heading, done, stage, foods,
+            min_dist, min_row, hit_right, hit_wrong, steps_left, step_t, ep_idx,
+        )
+
+    scores, info = _finalize_scores(
+        batch, r, c_pos, stage, foods, min_dist, min_row, hit_right, hit_wrong, steps_left, init_dist, ep_idx
+    )
+    return float(np.mean(info["success"])), float(np.mean(scores)), actions_hist
+
+
+def rollout_modulative_world_trace(
+    genome: np.ndarray,
+    batch: WorldBatch,
+    episode_idx: int,
+    base_topo: Topology = DEFAULT_BASE_TOPO,
+    ticks_per_step: int = 3,
+    silence_layer: int | None = None,
+    freeze_mod_layer: int | None = None,
+) -> list[dict[str, object]]:
+    """Protokolliert jeden Weltschritt inkl. aller Layer-Ausgänge und aktiven Module je Schicht."""
+    sub_b = _sub_batch_at(batch, episode_idx)
+    stack = _prepare_modulative_stack(
+        genome, base_topo, batch_size=1, o_init_mode="fixed_noise", silence_layer=silence_layer
+    )
+    freeze_t = (freeze_mod_layer,) if freeze_mod_layer is not None else ()
+    k_l = int(genome.shape[0])
+    n_mods = int(genome.shape[1])
+    c = base_topo.num_cells
+
+    r = sub_b.start_pos[:, 0].copy()
+    c_pos = sub_b.start_pos[:, 1].copy()
+    heading = sub_b.start_heading.copy()
+    done = np.zeros(1, dtype=np.bool_)
+    stage = np.zeros(1, dtype=np.intp)
+    foods = np.zeros(1, dtype=np.int32)
+    init_dist = np.abs(r - sub_b.goals[0, 0, 0]) + np.abs(c_pos - sub_b.goals[0, 0, 1])
+    min_dist = init_dist.copy()
+    min_row = r.copy()
+    hit_right = np.zeros(1, dtype=np.bool_)
+    hit_wrong = np.zeros(1, dtype=np.bool_)
+    steps_left = np.zeros(1, dtype=np.int32)
+    idx0 = np.zeros(1, dtype=np.intp)
+    i_down = np.zeros(c, dtype=np.uint16)
+    records: list[dict[str, object]] = []
+
+    assert stack.layer_mod is not None and stack.layer_pc is not None
+    for step_t in range(sub_b.max_steps):
+        if done[0]:
+            break
+        ag = sub_b.goals[idx0, stage]
+        sens = _compute_sensors(sub_b, r, c_pos, heading, ag[:, 0], ag[:, 1], step_t, idx0)
+        i_down[:7] = sens[0]
+        eff_mods_step: list[list[int]] = []
+        for _ in range(ticks_per_step):
+            # Vor step() ablesen, welche Module L0..L_{K-2} durch L_{m+1}.o % num_mods gewählt werden
+            tick_mods = []
+            for m_i in range(k_l):
+                if m_i == k_l - 1:
+                    tick_mods.append(int(stack.layer_mod[m_i, 0]))
+                elif freeze_mod_layer is not None and m_i == freeze_mod_layer:
+                    tick_mods.append(0)
+                else:
+                    tick_mods.append(int(stack.o[m_i + 1, c - 1]) % n_mods)
+            eff_mods_step.append(tick_mods)
+            stack.step(i_down_bottom=i_down, freeze_mod_layers=freeze_t)
+            if silence_layer is not None:
+                stack.o[silence_layer].fill(0)
+                stack.cond[silence_layer].fill(False)
+
+        act = (stack.o[0, c - 1 : c] & np.uint16(3)).astype(np.int32)
+        _step_physics(
+            sub_b, act, r, c_pos, heading, done, stage, foods,
+            min_dist, min_row, hit_right, hit_wrong, steps_left, step_t, idx0,
+        )
+        records.append(
+            {
+                "step_t": step_t,
+                "sensors": sens[0].copy(),
+                "action": int(act[0]),
+                "pos_after": (int(r[0]), int(c_pos[0])),
+                "hit_right": bool(hit_right[0]),
+                "hit_wrong": bool(hit_wrong[0]),
+                "o_layers": stack.o.copy(),
+                "eff_mods_per_tick": eff_mods_step,
+            }
+        )
+    return records
+
+
+def ablate_modulative_layers_world(
+    genome: np.ndarray,
+    batch: WorldBatch,
+    base_topo: Topology = DEFAULT_BASE_TOPO,
+    ticks_per_step: int = 3,
+) -> dict[str, dict[str, float]]:
+    """Misst Layer-Stummschaltung (`silence_L*`) vs. reines Modul-Einfrieren (`freeze_mod_L*`)."""
+    k_l = int(genome.shape[0])
+    out: dict[str, dict[str, float]] = {}
+    succ, sc, _ = _eval_modulative_world_batch(genome, batch, base_topo, ticks_per_step)
+    out["baseline"] = {"success_rate": succ, "mean_score": sc}
+
+    for m in range(1, k_l):
+        s_succ, s_sc, _ = _eval_modulative_world_batch(
+            genome, batch, base_topo, ticks_per_step, silence_layer=m
+        )
+        out[f"silence_L{m}"] = {"success_rate": s_succ, "mean_score": s_sc}
+
+    for m in range(k_l - 1):
+        f_succ, f_sc, _ = _eval_modulative_world_batch(
+            genome, batch, base_topo, ticks_per_step, freeze_mod_layer=m
+        )
+        out[f"freeze_mod_L{m}"] = {"success_rate": f_succ, "mean_score": f_sc}
+
+    return out
+
+
+def prune_modulative_world_genome_exact(
+    genome: np.ndarray,
+    batch: WorldBatch,
+    base_topo: Topology = DEFAULT_BASE_TOPO,
+    ticks_per_step: int = 3,
+) -> tuple[np.ndarray, int, list[int]]:
+    """Entfernt ungenutzte ROM-Wörter über alle Schichten bei exaktem Aktions-Erhalt."""
+    pruned = (np.asarray(genome, dtype=np.uint16) & np.uint16(0x0FFF)).copy()
+    _, _, base_acts = _eval_modulative_world_batch(pruned, batch, base_topo, ticks_per_step)
+    for idx in np.ndindex(pruned.shape):
+        old_word = int(pruned[idx])
+        if old_word == 0:
+            continue
+        pruned[idx] = np.uint16(0)
+        _, _, test_acts = _eval_modulative_world_batch(pruned, batch, base_topo, ticks_per_step)
+        if test_acts != base_acts:
+            pruned[idx] = np.uint16(old_word)
+
+    per_layer = [int(np.count_nonzero(pruned[m])) for m in range(pruned.shape[0])]
+    return pruned, int(sum(per_layer)), per_layer
+
+
+def _eval_modulative_control_batch(
+    genome: np.ndarray,
+    batch: CartPoleBatch,
+    stateful: bool,
+    blind_vel: bool,
+    ticks_per_step: int = 5,
+    silence_layer: int | None = None,
+    freeze_mod_layer: int | None = None,
+) -> float:
+    stack = _prepare_modulative_stack(
+        genome, CONTROL_TOPO, batch.batch_size, "zero", silence_layer=silence_layer
+    )
+    freeze_t = (freeze_mod_layer,) if freeze_mod_layer is not None else ()
+    b = batch.batch_size
+    c = CONTROL_TOPO.num_cells
+    motor_idx = np.arange(b, dtype=np.intp) * c + MOTOR_CELL
+    state = batch.init_state.copy()
+    alive = np.ones(b, dtype=np.bool_)
+    reward_sum = np.zeros(b, dtype=np.float64)
+
+    for t in range(batch.max_steps):
+        if not np.any(alive):
+            break
+        if not stateful:
+            stack.o.fill(0)
+            stack.cond.fill(False)
+            assert stack.layer_pc is not None and stack.layer_mod is not None
+            stack.layer_pc.fill(0)
+            stack.layer_mod.fill(0)
+        xref_t = batch.x_ref[:, t]
+        sensors = encode_control_sensors(
+            state[:, 0] - xref_t, state[:, 1], state[:, 2], state[:, 3], blind_vel=blind_vel
+        )
+        i_flat = sensors.ravel()
+        for _ in range(ticks_per_step):
+            stack.step(i_down_bottom=i_flat, freeze_mod_layers=freeze_t)
+            if silence_layer is not None:
+                stack.o[silence_layer].fill(0)
+                stack.cond[silence_layer].fill(False)
+        force = np.where(alive, decode_motor_force(stack.o[0, motor_idx]), 0.0)
+        nxt = step_cartpole_physics(
+            state, force, batch.wind[:, t],
+            gravity=batch.gravity, mass_cart=batch.mass_cart,
+            mass_pole=batch.mass_pole, half_length=batch.half_length,
+        )
+        failed = (np.abs(nxt[:, 0]) > X_LIMIT) | (np.abs(nxt[:, 2]) > THETA_LIMIT)
+        step_alive = alive & (~failed)
+        reward_sum += compute_step_reward(nxt, xref_t, force, step_alive)
+        alive = step_alive
+        state = nxt
+
+    return float(np.mean(reward_sum / float(batch.max_steps)))
+
+
+def ablate_modulative_layers_control(
+    genome: np.ndarray,
+    batch: CartPoleBatch,
+    stateful: bool,
+    blind_vel: bool,
+    ticks_per_step: int = 5,
+) -> dict[str, float]:
+    """Misst Layer-Stummschaltung (`silence_L*`) vs. Modul-Einfrieren (`freeze_mod_L*`) auf CartPole."""
+    k_l = int(genome.shape[0])
+    out: dict[str, float] = {
+        "baseline": _eval_modulative_control_batch(
+            genome, batch, stateful, blind_vel, ticks_per_step
+        )
+    }
+    for m in range(1, k_l):
+        out[f"silence_L{m}"] = _eval_modulative_control_batch(
+            genome, batch, stateful, blind_vel, ticks_per_step, silence_layer=m
+        )
+    for m in range(k_l - 1):
+        out[f"freeze_mod_L{m}"] = _eval_modulative_control_batch(
+            genome, batch, stateful, blind_vel, ticks_per_step, freeze_mod_layer=m
+        )
+    return out
+
+
+def prune_modulative_control_genome(
+    genome: np.ndarray,
+    batch: CartPoleBatch,
+    stateful: bool,
+    blind_vel: bool,
+    ticks_per_step: int = 5,
+    tol: float = 1e-6,
+    verify_fn: Callable[[np.ndarray], bool] | None = None,
+) -> tuple[np.ndarray, int, list[int]]:
+    """Entfernt ungenutzte Wörter eines Multi-ROM-Reglers unter Score- & Zertifikat-Erhalt."""
+    pruned = (np.asarray(genome, dtype=np.uint16) & np.uint16(0x0FFF)).copy()
+    base_sc = _eval_modulative_control_batch(
+        pruned, batch, stateful, blind_vel, ticks_per_step
+    )
+    for idx in np.ndindex(pruned.shape):
+        old_word = int(pruned[idx])
+        if old_word == 0:
+            continue
+        pruned[idx] = np.uint16(0)
+        sc = _eval_modulative_control_batch(
+            pruned, batch, stateful, blind_vel, ticks_per_step
+        )
+        ok = sc >= base_sc - tol
+        if ok and verify_fn is not None:
+            ok = bool(verify_fn(pruned))
+        if not ok:
+            pruned[idx] = np.uint16(old_word)
+
+    per_layer = [int(np.count_nonzero(pruned[m])) for m in range(pruned.shape[0])]
+    return pruned, int(sum(per_layer)), per_layer

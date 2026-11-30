@@ -765,6 +765,25 @@ Test in [experiments/evolve_hierarchy.py](file:///C:/Users/thomas/Projekte/Prove
 2. **Modulative Multi-ROMs erschließen Gedächtnis & blinde Regelung:** `L2_mod` und `L3_mod` verdoppeln `cartpole_blind_vel` (`0.5050` / `0.5106` vs. `0.2620`), und **`L3_mod` (`72 B`) erreicht `1.0000` auf `tmaze_mem`** sowie den höchsten Gesamtdurchschnitt (`0.5649`).
 3. **Verifizierbarkeit bleibt intakt:** Beide Multi-ROMs bleiben für `Thm1` per `tier2_5_robdd` mit nur `107–109` AIG-Gattern in **`0.0043–0.0057 s`** beweisbar (`PROVED`). Visualisierung: [exp21_architecture_levers.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp21_architecture_levers.png) und Wiki-Seite [08_Architektur_Hebel_und_MultiROM.md](file:///C:/Users/thomas/Projekte/ProveNet/wiki/08_Architektur_Hebel_und_MultiROM.md).
 
+---
+
+## 25. Experiment 22 — CEGIS (Beweisgeführte Evolution) & Multi-ROM-Sezierung (`run_cegis_and_dissect.py`)
+
+**Motivation:** (1) Integration von [src/prove.py](file:///C:/Users/thomas/Projekte/ProveNet/src/prove.py) **direkt in die Evolutionsschleife** ([src/cegis.py](file:///C:/Users/thomas/Projekte/ProveNet/src/cegis.py)): ROBDD-Gegenbeispiele werden automatisch in das Trainingsziel zurückgespeist (*Counterexample-Guided Evolutionary Synthesis*), um Skalenfallen (Track C `MIS`) autonom aufzulösen und zertifizierte Multi-ROM-Regler (`L2_mod`) zu züchten. (2) Mechanistische Sezierung (`freeze_mod_layers` in [src/stack.py](file:///C:/Users/thomas/Projekte/ProveNet/src/stack.py) + Multi-ROM-Pruning & Ablation in [src/dissect.py](file:///C:/Users/thomas/Projekte/ProveNet/src/dissect.py)) der `L3_mod`-Champions aus Experiment 21.
+
+### Teil 1 — Track C `16-Way MIS` (`POP_SIZE=128, Gen=120, mod_len=4, N=10` Training)
+- `Standard-Evo`: verfängt sich in der Abkürzung -> `1W (1.5 B)`, **`MIS-1 = REFUTED`**, skaliert `N=10: 0.4000 -> N=20: 0.3925 -> N=40: 0.2813 -> N=80: 0.0788 -> N=160: 0.0000`.
+- **`CEGIS-Evo`**: sammelt `11` ROBDD-Gegenbeispiele und synthetisiert in **Generation `44`** selbstständig **`2W (3.0 B)`** (`pc2=OR(N2, N3), pc3=AND(~N1, ~o)`), **`MIS-1 = PROVED` & `MIS-2 = PROVED`** ($2^{48}$ Zustände), skaliert mit **`100.0 %` konfliktfreien Lanes** stabil bis `N=160`: `0.4000 -> 0.4125 -> 0.4088 -> 0.4019 -> 0.3941`.
+
+### Teil 2 — `L2_mod` CartPole (`POP_SIZE=48, Gen=75, ticks=5`)
+- `Standard-Evo L2_mod`: `Thm1=PROVED (60G)`, `Thm2=PROVED (37G)`, **`Origin0=REFUTED`** (`all_proved=False`), `Test60 ID=0.6382, OOD=0.2009`.
+- **`CEGIS-Evo L2_mod`**: **`all_proved=True @ Gen 1`** (`Thm1`, `Thm2` je `22 vars, 37 gates, 0.0003 s`; `Origin0=PROVED`), exakt unter Zertifikatserhalt geprunt auf **`3/32 Wörter [2, 1] = 4.5 B`** (`L1 mod0: pc1=SHR(~down, ~N5)` schaltet `L0 -> mod1`; `L0 mod1: pc3=SET_ONE, pc4=ROR(down, ~N4)`), `Test60 ID=0.6381, OOD=0.2009`.
+
+### Teil 3 — Multi-ROM-Sezierung der `L3_mod`-Champions (Exp. 21)
+- **`L3_mod tmaze_mem` (`Test200`):** `baseline = 1.0000`, `silence_L1 = 0.0000 == freeze_mod_L0`, `silence_L2 = 0.3350 == freeze_mod_L1`; exakt geprunt auf **`39/48 Wörter [13, 15, 11] = 58.5 B`** (`Test200 = 1.0000`).
+- **`L3_mod cartpole_blind_vel` (`ID60`):** `baseline = 0.5106`, `silence_L1 = 0.1585 == freeze_mod_L0`, `silence_L2 = 0.1873 == freeze_mod_L1`; exakt geprunt auf **`18/48 Wörter [9, 5, 4] = 27.0 B`** (`L2 mod1` komplett ungenutzt, `ID60 = 0.5106`).
+- Gesamtlaufzeit (`run_cegis_and_dissect.py`): **`140.0 s`**. Grafik: [exp22_cegis_and_dissect.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp22_cegis_and_dissect.png) · Wiki: [09_CEGIS_und_MultiROM_Sezierung.md](file:///C:/Users/thomas/Projekte/ProveNet/wiki/09_CEGIS_und_MultiROM_Sezierung.md).
+
 
 
 

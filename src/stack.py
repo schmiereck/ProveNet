@@ -275,6 +275,7 @@ class LayerStack:
         top_i_up: np.ndarray | None = None,
         mutation_rate: float = 0.0,
         rng: np.random.Generator | None = None,
+        freeze_mod_layers: tuple[int, ...] = (),
     ) -> np.ndarray:
         """Führt einen synchronen Double-Buffering-Schritt über alle Ebenen aus."""
         n = self.topology.num_cells
@@ -317,8 +318,11 @@ class LayerStack:
                 else:
                     use_pc = True
                     pc_arg = self.layer_pc[m]
-                    active_mod = (o_prev[m + 1] % np.uint16(self.num_mods)).astype(np.uint16)
-                    mod_arg = active_mod
+                    if m in freeze_mod_layers:
+                        active_mod = np.zeros(n, dtype=np.intp)
+                    else:
+                        active_mod = (o_prev[m + 1] % np.uint16(self.num_mods)).astype(np.intp)
+                    mod_arg = active_mod.astype(np.uint16)
                     i_up = self.layer_memories[m][cell_idx, active_mod, pc_arg]
 
                 layer_o, layer_cond, layer_pc, layer_mod = step_layer(

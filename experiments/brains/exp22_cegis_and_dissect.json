@@ -1,0 +1,1232 @@
+{
+  "mis_cegis": {
+    "standard": {
+      "use_cegis": false,
+      "proved": false,
+      "proved_at_gen": null,
+      "mis1_status": "REFUTED",
+      "mis2_status": "PROVED",
+      "active_words": 1,
+      "active_bytes": 1.5,
+      "cex_pool": [],
+      "history": [],
+      "scaling": {
+        "10": {
+          "best_mean": 0.4000000000000001,
+          "zero_conf_lane_frac": 0.565625
+        },
+        "20": {
+          "best_mean": 0.3925000000000001,
+          "zero_conf_lane_frac": 0.25
+        },
+        "40": {
+          "best_mean": 0.28125,
+          "zero_conf_lane_frac": 0.1
+        },
+        "80": {
+          "best_mean": 0.07875000000000001,
+          "zero_conf_lane_frac": 0.0125
+        },
+        "160": {
+          "best_mean": 0.0,
+          "zero_conf_lane_frac": 0.0
+        }
+      },
+      "genome": [
+        [
+          0,
+          0,
+          0,
+          2737
+        ]
+      ]
+    },
+    "cegis": {
+      "use_cegis": true,
+      "proved": true,
+      "proved_at_gen": 44,
+      "mis1_status": "PROVED",
+      "mis2_status": "PROVED",
+      "active_words": 2,
+      "active_bytes": 3.0,
+      "cex_pool": [
+        [
+          32767,
+          0,
+          32768
+        ],
+        [
+          32767,
+          32768,
+          0
+        ],
+        [
+          32767,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          32768
+        ],
+        [
+          65534,
+          65535,
+          65535
+        ],
+        [
+          16383,
+          16387,
+          15
+        ],
+        [
+          49151,
+          16384,
+          0
+        ],
+        [
+          16383,
+          16384,
+          0
+        ],
+        [
+          49151,
+          3,
+          16384
+        ],
+        [
+          16383,
+          16387,
+          16384
+        ],
+        [
+          16383,
+          32768,
+          0
+        ]
+      ],
+      "history": [
+        {
+          "gen": 1,
+          "cex_pool_size": 2,
+          "mis1_status": "REFUTED",
+          "mis2_status": "PROVED"
+        },
+        {
+          "gen": 2,
+          "cex_pool_size": 4,
+          "mis1_status": "PROVED",
+          "mis2_status": "REFUTED"
+        },
+        {
+          "gen": 4,
+          "cex_pool_size": 4,
+          "mis1_status": "REFUTED",
+          "mis2_status": "PROVED"
+        },
+        {
+          "gen": 6,
+          "cex_pool_size": 4,
+          "mis1_status": "REFUTED",
+          "mis2_status": "PROVED"
+        },
+        {
+          "gen": 8,
+          "cex_pool_size": 4,
+          "mis1_status": "REFUTED",
+          "mis2_status": "PROVED"
+        },
+        {
+          "gen": 10,
+          "cex_pool_size": 6,
+          "mis1_status": "REFUTED",
+          "mis2_status": "REFUTED"
+        },
+        {
+          "gen": 12,
+          "cex_pool_size": 8,
+          "mis1_status": "REFUTED",
+          "mis2_status": "REFUTED"
+        },
+        {
+          "gen": 14,
+          "cex_pool_size": 8,
+          "mis1_status": "REFUTED",
+          "mis2_status": "PROVED"
+        },
+        {
+          "gen": 16,
+          "cex_pool_size": 8,
+          "mis1_status": "REFUTED",
+          "mis2_status": "PROVED"
+        },
+        {
+          "gen": 18,
+          "cex_pool_size": 8,
+          "mis1_status": "REFUTED",
+          "mis2_status": "PROVED"
+        },
+        {
+          "gen": 20,
+          "cex_pool_size": 8,
+          "mis1_status": "REFUTED",
+          "mis2_status": "PROVED"
+        },
+        {
+          "gen": 22,
+          "cex_pool_size": 8,
+          "mis1_status": "REFUTED",
+          "mis2_status": "PROVED"
+        },
+        {
+          "gen": 24,
+          "cex_pool_size": 10,
+          "mis1_status": "REFUTED",
+          "mis2_status": "REFUTED"
+        },
+        {
+          "gen": 26,
+          "cex_pool_size": 10,
+          "mis1_status": "REFUTED",
+          "mis2_status": "PROVED"
+        },
+        {
+          "gen": 28,
+          "cex_pool_size": 10,
+          "mis1_status": "REFUTED",
+          "mis2_status": "PROVED"
+        },
+        {
+          "gen": 30,
+          "cex_pool_size": 10,
+          "mis1_status": "REFUTED",
+          "mis2_status": "PROVED"
+        },
+        {
+          "gen": 32,
+          "cex_pool_size": 10,
+          "mis1_status": "REFUTED",
+          "mis2_status": "PROVED"
+        },
+        {
+          "gen": 34,
+          "cex_pool_size": 10,
+          "mis1_status": "REFUTED",
+          "mis2_status": "PROVED"
+        },
+        {
+          "gen": 36,
+          "cex_pool_size": 10,
+          "mis1_status": "REFUTED",
+          "mis2_status": "PROVED"
+        },
+        {
+          "gen": 38,
+          "cex_pool_size": 10,
+          "mis1_status": "REFUTED",
+          "mis2_status": "PROVED"
+        },
+        {
+          "gen": 40,
+          "cex_pool_size": 10,
+          "mis1_status": "REFUTED",
+          "mis2_status": "PROVED"
+        },
+        {
+          "gen": 42,
+          "cex_pool_size": 11,
+          "mis1_status": "REFUTED",
+          "mis2_status": "REFUTED"
+        },
+        {
+          "gen": 44,
+          "cex_pool_size": 11,
+          "mis1_status": "PROVED",
+          "mis2_status": "PROVED"
+        }
+      ],
+      "scaling": {
+        "10": {
+          "best_mean": 0.4000000000000001,
+          "zero_conf_lane_frac": 1.0
+        },
+        "20": {
+          "best_mean": 0.4125000000000001,
+          "zero_conf_lane_frac": 1.0
+        },
+        "40": {
+          "best_mean": 0.40875000000000006,
+          "zero_conf_lane_frac": 1.0
+        },
+        "80": {
+          "best_mean": 0.401875,
+          "zero_conf_lane_frac": 1.0
+        },
+        "160": {
+          "best_mean": 0.3940625,
+          "zero_conf_lane_frac": 1.0
+        }
+      },
+      "genome": [
+        [
+          0,
+          0,
+          1346,
+          2225
+        ]
+      ]
+    }
+  },
+  "cartpole_cegis": {
+    "standard": {
+      "use_cegis": false,
+      "num_layers": 2,
+      "coupling_mode": "modulative",
+      "all_proved": false,
+      "proved_at_gen": null,
+      "id_score": 0.6381508563154138,
+      "ood_score": 0.2008670534967215,
+      "proof": {
+        "all_proved": false,
+        "thm1": {
+          "status": "PROVED",
+          "tier": "tier2_5_robdd",
+          "vars": 22,
+          "gates": 60,
+          "time_sec": 0.0004
+        },
+        "thm2": {
+          "status": "PROVED",
+          "tier": "tier2_5_robdd",
+          "vars": 22,
+          "gates": 37,
+          "time_sec": 0.0003
+        },
+        "origin0": {
+          "status": "REFUTED",
+          "tier": "tier1_aig_const",
+          "vars": 0,
+          "gates": 0,
+          "time_sec": 0.0
+        },
+        "counterexamples": [
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "cex_pool_size": 0,
+      "history": [],
+      "genome": [
+        [
+          [
+            2547,
+            2307,
+            0,
+            2473,
+            715,
+            715,
+            5,
+            911
+          ],
+          [
+            0,
+            3044,
+            3044,
+            2444,
+            3352,
+            3026,
+            2433,
+            2081
+          ]
+        ],
+        [
+          [
+            1662,
+            315,
+            2815,
+            1241,
+            2829,
+            0,
+            2056,
+            2586
+          ],
+          [
+            515,
+            2912,
+            0,
+            512,
+            156,
+            0,
+            2544,
+            3066
+          ]
+        ]
+      ]
+    },
+    "cegis": {
+      "use_cegis": true,
+      "num_layers": 2,
+      "coupling_mode": "modulative",
+      "all_proved": true,
+      "proved_at_gen": 1,
+      "id_score": 0.6381300464771423,
+      "ood_score": 0.20086697647607302,
+      "proof": {
+        "all_proved": true,
+        "thm1": {
+          "status": "PROVED",
+          "tier": "tier2_5_robdd",
+          "vars": 22,
+          "gates": 37,
+          "time_sec": 0.0003
+        },
+        "thm2": {
+          "status": "PROVED",
+          "tier": "tier2_5_robdd",
+          "vars": 22,
+          "gates": 37,
+          "time_sec": 0.0003
+        },
+        "origin0": {
+          "status": "PROVED",
+          "tier": "tier1_aig_const",
+          "vars": 0,
+          "gates": 0,
+          "time_sec": 0.0
+        },
+        "counterexamples": []
+      },
+      "cex_pool_size": 0,
+      "history": [
+        {
+          "gen": 1,
+          "cex_pool_size": 0,
+          "thm1": "PROVED",
+          "thm2": "PROVED",
+          "origin0": "PROVED",
+          "best_ep_score": 0.6177865102909094
+        },
+        {
+          "gen": 5,
+          "cex_pool_size": 0,
+          "thm1": "PROVED",
+          "thm2": "PROVED",
+          "origin0": "PROVED",
+          "best_ep_score": 0.6623749803431812
+        },
+        {
+          "gen": 10,
+          "cex_pool_size": 0,
+          "thm1": "PROVED",
+          "thm2": "PROVED",
+          "origin0": "PROVED",
+          "best_ep_score": 0.7342778803996189
+        },
+        {
+          "gen": 15,
+          "cex_pool_size": 0,
+          "thm1": "PROVED",
+          "thm2": "PROVED",
+          "origin0": "PROVED",
+          "best_ep_score": 0.7098529431459121
+        },
+        {
+          "gen": 20,
+          "cex_pool_size": 0,
+          "thm1": "PROVED",
+          "thm2": "PROVED",
+          "origin0": "PROVED",
+          "best_ep_score": 0.810925276626597
+        },
+        {
+          "gen": 25,
+          "cex_pool_size": 0,
+          "thm1": "PROVED",
+          "thm2": "PROVED",
+          "origin0": "PROVED",
+          "best_ep_score": 0.7800379044884073
+        },
+        {
+          "gen": 30,
+          "cex_pool_size": 0,
+          "thm1": "PROVED",
+          "thm2": "PROVED",
+          "origin0": "PROVED",
+          "best_ep_score": 0.7852584441555758
+        },
+        {
+          "gen": 35,
+          "cex_pool_size": 0,
+          "thm1": "PROVED",
+          "thm2": "PROVED",
+          "origin0": "PROVED",
+          "best_ep_score": 0.8778860451643754
+        },
+        {
+          "gen": 40,
+          "cex_pool_size": 0,
+          "thm1": "PROVED",
+          "thm2": "PROVED",
+          "origin0": "PROVED",
+          "best_ep_score": 0.8383618418515829
+        },
+        {
+          "gen": 45,
+          "cex_pool_size": 0,
+          "thm1": "PROVED",
+          "thm2": "PROVED",
+          "origin0": "PROVED",
+          "best_ep_score": 0.8319076286060039
+        },
+        {
+          "gen": 50,
+          "cex_pool_size": 0,
+          "thm1": "PROVED",
+          "thm2": "PROVED",
+          "origin0": "PROVED",
+          "best_ep_score": 0.8620198338748154
+        },
+        {
+          "gen": 55,
+          "cex_pool_size": 0,
+          "thm1": "PROVED",
+          "thm2": "PROVED",
+          "origin0": "PROVED",
+          "best_ep_score": 0.755795004189865
+        },
+        {
+          "gen": 60,
+          "cex_pool_size": 0,
+          "thm1": "PROVED",
+          "thm2": "PROVED",
+          "origin0": "PROVED",
+          "best_ep_score": 0.8303836944652384
+        },
+        {
+          "gen": 65,
+          "cex_pool_size": 0,
+          "thm1": "PROVED",
+          "thm2": "PROVED",
+          "origin0": "PROVED",
+          "best_ep_score": 0.8219840192541378
+        },
+        {
+          "gen": 70,
+          "cex_pool_size": 0,
+          "thm1": "PROVED",
+          "thm2": "PROVED",
+          "origin0": "PROVED",
+          "best_ep_score": 0.7972829741928082
+        },
+        {
+          "gen": 75,
+          "cex_pool_size": 0,
+          "thm1": "PROVED",
+          "thm2": "PROVED",
+          "origin0": "PROVED",
+          "best_ep_score": 0.8473188608134362
+        }
+      ],
+      "genome": [
+        [
+          [
+            6,
+            0,
+            2570,
+            259,
+            1765,
+            406,
+            0,
+            910
+          ],
+          [
+            1577,
+            2092,
+            2092,
+            2361,
+            3608,
+            2962,
+            2465,
+            2081
+          ]
+        ],
+        [
+          [
+            0,
+            3990,
+            2715,
+            1241,
+            2821,
+            2338,
+            3336,
+            2511
+          ],
+          [
+            0,
+            2912,
+            1156,
+            1046,
+            1181,
+            157,
+            2555,
+            4068
+          ]
+        ]
+      ],
+      "pruned_active_words": 3,
+      "pruned_per_layer": [
+        2,
+        1
+      ],
+      "pruned_id_score": 0.6381300464771423,
+      "pruned_ood_score": 0.20086697647607302,
+      "pruned_genome": [
+        [
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            2361,
+            3608,
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          [
+            0,
+            3990,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      ]
+    }
+  },
+  "dissect_l3_mod": {
+    "tmaze_mem": {
+      "ablation_test200": {
+        "baseline": {
+          "success_rate": 1.0,
+          "mean_score": 1.0555555555555554
+        },
+        "silence_L1": {
+          "success_rate": 0.0,
+          "mean_score": 0.12345000000000002
+        },
+        "silence_L2": {
+          "success_rate": 0.335,
+          "mean_score": 0.5035277777777778
+        },
+        "freeze_mod_L0": {
+          "success_rate": 0.0,
+          "mean_score": 0.12345000000000002
+        },
+        "freeze_mod_L1": {
+          "success_rate": 0.335,
+          "mean_score": 0.5035277777777778
+        }
+      },
+      "pruned_active_words": 39,
+      "pruned_per_layer": [
+        13,
+        15,
+        11
+      ],
+      "pruned_active_bytes": 58.5,
+      "pruned_test200_success": 1.0,
+      "pruned_test200_score": 1.0555555555555554,
+      "pruned_genome": [
+        [
+          [
+            3409,
+            1502,
+            0,
+            2424,
+            0,
+            3476,
+            3650,
+            2029
+          ],
+          [
+            388,
+            0,
+            3627,
+            3627,
+            2358,
+            4010,
+            2918,
+            1277
+          ]
+        ],
+        [
+          [
+            3209,
+            3150,
+            3373,
+            3110,
+            781,
+            2645,
+            0,
+            26
+          ],
+          [
+            1771,
+            3324,
+            2419,
+            170,
+            3644,
+            1183,
+            2002,
+            612
+          ]
+        ],
+        [
+          [
+            0,
+            3907,
+            0,
+            1244,
+            3252,
+            1199,
+            1889,
+            2851
+          ],
+          [
+            3499,
+            1271,
+            0,
+            1352,
+            1796,
+            0,
+            0,
+            1126
+          ]
+        ]
+      ],
+      "cue_trace": {
+        "left_steps": [
+          {
+            "step": 0,
+            "action": 0,
+            "pos": [
+              4,
+              4
+            ],
+            "eff_mods": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ]
+            ]
+          },
+          {
+            "step": 1,
+            "action": 0,
+            "pos": [
+              3,
+              4
+            ],
+            "eff_mods": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ]
+            ]
+          },
+          {
+            "step": 2,
+            "action": 0,
+            "pos": [
+              2,
+              4
+            ],
+            "eff_mods": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ]
+          },
+          {
+            "step": 3,
+            "action": 3,
+            "pos": [
+              2,
+              4
+            ],
+            "eff_mods": [
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ]
+            ]
+          },
+          {
+            "step": 4,
+            "action": 0,
+            "pos": [
+              1,
+              4
+            ],
+            "eff_mods": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ]
+            ]
+          },
+          {
+            "step": 5,
+            "action": 0,
+            "pos": [
+              1,
+              4
+            ],
+            "eff_mods": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                1,
+                1,
+                0
+              ]
+            ]
+          },
+          {
+            "step": 6,
+            "action": 0,
+            "pos": [
+              1,
+              4
+            ],
+            "eff_mods": [
+              [
+                1,
+                1,
+                0
+              ],
+              [
+                1,
+                1,
+                0
+              ],
+              [
+                1,
+                0,
+                1
+              ]
+            ]
+          },
+          {
+            "step": 7,
+            "action": 3,
+            "pos": [
+              1,
+              4
+            ],
+            "eff_mods": [
+              [
+                1,
+                0,
+                1
+              ],
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        ],
+        "right_steps": [
+          {
+            "step": 0,
+            "action": 0,
+            "pos": [
+              4,
+              4
+            ],
+            "eff_mods": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ]
+            ]
+          },
+          {
+            "step": 1,
+            "action": 0,
+            "pos": [
+              3,
+              4
+            ],
+            "eff_mods": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ]
+            ]
+          },
+          {
+            "step": 2,
+            "action": 0,
+            "pos": [
+              2,
+              4
+            ],
+            "eff_mods": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ]
+          },
+          {
+            "step": 3,
+            "action": 0,
+            "pos": [
+              1,
+              4
+            ],
+            "eff_mods": [
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ]
+            ]
+          },
+          {
+            "step": 4,
+            "action": 0,
+            "pos": [
+              1,
+              4
+            ],
+            "eff_mods": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ]
+            ]
+          },
+          {
+            "step": 5,
+            "action": 3,
+            "pos": [
+              1,
+              4
+            ],
+            "eff_mods": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                1,
+                1,
+                0
+              ]
+            ]
+          },
+          {
+            "step": 6,
+            "action": 0,
+            "pos": [
+              1,
+              4
+            ],
+            "eff_mods": [
+              [
+                1,
+                1,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          },
+          {
+            "step": 7,
+            "action": 2,
+            "pos": [
+              1,
+              4
+            ],
+            "eff_mods": [
+              [
+                1,
+                0,
+                1
+              ],
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    "cartpole_blind_vel": {
+      "ablation_id60": {
+        "baseline": 0.5105956625048752,
+        "silence_L1": 0.15853498056529472,
+        "silence_L2": 0.18725324574993163,
+        "freeze_mod_L0": 0.15853498056529472,
+        "freeze_mod_L1": 0.18725324574993163
+      },
+      "pruned_active_words": 18,
+      "pruned_per_layer": [
+        9,
+        5,
+        4
+      ],
+      "pruned_active_bytes": 27.0,
+      "pruned_id60_score": 0.5105956625048752,
+      "pruned_genome": [
+        [
+          [
+            0,
+            1465,
+            1047,
+            3592,
+            210,
+            0,
+            0,
+            1763
+          ],
+          [
+            0,
+            905,
+            2840,
+            1283,
+            4,
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          [
+            0,
+            2285,
+            2023,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            2178,
+            2178,
+            0,
+            0,
+            2274
+          ]
+        ],
+        [
+          [
+            0,
+            3277,
+            3496,
+            0,
+            790,
+            0,
+            0,
+            1523
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      ]
+    }
+  },
+  "total_sec": 140.0
+}

@@ -29,6 +29,7 @@ Durch die **Single-Top-ROM-Invariante** (nur die oberste Ebene $L_{K-1}$ trägt 
 | **6. Track A: Bilderkennung & Pfad-Topologie** | [06 — Track A: Bilderkennung](wiki/06_Track_A_Bilderkennung.md) | Exp. 19 | `digits_8x8`: MLPs gewinnen (`85.0 %` OOD vs. `34.5 %` ProveNet); `topo_reach`: **`21.0 B`** Wellen-ROM skaliert **`100.0 %` (`6×6 -> 14×14`)** & ist **`PROVED`** |
 | **7. Track C: Bit-Parallele NP-Graphen** | [07 — Track C: NP-Graphen](wiki/07_Track_C_NP_Graphen.md) | Exp. 20 | `Max-Cut` **`6.0 B`** (`7-Way` SIMD): **`0.8661`** @ `N=160` > `PI-GNN 2756 B` (`0.7928`); `MIS` **`3.0 B`** (`16-Way`), **5 Theoreme `PROVED`** |
 | **8. Architektur-Hebel & Multi-ROMs** | [08 — Architektur-Hebel](wiki/08_Architektur_Hebel_und_MultiROM.md) | Exp. 21 | **Lanes vs. Layer**; `L1_op` beste Reaktivität (`0.6140` OOD); **`L3_mod` (`72 B` Multi-ROM) `100 %` `tmaze_mem` & `~2×` `blind_vel` (`PROVED` in `5.7 ms`)** |
+| **9. CEGIS & Multi-ROM-Sezierung** | [09 — CEGIS & Sezierung](wiki/09_CEGIS_und_MultiROM_Sezierung.md) | Exp. 22 | **CEGIS** heilt `MIS`-Skalenfalle (**`3.0 B` `PROVED @ Gen 44`**, `N=160: 0.3941`); `L2_mod` auf **`4.5 B`** geprunt; **`L3_mod`-Hierarchie** kausal bewiesen |
 
 Weitere Basis-Dokumente: [SPEC.md](wiki/SPEC.md) · [DECISIONS.md](wiki/DECISIONS.md) · [LAB_LOG.md](wiki/LAB_LOG.md) · [RESEARCH_ROADMAP.md](wiki/RESEARCH_ROADMAP.md)
 
@@ -50,6 +51,7 @@ ProveNet/
 │   ├── 06_Track_A_Bilderkennung.md
 │   ├── 07_Track_C_NP_Graphen.md
 │   ├── 08_Architektur_Hebel_und_MultiROM.md
+│   ├── 09_CEGIS_und_MultiROM_Sezierung.md
 │   ├── images/                # Publikations-Plots, Kymographen & Duell-GIFs
 │   ├── SPEC.md / DECISIONS.md / LAB_LOG.md / RESEARCH_ROADMAP.md / RESEARCH_LOG.md
 ├── src/
@@ -65,6 +67,7 @@ ProveNet/
 │   ├── coevolution.py         # Symmetrische Self-Play-Arena, HoF, Elo & Blondie24-Suche
 │   ├── dissect.py             # Ablation, exaktes Befehls-Pruning & Tick-Trace
 │   ├── prove.py               # Symbolischer AIG-Compiler & 4-Tier-Beweiser (inkl. ROBDD)
+│   ├── cegis.py               # Counterexample-Guided Evolutionary Synthesis (MIS & Multi-ROM)
 │   ├── robot_control.py       # Track B: CartPole-Physik, LQR/MLP/RNN & Evolution
 │   ├── vision_tasks.py        # Track A: digits_8x8, topo_reach & NumPy-CNN/MLP-Backprop
 │   ├── graph_np.py            # Track C: 3-reg. Graphen, Max-Cut/MIS SIMD & PI-GNN
@@ -72,9 +75,9 @@ ProveNet/
 │   ├── control_gui.py         # Interaktive Track-B CartPole-Duell-GUI
 │   ├── vision_gui.py          # Interaktive Track-A Vision- & Topologie-Wellen-GUI
 │   └── graph_gui.py           # Interaktive Track-C NP-Graphen-Relaxations-GUI
-├── tests/                     # Automatisierte Pytest-Suite (17 Testmodule, 67 Tests)
+├── tests/                     # Automatisierte Pytest-Suite (18 Testmodule, 71 Tests)
 └── experiments/               # Reproduzierbare Evolutions-, Sezier-, Beweis- & Plot-Skripte
-    ├── brains/                # Gespeicherte & geprunte JSON-Gehirne (Exp. 4–21)
+    ├── brains/                # Gespeicherte & geprunte JSON-Gehirne (Exp. 4–22)
     └── genomes/               # Physik-Genome (Exp. 1–3)
 ```
 
@@ -103,5 +106,7 @@ python -m venv --system-site-packages .venv
 .\.venv\Scripts\python.exe experiments/certify_and_plot_graph_np.py# Exp. 20: Track C Zertifizierung & Plots
 .\.venv\Scripts\python.exe experiments/study_architecture_levers.py # Exp. 21: L1..L3, Bootstrap & Multi-ROM
 .\.venv\Scripts\python.exe experiments/plot_architecture_levers.py  # Exp. 21: Architektur-Vergleichsgrafik
+.\.venv\Scripts\python.exe experiments/run_cegis_and_dissect.py     # Exp. 22: CEGIS & Multi-ROM-Sezierung
+.\.venv\Scripts\python.exe experiments/plot_cegis_and_dissect.py    # Exp. 22: CEGIS-/Sezier-Grafik
 .\.venv\Scripts\python.exe experiments/generate_wiki_visuals.py     # Wiki-Übersichtsgrafiken
 ```
