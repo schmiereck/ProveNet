@@ -691,6 +691,55 @@ Test in [experiments/evolve_hierarchy.py](file:///C:/Users/thomas/Projekte/Prove
    - **Theorem 3 (`PROVED`, `tier1_aig_const`, `0.0000 s`):** *Source-Free Quietness* über alle $2^{16} = 65.536$ quellenfreie Netze (`T = 48`).
 - **Publikations-Visualisierungen & Live-GUI:** [exp19_vision_pareto_scaling.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp19_vision_pareto_scaling.png), [exp19_vision_wave_vs_cnn.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp19_vision_wave_vs_cnn.png), animiertes Wellen-Duell-GIF [exp19_topo_wave_duel.gif](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp19_topo_wave_duel.gif) sowie interaktive Live-GUI [src/vision_gui.py](file:///C:/Users/thomas/Projekte/ProveNet/src/vision_gui.py).
 
+---
+
+## 23. Experiment 20 — Track C: Bit-Parallele NP-Graphenoptimierung (`Max-Cut` & `MIS` vs. Greedy, Spektral & PI-GNN)
+
+- **Implementierung & GUI:**
+  - Graphen-Engine, Luby-Clocking, Baselines, NumPy-Adam-PI-GNN & Evolution: [src/graph_np.py](file:///C:/Users/thomas/Projekte/ProveNet/src/graph_np.py) (`GraphTopology` über zufällige `3`-reguläre Graphen, konfliktfreie lokale Luby-Takte `sample_luby_masks`, `7`-Wege-SIMD `Max-Cut` in `MASK7 = 0x5551`, `16`-Wege-SIMD `MIS` über alle `16` Bits in `uint16`, exakte Löser `exact_maxcut_3reg` / `exact_mis_3reg`, `GraphPIGNN` `4 -> 16 -> 16 -> 1` mit `689` Parametern = `2756 B fp32` / `689 B int8`).
+  - Interaktive Live-GUI & PIL-Duell-Renderer: [src/graph_gui.py](file:///C:/Users/thomas/Projekte/ProveNet/src/graph_gui.py) (`GraphSimGUI`, `render_graph_duel_frame_pil`).
+  - Tests: [tests/test_graph_np.py](file:///C:/Users/thomas/Projekte/ProveNet/tests/test_graph_np.py) (`3 passed in 0.60 s`; `PI-GNN`-Gradienten per finiter Differenz `< 1e-6`, `exact_mis_3reg` vs. Brute-Force, monotone `Max-Cut`-Runden, `100 %` konfliktfreie `MIS`-Lanes).
+  - Skripte & Artefakte: [experiments/evolve_graph_np.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/evolve_graph_np.py), [experiments/certify_and_plot_graph_np.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/certify_and_plot_graph_np.py), [experiments/brains/exp20_graph_maxcut.json](file:///C:/Users/thomas/Projekte/ProveNet/experiments/brains/exp20_graph_maxcut.json), [experiments/brains/exp20_graph_mis.json](file:///C:/Users/thomas/Projekte/ProveNet/experiments/brains/exp20_graph_mis.json).
+
+### Benchmarks (Training NUR auf `N = 10` -> Zero-Shot-Skalierung auf je `30` Testgraphen pro Größe)
+
+**Aufgabe C1 (`maxcut_3reg`, Anteil geschnittener Kanten `/ |E|`):**
+
+| Modell | Größe (Bytes) | `N = 10` (Train) | `N = 20` (ZS) | `N = 40` (ZS) | `N = 80` (ZS) | `N = 160` (ZS) | Formale Prüfung |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| `Exact-OPT` | Exakt | `0.8644` | `0.8833` | `—` | `—` | `—` | Referenz |
+| `Spectral-Cut (Eig min A)` | Global LA | `0.8444` | `0.8667` | `0.8839` | `0.8844` | **`0.8881`** | Global (`O(N³)`) |
+| **`ProveNet L1_hom_cert` (4W)** | **`6.0 B`** | **`0.8644`** | **`0.8756`** | **`0.8861`** | **`0.8736`** | `0.8661` | **`PROVED` MC-1..3** |
+| `ProveNet L1_hom` (evo, 2W) | `3.0 B` | `0.8578` | `0.8589` | `0.8528` | `0.8417` | `0.8289` | `MC-1, MC-3 REFUTED` |
+| `PI-GNN (2L MP)` | `2756 B` *(689 B int8)* | `0.8444` | `0.8444` | `0.8250` | `0.7983` | `0.7928` | Black-Box |
+| `ProveNet L2_hom` (evo, 2W) | `3.0 B` | `0.8200` | `0.8067` | `0.8050` | `0.7825` | `0.7624` | — |
+| `Greedy (1-Pass)` | Heuristik | `0.7178` | `0.7244` | `0.7444` | `0.7403` | `0.7443` | — |
+| `Random (Best-of-7)` | Zufall | `0.6689` | `0.6056` | `0.5961` | `0.5508` | `0.5433` | — |
+
+**Aufgabe C2 (`mis_3reg`, konfliktfreie unabhängige Knoten `/ N`):**
+
+| Modell | Größe (Bytes) | `N = 10` (Train) | `N = 20` (ZS) | `N = 40` (ZS) | `N = 80` (ZS) | `N = 160` (ZS) | Formale Prüfung |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| `Exact-OPT` | Exakt | `0.4000` | `0.4167` | `—` | `—` | `—` | Referenz |
+| `Greedy (MinDeg)` | Global | `0.3933` | `0.4017` | **`0.4225`** | **`0.4262`** | **`0.4279`** | Grad-Heuristik |
+| `Random (Best-of-16)` | Zufall | `0.4000` | `0.4133` | `0.4075` | `0.4000` | `0.3973` | — |
+| `PI-GNN (2L MP)` | `2756 B` *(689 B int8)* | `0.4000` | `0.4067` | `0.4125` | `0.4000` | `0.3958` | Black-Box + Greedy-Dec. |
+| **`ProveNet L1_hom_cert` (2W)** | **`3.0 B`** | **`0.4000`** | **`0.4083`** | `0.4033` | `0.3979` | `0.3927` | **`PROVED` MIS-1..2** |
+| `ProveNet L1_hom` (evo, 1W) | `1.5 B` | `0.3967` | `0.4100` | `0.3442` | `0.1808` | `0.0131` | **`MIS-1 REFUTED` (`N1` fehlt)** |
+| `ProveNet L2_hom` (evo, 3W) | `4.5 B` | `0.3900` | `0.3333` | `0.1692` | `0.0442` | `0.0000` | Kollabiert bei $N \ge 40$ |
+
+### Zentrale Erkenntnisse & Formale Verifikation (`src/prove.py`)
+
+1. **`P != NP`-Ehrlichkeit & Bit-Parallelismus:** ProveNet löst keine NP-vollständigen Probleme im polynomiellen Worst Case exakt. Als verteilte Relaxations-Maschine packt es jedoch `7` (`Max-Cut`) bzw. `16` (`MIS`) unabhängige Optimierungspfade in **ein einziges `uint16`-Register** und übertrifft mit `6.0 B` (`L1_hom_cert`) auf `Max-Cut` über alle Skalen (`N=10..160`) sowohl das **`459×` größere `PI-GNN` (`2756 B`)** (`0.8661` vs. `0.7928` bei `N=160`) als auch `Greedy` (`0.7443`) und `Random` (`0.5433`).
+2. **Skalen-Trap-Entlarvung durch formale Verifikation:** Frei evolviertes `L1_hom` fand für `Max-Cut` (`3.0 B`, `AND(~N3,~N1) | ~N2`) bereits `0.8289` bei `N=160`, für `MIS` (`1.5 B`, `AND(~N2, ~N3)`) jedoch eine **trügerische Abkürzung** (ignoriert Nachbar `N1`): auf `N=10` noch unauffällig (`0.3967`), auf `N=160` kollabiert sie wegen Kantenkonflikten auf `0.0131`. `src/prove.py` widerlegt (`REFUTED`) beide evolvierten ROMs in **`<= 0.0006 s`** und beweist alle **5 universellen Theoreme** auf `L1_hom_cert` (`6.0 B` & `3.0 B`):
+   - **Thm MC-1 (`PROVED`, `tier2_5_robdd`, `21 vars`, `0.0004 s`):** Exakte 7-Lane Anti-Majority & Zero-Masking über alle $2^{21} = 2.097.152$ Nachbar-Zustände.
+   - **Thm MC-2 (`PROVED`, `tier1_aig_const`, `0.0000 s`):** Zero Cross-Talk auf Lane 0 unter beliebigen Flips in Lanes `1..6`.
+   - **Thm MC-3 (`PROVED`, `tier2_5_robdd`, `21 vars`, `0.0004 s`):** Exakte $\mathbb{Z}_2$ Spin-Flip-Symmetrie über alle 7 Lanes.
+   - **Thm MIS-1 (`PROVED`, `tier2_5_robdd`, `48 vars`, `0.0002 s`):** Universelle Konfliktfreiheit über alle `16` SIMD-Lanes ($2^{48}$ Zustände).
+   - **Thm MIS-2 (`PROVED`, `tier1_aig_const`, `0.0000 s`):** Universelle Maximalität (`~N0 & ~N1 & ~N2 -> o=1`) über alle `16` Lanes ($2^{48}$ Zustände).
+- **Publikations-Visualisierungen & Live-GUI:** [exp20_np_scaling_pareto.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp20_np_scaling_pareto.png), [exp20_np_relaxation_curves.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp20_np_relaxation_curves.png), animiertes Max-Cut-Duell-GIF [exp20_maxcut_duel.gif](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp20_maxcut_duel.gif) sowie [src/graph_gui.py](file:///C:/Users/thomas/Projekte/ProveNet/src/graph_gui.py).
+
+
 
 
 

@@ -46,3 +46,5 @@ flowchart TD
 | **Exp. 19 (Thm 1)** | **`topo_reach L1_hom_cert` (`21.0 B`) Barrier Cut ($2^{10}$ Netze)** | **`PROVED`** | **`tier1_aig_const`** | **`0 / 0`** | **`0.0000 s`** | **Sperrwand `r=2` verhindert falschen Ziel-Treffer** |
 | **Exp. 19 (Thm 2)** | **`topo_reach L1_hom_cert` (`21.0 B`) Path Completeness ($2^{11}$)** | **`PROVED`** | **`tier1_aig_const`** | **`0 / 0`** | **`0.0000 s`** | **Ziel feuert unter allen `2048` Störmustern** |
 | **Exp. 19 (Thm 3)** | `topo_reach L1_hom_cert` (`21.0 B`) Source-Free Quietness ($2^{16}$) | **`PROVED`** | `tier1_aig_const` | `0 / 0` | `0.0000 s` | **Ohne Quelle bleibt Ausgang stets `0`** |
+| **Exp. 20 (MC-1..3)** | **`Max-Cut L1_hom_cert` (`6.0 B`, 7-Way Anti-Majority & $\mathbb{Z}_2$)** | **`PROVED`** | **`tier2_5_robdd` / `tier1`** | **`21 / —`** | **`0.0004 s`** | **Über alle $2^{21}$ Nachbarzustände universell für $N \ge 4$ (`L1_hom` evo `REFUTED`)** |
+| **Exp. 20 (MIS-1..2)** | **`MIS L1_hom_cert` (`3.0 B`, 16-Way Konfliktfrei & Maximal)** | **`PROVED`** | **`tier2_5_robdd` / `tier1`** | **`48 / —`** | **`0.0002 s`** | **Über alle $2^{48}$ Lane-Zustände universell (`L1_hom` 1W-Abkürzung `REFUTED`)** |

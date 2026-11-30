@@ -6,12 +6,12 @@ Durch die **Single-Top-ROM-Invariante** (nur die oberste Ebene $L_{K-1}$ trägt 
 
 ---
 
-## Visuelle Highlights (Track B & Track A vs. Neuronale Netze)
+## Visuelle Highlights (Track B, Track A & Track C vs. Neuronale Netze)
 
-| Track B — Zertifizierte Roboter-Steuerung (`9.0 B`, `PROVED`) | Track A — Skalierende Topologie-Welle (`21.0 B`, `PROVED`) |
-| :---: | :---: |
-| ![CartPole OOD-Duell: ProveNet 9.0 B vs. Std-MLP 388 B](wiki/images/exp18_cartpole_duel.gif) | ![14x14 Zero-Shot Wellen-Duell: ProveNet 21 B vs. Deep-CNN 15.9 KB](wiki/images/exp19_topo_wave_duel.gif) |
-| **96 % OOD-Überleben** (`2.2×` Masse, `±12 N` Wind) vs. `41 %` Deep-MLP (`4996 B`) | **100.0 % Zero-Shot Transfer (`6×6 -> 14×14`)** vs. `53.0 %` Deep-CNN (`16.2 KB`) |
+| Track B — Roboter-Steuerung (`9.0 B`, `PROVED`) | Track A — Topologie-Welle (`21.0 B`, `PROVED`) | Track C — NP `Max-Cut` (`6.0 B`, `PROVED`) |
+| :---: | :---: | :---: |
+| ![CartPole OOD-Duell: ProveNet 9.0 B vs. Std-MLP 388 B](wiki/images/exp18_cartpole_duel.gif) | ![14x14 Zero-Shot Wellen-Duell: ProveNet 21 B vs. Deep-CNN 15.9 KB](wiki/images/exp19_topo_wave_duel.gif) | ![N=40 Max-Cut Duell: ProveNet 6.0 B vs. PI-GNN 2.76 KB](wiki/images/exp20_maxcut_duel.gif) |
+| **96 % OOD-Überleben** vs. `41 %` Deep-MLP (`4996 B`) | **100 % Zero-Shot (`6×6 -> 14×14`)** vs. `53 %` Deep-CNN | **`0.8661` @ `N=160` (`7`-Way SIMD)** vs. `0.7928` `PI-GNN` |
 
 ---
 
@@ -27,6 +27,7 @@ Durch die **Single-Top-ROM-Invariante** (nur die oberste Ebene $L_{K-1}$ trägt 
 | **4. Symbolischer Bitvektor-Compiler & Beweiser** | [04 — Formale Verifikation](wiki/04_Formale_Verifikation.md) | Exp. 17–19 | **4-Tier-Solver** (`tier1_aig_const`, `tier2_bitparallel`, `tier2_5_robdd`, `tier3_dpll`): *Blondie24* ($3.81\cdot 10^{12}$ Bretter), CartPole ($2^{40}$ Zustände in `0.16 s`) |
 | **5. Track B: Zertifizierte Roboter-Steuerung** | [05 — Track B: Roboter-Steuerung](wiki/05_Track_B_Roboter_Steuerung.md) | Exp. 18 | `L1_hom_cert` (**`9.0 B`** aktiv): **`96 %` OOD-Survival** (`0.9005`) vs. Deep-MLP (`41 %`); `int16`-Bug in `0.0014 s` widerlegt, Fix formal **`PROVED`** |
 | **6. Track A: Bilderkennung & Pfad-Topologie** | [06 — Track A: Bilderkennung](wiki/06_Track_A_Bilderkennung.md) | Exp. 19 | `digits_8x8`: MLPs gewinnen (`85.0 %` OOD vs. `34.5 %` ProveNet); `topo_reach`: **`21.0 B`** Wellen-ROM skaliert **`100.0 %` (`6×6 -> 14×14`)** & ist **`PROVED`** |
+| **7. Track C: Bit-Parallele NP-Graphen** | [07 — Track C: NP-Graphen](wiki/07_Track_C_NP_Graphen.md) | Exp. 20 | `Max-Cut` **`6.0 B`** (`7-Way` SIMD): **`0.8661`** @ `N=160` > `PI-GNN 2756 B` (`0.7928`); `MIS` **`3.0 B`** (`16-Way`), **5 Theoreme `PROVED`** |
 
 Weitere Basis-Dokumente: [SPEC.md](wiki/SPEC.md) · [DECISIONS.md](wiki/DECISIONS.md) · [LAB_LOG.md](wiki/LAB_LOG.md) · [RESEARCH_ROADMAP.md](wiki/RESEARCH_ROADMAP.md)
 
@@ -46,6 +47,7 @@ ProveNet/
 │   ├── 04_Formale_Verifikation.md
 │   ├── 05_Track_B_Roboter_Steuerung.md
 │   ├── 06_Track_A_Bilderkennung.md
+│   ├── 07_Track_C_NP_Graphen.md
 │   ├── images/                # Publikations-Plots, Kymographen & Duell-GIFs
 │   ├── SPEC.md / DECISIONS.md / LAB_LOG.md / RESEARCH_ROADMAP.md / RESEARCH_LOG.md
 ├── src/
@@ -63,12 +65,14 @@ ProveNet/
 │   ├── prove.py               # Symbolischer AIG-Compiler & 4-Tier-Beweiser (inkl. ROBDD)
 │   ├── robot_control.py       # Track B: CartPole-Physik, LQR/MLP/RNN & Evolution
 │   ├── vision_tasks.py        # Track A: digits_8x8, topo_reach & NumPy-CNN/MLP-Backprop
+│   ├── graph_np.py            # Track C: 3-reg. Graphen, Max-Cut/MIS SIMD & PI-GNN
 │   ├── gui.py                 # Observer-GUI für Ökosystem & Physik-Genome
 │   ├── control_gui.py         # Interaktive Track-B CartPole-Duell-GUI
-│   └── vision_gui.py          # Interaktive Track-A Vision- & Topologie-Wellen-GUI
-├── tests/                     # Automatisierte Pytest-Suite (15 Testmodule, 61 Tests)
+│   ├── vision_gui.py          # Interaktive Track-A Vision- & Topologie-Wellen-GUI
+│   └── graph_gui.py           # Interaktive Track-C NP-Graphen-Relaxations-GUI
+├── tests/                     # Automatisierte Pytest-Suite (16 Testmodule, 64 Tests)
 └── experiments/               # Reproduzierbare Evolutions-, Sezier-, Beweis- & Plot-Skripte
-    ├── brains/                # Gespeicherte & geprunte JSON-Gehirne (Exp. 4–19)
+    ├── brains/                # Gespeicherte & geprunte JSON-Gehirne (Exp. 4–20)
     └── genomes/               # Physik-Genome (Exp. 1–3)
 ```
 
@@ -88,10 +92,12 @@ python -m venv --system-site-packages .venv
 .\.venv\Scripts\python.exe -m src.gui          # Zell-Ökosystem & Physik-Genome
 .\.venv\Scripts\python.exe src/control_gui.py  # Track B: CartPole (ProveNet 9 B vs. MLP)
 .\.venv\Scripts\python.exe src/vision_gui.py   # Track A: Hex-Pfad-Welle & 8x8 Ziffern
+.\.venv\Scripts\python.exe src/graph_gui.py    # Track C: Max-Cut & MIS SIMD-Relaxation
 
 # 4. Zentrale Experiment-Suites reproduzieren:
-.\.venv\Scripts\python.exe experiments/prove_champions.py         # Exp. 17: Alle Champion-Beweise
+.\.venv\Scripts\python.exe experiments/prove_champions.py          # Exp. 17: Alle Champion-Beweise
 .\.venv\Scripts\python.exe experiments/certify_and_plot_control.py # Exp. 18: Track B ROBDD-Zertifizierung & Plots
 .\.venv\Scripts\python.exe experiments/certify_and_plot_vision.py  # Exp. 19: Track A Zertifizierung & Plots
-.\.venv\Scripts\python.exe experiments/generate_wiki_visuals.py    # Wiki-Übersichtsgrafiken
+.\.venv\Scripts\python.exe experiments/certify_and_plot_graph_np.py# Exp. 20: Track C Zertifizierung & Plots
+.\.venv\Scripts\python.exe experiments/generate_wiki_visuals.py     # Wiki-Übersichtsgrafiken
 ```

@@ -28,6 +28,7 @@ flowchart LR
 | **04** | [Symbolischer Bitvektor-Compiler & Formaler Beweiser](04_Formale_Verifikation.md) | Exp. 17–19 | **4-Tier-Solver** ohne Drittanbieter-Abhängigkeiten: *Blondie24* ($3.81\times 10^{12}$ Bretter), CartPole ($2^{40}$ Zustände, `0.16 s`) |
 | **05** | [Track B: Zertifizierte Roboter-Steuerung (CartPole vs. NN)](05_Track_B_Roboter_Steuerung.md) | Exp. 18 | **`9.0 B` `L1_hom_cert`**: **`96 %` OOD-Survival** (`0.9005`) vs. Deep-MLP `4996 B` (`41 %`), formal **`PROVED` (`tier2_5_robdd`)** |
 | **06** | [Track A: Kompakte Bilderkennung & Skalierende Topologie](06_Track_A_Bilderkennung.md) | Exp. 19 | **`21.0 B` Wellen-ROM**: **`100 %` Zero-Shot `6×6 -> 10×10 -> 14×14`** vs. Deep-CNN (`53.0 %`), **`PROVED` (`tier1_aig_const`)** |
+| **07** | [Track C: Bit-Parallele NP-Graphen (`Max-Cut` & `MIS`)](07_Track_C_NP_Graphen.md) | Exp. 20 | **`6.0 B` `7-Way` Max-Cut (`0.8661` @ `N=160`)** > `PI-GNN 2.8 KB` (`0.7928`); **`3.0 B` `16-Way` MIS**, alle **`PROVED`** ($2^{21}$/$2^{48}$) |
 
 ---
 
