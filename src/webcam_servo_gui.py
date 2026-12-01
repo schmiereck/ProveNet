@@ -18,9 +18,17 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from src.camera_frontend import HexRetinaConfig, HexRetinaFrontend, render_real_pixel_camera_frame
+from src.object_discovery import discover_frame_proposals
 from src.raspclaws_client import RaspClaws, RaspClawsServoController
 from src.realtime_c99 import RealtimeProveNetEngine
-from src.room_map import LocalizationResult, RoomMap, capture_head_panorama, draw_room_map_panel
+from src.room_map import (
+    LocalizationResult,
+    RoomMap,
+    capture_360_room_scan,
+    capture_head_panorama,
+    draw_room_map_panel,
+    wrap_angle_deg,
+)
 
 
 _ORIENT_LABELS = {0: "Hor_0°", 1: "Diag_60°", 2: "Diag_120°", 3: "Hub/Rund"}
@@ -299,6 +307,7 @@ class WebcamServoApp:
             ("Rot", "color_red"),
             ("Blau", "color_blue"),
             ("Grün", "color_green"),
+            ("Auto (Alle)", "auto_salient"),
         ]:
             tk.Radiobutton(
                 ctrl,
@@ -483,6 +492,10 @@ class WebcamServoApp:
             bg="#0f766e", fg="#ffffff", relief=tk.FLAT, padx=7,
         ).pack(side=tk.LEFT, padx=3)
         tk.Button(
+            map_bar, text="Auto-Erkennen", command=self._map_discover_frame,
+            bg="#0d9488", fg="#ffffff", relief=tk.FLAT, padx=7,
+        ).pack(side=tk.LEFT, padx=3)
+        tk.Button(
             map_bar, text="Raum scannen", command=self._map_scan_room,
             bg="#0284c7", fg="#ffffff", relief=tk.FLAT, padx=7,
         ).pack(side=tk.LEFT, padx=3)
@@ -612,32 +625,68 @@ class WebcamServoApp:
         )
         tag = "NEU" if is_new else f"UPDATE sim={sim:.2f}"
         self.map_status_var.set(
-            f"{node.landmark_id} ({node.shape_hint}, {tag}) | Objekte={len(self.room_map.landmarks)} Orte={len(self.room_map.places)}"
+            f"{node.landmark_id}/{node.class_id} ({node.shape_hint}, {tag}) | Obj={len(self.room_map.landmarks)} Kls={len(self.room_map.class_memory.classes)}"
         )
 
-    def _map_scan_room(self) -> None:
+    def _map_discover_frame(self) -> None:
+        frame_bgr, _ = self._next_frame_bgr()
+        pan_s = int(self._rc_robot.head_pan_steps) if (self._rc_robot is not None and self._rc_robot.is_connected()) else 0
+        found = self.room_map.discover_and_map_frame(frame_bgr, pan_steps=pan_s)
+        self.map_status_var.set(
+            f"Auto-Erkannt: {len(found)} | Obj={len(self.room_map.landmarks)} Kls={len(self.room_map.class_memory.classes)} Orte={len(self.room_map.places)}"
+        )
+
+    def _gather_scan_angles(self) -> tuple[dict[int, np.ndarray], bool]:
+        """Liefert 360°-Körper+Kopf-Winkel (wenn ARMED+Körper drehen aktiv), sonst sicheren reinen Kopfscan."""
         if self._rc_robot is not None and self._rc_robot.is_connected():
+            if self.armed_var.get() and self.body_turn_var.get():
+                angles = capture_360_room_scan(
+                    self._rc_robot,
+                    n_sectors=4,
+                    turn_sec=float(self.turn_sec_var.get()),
+                    standby_after=True,
+                )
+                return angles, True
             pan_frames = capture_head_panorama(self._rc_robot, pan_steps_seq=(-6, -3, 0, 3, 6), step_delay_sec=0.14)
-        else:
-            fr, _ = self._next_frame_bgr()
-            pan_frames = {0: fr}
-        if not pan_frames:
+            angles = {
+                int(round(wrap_angle_deg(int(ps) * self.room_map.pan_deg_per_step))): fr
+                for ps, fr in pan_frames.items()
+            }
+            return angles, False
+        fr, _ = self._next_frame_bgr()
+        return {0: fr}, False
+
+    def _map_scan_room(self) -> None:
+        angle_frames, full_360 = self._gather_scan_angles()
+        if not angle_frames:
             self.map_status_var.set("Raumscan fehlgeschlagen (kein Kamerabild)")
             return
-        place = self.room_map.record_place(pan_frames)
+        for deg, fr in angle_frames.items():
+            self.room_map.discover_and_map_frame(fr, pan_steps=0, heading_offset_deg=float(deg))
+        place = self.room_map.record_place(angle_frames=angle_frames)
+        self.room_map.consolidate_classes()
+        mode_tag = "360° Körper+Kopf" if full_360 else "Kopf-Panorama"
         self.map_status_var.set(
-            f"Ort {place.place_id} ({len(place.pan_views)} Blicke) | Objekte={len(self.room_map.landmarks)} Orte={len(self.room_map.places)}"
+            f"{mode_tag} {place.place_id} ({len(place.pan_views)} Blicke) | Obj={len(self.room_map.landmarks)} Kls={len(self.room_map.class_memory.classes)} Orte={len(self.room_map.places)}"
         )
 
     def _map_localize(self) -> None:
-        if self._rc_robot is not None and self._rc_robot.is_connected():
-            pan_frames = capture_head_panorama(self._rc_robot, pan_steps_seq=(-6, -3, 0, 3, 6), step_delay_sec=0.14)
-        else:
-            fr, _ = self._next_frame_bgr()
-            pan_frames = {0: fr}
-        center_fr = pan_frames.get(0) or next(iter(pan_frames.values()), None)
-        obs = [{"frame_bgr": center_fr, "pan_steps": 0, "target_fill": self._last_rc_target_fill}] if center_fr is not None else None
-        loc = self.room_map.localize(pan_frames=pan_frames, observed_objects=obs, update_robot_pose=True)
+        angle_frames, _ = self._gather_scan_angles()
+        obs: list[dict[str, Any]] = []
+        for deg, fr in angle_frames.items():
+            _lbls, props = discover_frame_proposals(fr, min_cells=2)
+            img_w = max(1.0, float(fr.shape[1]))
+            for prop in props:
+                dx_norm = (prop.centroid_xy[0] - 0.5 * img_w) / (0.5 * img_w)
+                obs.append(
+                    {
+                        "frame_bgr": fr,
+                        "focus_xy": prop.centroid_xy,
+                        "rel_bearing_deg": float(deg) + float(dx_norm * 26.0),
+                        "target_fill": prop.fill_ratio,
+                    }
+                )
+        loc = self.room_map.localize(angle_frames=angle_frames, observed_objects=obs or None, update_robot_pose=True)
         self._last_loc = loc
         if loc.confidence >= 0.55 and self._rc_ctrl is not None:
             self._rc_ctrl.set_pose(loc.pos_xy[0], loc.pos_xy[1], loc.heading_deg)
@@ -751,7 +800,9 @@ class WebcamServoApp:
             self.robot_r, self.robot_c, self.robot_ori = 6, 6, 3
             mode_now = self.mode_var.get()
             self._rc_ctrl.frontend.cfg.mode = mode_now
-            self._rc_ctrl.frontend.cfg.min_response = 55.0 if mode_now == "color_red" else 18.0
+            self._rc_ctrl.frontend.cfg.min_response = (
+                28.0 if mode_now == "auto_salient" else (55.0 if mode_now == "color_red" else 18.0)
+            )
             self._rc_ctrl.frontend.cfg.sensitivity = float(self.sens_var.get())
             self._rc_ctrl.dry_run = not bool(self.armed_var.get())
             self._rc_ctrl.enable_search = bool(self.search_var.get())

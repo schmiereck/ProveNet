@@ -12,6 +12,12 @@ from typing import Any, Protocol, Sequence
 import cv2
 import numpy as np
 
+from src.object_discovery import (
+    LatentClassMemory,
+    ObjectClassPrototype,
+    ObjectProposal,
+    discover_frame_proposals,
+)
 from src.topology import HexGrid2D
 from src.vision_tasks import build_topo_wave_cert_genome, rollout_topo_wave_trace
 
@@ -433,6 +439,7 @@ class LandmarkNode:
     mean_rgb: tuple[int, int, int]
     shape_hint: str
     last_seen_ts: float
+    class_id: str = ""
     note: str = ""
 
     def to_dict(self) -> dict[str, Any]:
@@ -446,6 +453,7 @@ class LandmarkNode:
             "mean_rgb": [int(c) for c in self.mean_rgb],
             "shape_hint": self.shape_hint,
             "last_seen_ts": float(self.last_seen_ts),
+            "class_id": self.class_id,
             "note": self.note,
         }
 
@@ -461,6 +469,7 @@ class LandmarkNode:
             mean_rgb=(int(d["mean_rgb"][0]), int(d["mean_rgb"][1]), int(d["mean_rgb"][2])),
             shape_hint=str(d["shape_hint"]),
             last_seen_ts=float(d["last_seen_ts"]),
+            class_id=str(d.get("class_id", "")),
             note=str(d.get("note", "")),
         )
 
@@ -542,6 +551,7 @@ class RoomMap:
         self.robot_pose: tuple[float, float, float] = (0.0, 0.0, 0.0)
         self.landmarks: dict[str, LandmarkNode] = {}
         self.places: dict[str, PlaceNode] = {}
+        self.class_memory = LatentClassMemory()
         self._next_obj_idx = 0
         self._next_place_idx = 0
 
@@ -601,7 +611,7 @@ class RoomMap:
                 dist = math.hypot(float(est_pos_xy[0]) - node.pos_xy[0], float(est_pos_xy[1]) - node.pos_xy[1])
                 if dist > max_same_object_dist_m:
                     # Weit entfernte Zwillinge (z. B. zwei identische rote Blätter) sauber getrennt halten
-                    score -= min(0.55, 0.25 * (dist - max_same_object_dist_m))
+                    score -= min(0.80, 0.65 * (dist - max_same_object_dist_m))
             if score > best_score:
                 best_score = score
                 best_id = lm_id
@@ -617,11 +627,18 @@ class RoomMap:
         focus_xy: tuple[float, float] | None = None,
         match_threshold: float = 0.84,
         note: str = "",
+        extra_bearing_deg: float = 0.0,
     ) -> tuple[LandmarkNode, bool, float]:
-        """Codiert das fokussierte Objekt im Latent-Space und legt/aktualisiert seinen Kartenknoten."""
+        """Codiert das fokussierte Objekt im Latent-Space, lernt/erkennt die Klasse & pflegt den Kartenknoten."""
         enc = self.encoder.encode_object(frame_bgr, focus_xy=focus_xy)
+        cls_node, _cls_new, _cls_sim = self.class_memory.observe(
+            enc["latent"],
+            enc["mean_rgb"],
+            enc["shape_hint"],
+            fovea_rgb=enc.get("fovea_rgb"),
+        )
         x, y, h_deg = self.robot_pose
-        world_bearing = math.radians(h_deg + int(pan_steps) * self.pan_deg_per_step)
+        world_bearing = math.radians(h_deg + int(pan_steps) * self.pan_deg_per_step + float(extra_bearing_deg))
         dist = estimate_distance_m(target_fill)
         ox = x + dist * math.cos(world_bearing)
         oy = y + dist * math.sin(world_bearing)
@@ -648,6 +665,7 @@ class RoomMap:
             node.mean_rgb = enc["mean_rgb"]
             node.shape_hint = enc["shape_hint"]
             node.last_seen_ts = now_ts
+            node.class_id = cls_node.class_id
             if note:
                 node.note = note
             return node, False, sim
@@ -667,42 +685,99 @@ class RoomMap:
             mean_rgb=enc["mean_rgb"],
             shape_hint=enc["shape_hint"],
             last_seen_ts=now_ts,
+            class_id=cls_node.class_id,
             note=note,
         )
         self.landmarks[lm_id] = node
         return node, True, sim
 
+    def discover_and_map_frame(
+        self,
+        frame_bgr: np.ndarray,
+        pan_steps: int = 0,
+        heading_offset_deg: float = 0.0,
+        min_cells: int = 2,
+        match_threshold: float = 0.84,
+    ) -> list[dict[str, Any]]:
+        """Entdeckt automatisch ALLE auffälligen Objekte unabhängig von ihrer Farbe & lernt Klassen + Karte."""
+        _labels, proposals = discover_frame_proposals(frame_bgr, min_cells=min_cells)
+        img_w = max(1.0, float(frame_bgr.shape[1]))
+        found: list[dict[str, Any]] = []
+        for prop in proposals:
+            dx_norm = (prop.centroid_xy[0] - 0.5 * img_w) / (0.5 * img_w)
+            rel_offset = float(heading_offset_deg) + float(dx_norm * 26.0)
+            node, is_new, sim = self.observe_frame_object(
+                frame_bgr,
+                pan_steps=pan_steps,
+                target_fill=prop.fill_ratio,
+                focus_xy=prop.centroid_xy,
+                match_threshold=match_threshold,
+                extra_bearing_deg=rel_offset,
+            )
+            found.append(
+                {
+                    "landmark": node,
+                    "is_new_landmark": is_new,
+                    "similarity": sim,
+                    "class_id": node.class_id,
+                    "proposal": prop,
+                }
+            )
+        return found
+
+    def consolidate_classes(self) -> dict[str, Any]:
+        """Führt Schlaf-Konsolidierung der Objektklassen aus & aktualisiert alle Landmarken-Klassen-IDs."""
+        res = self.class_memory.consolidate()
+        remap: dict[str, str] = res["remap"]
+        split_sources = {src_cid for src_cid, _ in res["split"]}
+        for lm in self.landmarks.values():
+            if lm.class_id in remap:
+                lm.class_id = remap[lm.class_id]
+            elif lm.class_id in split_sources or (lm.class_id and lm.class_id not in self.class_memory.classes):
+                cid, _ = self.class_memory.classify(lm.latent)
+                if cid is not None:
+                    lm.class_id = cid
+        return res
+
     def record_place(
         self,
-        pan_frames: dict[int, np.ndarray],
+        pan_frames: dict[int, np.ndarray] | None = None,
         observed_objects: list[dict[str, Any]] | None = None,
         merge_dist_m: float = 0.20,
+        angle_frames: dict[int, np.ndarray] | None = None,
     ) -> PlaceNode:
-        """Speichert oder aktualisiert einen Panorama-Ortsknoten aus mehreren Kamerablicken."""
+        """Speichert oder aktualisiert einen Panorama-Ortsknoten aus Kopf- oder 360°-Körperblicken."""
         x, y, h_deg = self.robot_pose
         grid_rc = self.xy_to_grid(x, y)
         self.occupancy[grid_rc[0], grid_rc[1]] = 1
 
         pan_views: dict[int, list[float]] = {}
-        for pan_s, frame in pan_frames.items():
-            ang = int(round(int(pan_s) * self.pan_deg_per_step))
-            pan_views[ang] = [float(v) for v in self.encoder.encode_view(frame).tolist()]
+        if pan_frames:
+            for pan_s, frame in pan_frames.items():
+                ang = int(round(wrap_angle_deg(int(pan_s) * self.pan_deg_per_step)))
+                pan_views[ang] = [float(v) for v in self.encoder.encode_view(frame).tolist()]
+        if angle_frames:
+            for deg, frame in angle_frames.items():
+                ang = int(round(wrap_angle_deg(float(deg))))
+                pan_views[ang] = [float(v) for v in self.encoder.encode_view(frame).tolist()]
 
         vis_lms: list[dict[str, Any]] = []
         if observed_objects:
             for item in observed_objects:
                 ps = int(item.get("pan_steps", 0))
                 tf = float(item.get("target_fill", 0.25))
+                extra_b = float(item.get("extra_bearing_deg", 0.0))
                 node, _is_new, _sim = self.observe_frame_object(
                     item["frame_bgr"],
                     pan_steps=ps,
                     target_fill=tf,
                     focus_xy=item.get("focus_xy"),
+                    extra_bearing_deg=extra_b,
                 )
                 vis_lms.append(
                     {
                         "landmark_id": node.landmark_id,
-                        "rel_bearing_deg": float(ps * self.pan_deg_per_step),
+                        "rel_bearing_deg": float(ps * self.pan_deg_per_step + extra_b),
                         "est_dist_m": estimate_distance_m(tf),
                     }
                 )
@@ -743,8 +818,9 @@ class RoomMap:
         observed_objects: list[dict[str, Any]] | None = None,
         object_match_threshold: float = 0.78,
         update_robot_pose: bool = True,
+        angle_frames: dict[int, np.ndarray] | None = None,
     ) -> LocalizationResult:
-        """Ziel 4: Schätzt globale `(x, y, heading_deg)` aus Landmarken-Konstellation und/oder Panorama-Ring."""
+        """Ziel 4: Schätzt globale `(x, y, heading_deg)` aus Landmarken-Konstellation und/oder 360°-Panorama-Ring."""
         # --- Kanal A: Objekt-Konstellation im Latent-Space ---
         best_per_lm: dict[str, tuple[float, float, float]] = {}  # lm_id -> (sim, rel_bearing_deg, est_dist_m)
         if observed_objects and self.landmarks:
@@ -775,10 +851,14 @@ class RoomMap:
         best_place_id: str | None = None
         pano_heading_deg = self.robot_pose[2]
         pano_score = 0.0
-        if pan_frames and self.places:
+        if (pan_frames or angle_frames) and self.places:
             cur_views: dict[float, np.ndarray] = {}
-            for ps, frame in pan_frames.items():
-                cur_views[float(int(ps) * self.pan_deg_per_step)] = self.encoder.encode_view(frame)
+            if pan_frames:
+                for ps, frame in pan_frames.items():
+                    cur_views[float(wrap_angle_deg(int(ps) * self.pan_deg_per_step))] = self.encoder.encode_view(frame)
+            if angle_frames:
+                for deg, frame in angle_frames.items():
+                    cur_views[float(wrap_angle_deg(float(deg)))] = self.encoder.encode_view(frame)
 
             best_p_score = -1.0
             for pid, place in self.places.items():
@@ -975,6 +1055,7 @@ class RoomMap:
             "occupancy": self.occupancy.astype(int).tolist(),
             "landmarks": {k: v.to_dict() for k, v in self.landmarks.items()},
             "places": {k: v.to_dict() for k, v in self.places.items()},
+            "class_memory": self.class_memory.to_dict(),
             "next_obj_idx": self._next_obj_idx,
             "next_place_idx": self._next_place_idx,
         }
@@ -994,6 +1075,8 @@ class RoomMap:
         rm.robot_pose = (float(rp[0]), float(rp[1]), wrap_angle_deg(float(rp[2])))
         rm.landmarks = {k: LandmarkNode.from_dict(v) for k, v in data.get("landmarks", {}).items()}
         rm.places = {k: PlaceNode.from_dict(v) for k, v in data.get("places", {}).items()}
+        if "class_memory" in data:
+            rm.class_memory = LatentClassMemory.from_dict(data["class_memory"])
         rm._next_obj_idx = int(data.get("next_obj_idx", len(rm.landmarks)))
         rm._next_place_idx = int(data.get("next_place_idx", len(rm.places)))
         return rm
@@ -1016,6 +1099,20 @@ class RoomMap:
 # ---------------------------------------------------------------------------
 
 
+def _move_head_pan_to(robot: Any, target_pan: int, step_pause_sec: float = 0.05) -> None:
+    """Bewegt nur Servo 12 (Kamerakopf horizontal) schrittweise auf `target_pan`."""
+    for _ in range(30):
+        cur = int(robot.head_pan_steps)
+        if cur == target_pan:
+            break
+        if cur < target_pan:
+            robot.look_right()
+        else:
+            robot.look_left()
+        if step_pause_sec > 0.0:
+            time.sleep(step_pause_sec)
+
+
 def capture_head_panorama(
     robot: Any,
     pan_steps_seq: Sequence[int] = (-6, -3, 0, 3, 6),
@@ -1026,26 +1123,63 @@ def capture_head_panorama(
     if robot is None or not robot.is_connected():
         return frames
 
-    def _move_head_to(target_pan: int) -> None:
-        for _ in range(30):
-            cur = int(robot.head_pan_steps)
-            if cur == target_pan:
-                break
-            if cur < target_pan:
-                robot.look_right()
-            else:
-                robot.look_left()
-            time.sleep(0.05)
-
     for target in pan_steps_seq:
-        _move_head_to(int(target))
+        _move_head_pan_to(robot, int(target))
         time.sleep(max(0.04, float(step_delay_sec)))
         fr = robot.capture_bgr(timeout_ms=600)
         if fr is not None:
             frames[int(target)] = fr
 
-    _move_head_to(0)
+    _move_head_pan_to(robot, 0)
     return frames
+
+
+def capture_360_room_scan(
+    robot: Any,
+    n_sectors: int = 4,
+    turn_sec: float = 1.6,
+    wakeup_settle_sec: float = 0.65,
+    stop_settle_sec: float = 0.85,
+    head_pans: Sequence[int] = (-5, 0, 5),
+    pan_deg_per_step: float = 7.0,
+    step_delay_sec: float = 0.14,
+    sector_turn_deg: float = 90.0,
+    standby_after: bool = True,
+) -> dict[int, np.ndarray]:
+    """Führt einen vollständigen 360°-Körper+Kopf-Raumscan aus (Beine bleiben zwischen Drehungen steif)."""
+    angle_frames: dict[int, np.ndarray] = {}
+    if robot is None or not robot.is_connected():
+        return angle_frames
+
+    if not bool(getattr(robot, "_awake", False)):
+        robot.wakeup(wait_timeout=1.5)
+        if wakeup_settle_sec > 0.0:
+            time.sleep(float(wakeup_settle_sec))
+
+    sectors = max(1, int(n_sectors))
+    for k in range(sectors):
+        for target_pan in head_pans:
+            _move_head_pan_to(robot, int(target_pan))
+            time.sleep(max(0.04, float(step_delay_sec)))
+            fr = robot.capture_bgr(timeout_ms=600)
+            if fr is not None:
+                ang = int(round(wrap_angle_deg(k * float(sector_turn_deg) + int(target_pan) * float(pan_deg_per_step))))
+                angle_frames[ang] = fr
+        _move_head_pan_to(robot, 0)
+
+        if k + 1 < sectors:
+            robot.right()
+            time.sleep(max(0.05, float(turn_sec)))
+            robot.stop_turn()
+            if stop_settle_sec > 0.0:
+                time.sleep(float(stop_settle_sec))
+
+    if standby_after:
+        if stop_settle_sec > 0.0:
+            time.sleep(float(stop_settle_sec))
+        robot.standby(wait_timeout=1.2, retries=3)
+
+    return angle_frames
 
 
 def draw_room_map_panel(
@@ -1099,9 +1233,10 @@ def draw_room_map_panel(
         cv2.circle(panel, (lx, ly), cell_rad + 1, bgr, thickness=-1, lineType=cv2.LINE_AA)
         cv2.circle(panel, (lx, ly), cell_rad + 1, (248, 250, 252), thickness=1, lineType=cv2.LINE_AA)
         short = node.landmark_id.replace("obj_", "O")
+        cls_tag = node.class_id.replace("class_", "C") if node.class_id else node.shape_hint[:3]
         cv2.putText(
             panel,
-            f"{short}:{node.shape_hint[:3]}",
+            f"{short}/{cls_tag}",
             (max(4, lx - 16), max(18, ly - cell_rad - 3)),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.33,
@@ -1121,7 +1256,7 @@ def draw_room_map_panel(
 
     cv2.putText(
         panel,
-        f"Raumkarte | Objekte={len(room_map.landmarks)} Orte={len(room_map.places)}",
+        f"Raumkarte | Obj={len(room_map.landmarks)} Kls={len(room_map.class_memory.classes)} Orte={len(room_map.places)}",
         (10, 18),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.46,

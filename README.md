@@ -90,6 +90,7 @@ ProveNet/
 │   ├── ros2_bridge.py         # ROS2 Camera -> Twist Bridge mit Dead-Man-Safety
 │   ├── raspclaws_client.py    # Direkter RaspClaws TCP-10223/ZMQ-5555 Client & Eye-in-Hand Servo
 │   ├── room_map.py            # Ziele 3 & 4: Latent-Space Raumkarte, Persistenz, Relokalisation & Wellenpfad
+│   ├── object_discovery.py    # 24B ProveNet-CC-Segmentierer & unüberwachte Objekt-Klassenbildung (ART + Schlaf)
 │   ├── netresearch_ka.py      # Exp. 30: NetResearch K-A Synthesizer, 12-Bit Ring1D(4)-Compiler & Beweiser
 │   ├── export.py              # Bare-Metal C99 & Verilog-2001 Exporter + GCC Benchmarks
 │   ├── robot_control.py       # Track B: CartPole-Physik, LQR/MLP/RNN & Evolution
@@ -105,7 +106,7 @@ ProveNet/
 │   ├── graph_gui.py           # Interaktive Track-C NP-Graphen-Relaxations-GUI
 │   └── webcam_servo_gui.py    # Interaktive Laptop-Webcam Hexapod-Servo Live-GUI
 ├── exports/                   # Generierte C99-, Verilog-2001- & Testbench-Kernels (Exp. 23–30)
-├── tests/                     # Automatisierte Pytest-Suite (28 Testmodule, 120 Tests)
+├── tests/                     # Automatisierte Pytest-Suite (29 Testmodule, 124 Tests)
 └── experiments/               # Reproduzierbare Evolutions-, Sezier-, Beweis- & Plot-Skripte
     ├── brains/                # Gespeicherte & geprunte JSON-Gehirne + Wahrheitstabellen (Exp. 4–30)
     └── genomes/               # Physik-Genome (Exp. 1–3)

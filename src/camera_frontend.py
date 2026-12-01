@@ -17,7 +17,7 @@ class HexRetinaConfig:
 
     height: int = 12
     width: int = 12
-    mode: str = "motion"  # "bright" | "color_red" | "color_blue" | "color_green" | "motion"
+    mode: str = "motion"  # "bright" | "color_red" | "color_blue" | "color_green" | "motion" | "auto_salient"
     extraction: str = "peak_skeleton"  # "peak_skeleton" | "raw_threshold"
     sensitivity: float = 0.55  # [0.0 .. 1.0], höher -> selektiverer Schwellwert
     min_response: float = 18.0
@@ -104,6 +104,12 @@ class HexRetinaFrontend:
             return np.clip(b - np.maximum(r, g), 0.0, 255.0).astype(np.float32)
         if active_mode == "color_green":
             return np.clip(g - np.maximum(r, b), 0.0, 255.0).astype(np.float32)
+        if active_mode == "auto_salient":
+            bgr_u8 = np.stack([b, g, r], axis=2).clip(0.0, 255.0).astype(np.uint8)
+            lab = cv2.cvtColor(bgr_u8, cv2.COLOR_BGR2LAB).astype(np.float32)
+            bg_lab = np.median(lab.reshape(-1, 3), axis=0)
+            dist = np.linalg.norm(lab - bg_lab[None, None, :], axis=2) * 2.2
+            return np.clip(dist, 0.0, 255.0).astype(np.float32)
         if active_mode == "motion":
             if self._bg_ema is None or self._bg_ema.shape != gray.shape:
                 self._bg_ema = gray.copy()
