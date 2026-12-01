@@ -1196,6 +1196,7 @@ def _save_stage7_plot(
     final_st: dict[str, Any] | None,
     traj: list[dict[str, Any]],
     out_png: Path,
+    stop_fill_pct: float = 50.0,
 ) -> None:
     fig, axes = plt.subplots(1, 3, figsize=(15.5, 4.9), dpi=150)
     fig.patch.set_facecolor("#ffffff")
@@ -1208,7 +1209,7 @@ def _save_stage7_plot(
     fills = [float(t["target_fill"]) * 100.0 for t in traj]
     pans = [int(t["pan_steps"]) for t in traj]
     ax.plot(steps, fills, "-o", color="#ef4444", linewidth=2.1, label="Rot-Fläche (% Retina)")
-    ax.axhline(25.0, color="#16a34a", linestyle="--", linewidth=1.4, label="Ziel-Stopp (25%)")
+    ax.axhline(stop_fill_pct, color="#16a34a", linestyle="--", linewidth=1.4, label=f"Ziel-Stopp ({stop_fill_pct:.0f}%)")
     ax.set_xlabel("Closed-Loop Schritt")
     ax.set_ylabel("Zielfläche (%)")
     ax.set_title("Hinlaufen: Fläche & Kopf-Pan", fontsize=10.0, fontweight="bold")
@@ -1243,9 +1244,10 @@ def run_stage7_approach_target(
     out_dir: Path = Path("."),
     sensitivity: float = 0.45,
     min_response: float | None = 55.0,
+    stop_fill: float = 0.50,
 ) -> None:
-    """Stufe 7 (Boden-Test): Richtet ggf. aus und läuft dann bis zum Größen-Stopp (25%) auf das Ziel zu."""
-    print(f"=== Stufe 7 Boden-Test (Zum Objekt hinlaufen, ohne Wakeup-Twitch): {host}, mode={mode} ===")
+    """Stufe 7 (Boden-/Tisch-Test): Richtet ggf. aus und läuft bis zum Größen-Stopp auf das Ziel zu."""
+    print(f"=== Stufe 7 Test (Zum Objekt hinlaufen, stop_fill={stop_fill*100:.0f}%): {host}, mode={mode} ===")
     out_dir.mkdir(parents=True, exist_ok=True)
     with _connect_with_retry(host=host, standby_on_close=True) as robot:
         st_sb0 = robot.standby(wait_timeout=1.5, retries=3)
@@ -1286,7 +1288,7 @@ def run_stage7_approach_target(
             align_cooldown_sec=2.0,
             enable_approach=True,
             approach_delay_sec=1.5,
-            approach_stop_fill=0.25,
+            approach_stop_fill=stop_fill,
             max_approach_sec=4.5,
             approach_lost_stop_sec=0.7,
             restore_head_on_wakeup=False,
@@ -1367,7 +1369,7 @@ def run_stage7_approach_target(
 
     p_png = out_dir / "raspclaws_stage7_approach.png"
     p_json = out_dir / "raspclaws_stage7_summary.json"
-    _save_stage7_plot(start_bgr, start_st, final_bgr, final_st, traj, p_png)
+    _save_stage7_plot(start_bgr, start_st, final_bgr, final_st, traj, p_png, stop_fill_pct=stop_fill * 100.0)
     summary = {
         "host": host,
         "mode": mode,
@@ -1399,6 +1401,7 @@ def main() -> None:
     ap.add_argument("--sensitivity", type=float, default=0.45)
     ap.add_argument("--min-response", type=float, default=None)
     ap.add_argument("--turn-sec", type=float, default=1.8)
+    ap.add_argument("--stop-fill", type=float, default=0.50)
     ap.add_argument("--invert-pan", action="store_true")
     ap.add_argument("--invert-tilt", action="store_true")
     ap.add_argument(
@@ -1467,6 +1470,7 @@ def main() -> None:
             out_dir=out_dir,
             sensitivity=args.sensitivity,
             min_response=args.min_response if args.min_response is not None else 55.0,
+            stop_fill=args.stop_fill,
         )
 
 

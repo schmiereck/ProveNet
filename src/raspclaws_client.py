@@ -449,7 +449,7 @@ class RaspClawsServoController:
         restore_head_on_wakeup: bool = False,
         enable_approach: bool = False,
         approach_delay_sec: float = 1.5,
-        approach_stop_fill: float = 0.25,
+        approach_stop_fill: float = 0.50,
         max_approach_sec: float = 4.0,
         approach_lost_stop_sec: float = 0.8,
         min_response: float | None = None,
@@ -615,7 +615,8 @@ class RaspClawsServoController:
 
                 pan_steps = self.robot.head_pan_steps if self.robot is not None else 0
                 elapsed = time.monotonic() - self._approach_start
-                if valid and target_fill >= self.approach_stop_fill:
+                # Auch ohne valid-Lock stoppen, wenn eine einfarbige Nahaufnahme den gesamten Frame füllt.
+                if target_fill >= self.approach_stop_fill:
                     self.abort_approach(standby=True)
                     planned = [CMD_DIRECTION_STOP, CMD_SERVO_STANDBY]
                     sent = list(planned)
@@ -762,7 +763,11 @@ class RaspClawsServoController:
                 "dry_run": self.dry_run,
             }
 
-        if valid:
+        if self.enable_approach and target_fill >= self.approach_stop_fill:
+            self.reset_search()
+            self._lock_since = None
+            state = "ARRIVED"
+        elif valid:
             self.reset_search()
             dr = int(res["target_r"]) - self.center_r
             dc = int(res["target_c"]) - self.center_c
@@ -823,9 +828,7 @@ class RaspClawsServoController:
                     else:
                         align_countdown_sec = max(0.0, self.align_delay_sec - locked_for)
                 elif self.enable_approach and abs(pan_steps) <= self.align_stop_steps:
-                    if target_fill >= self.approach_stop_fill:
-                        state = "ARRIVED"
-                    elif (now - self._last_approach_t) >= self.align_cooldown_sec:
+                    if (now - self._last_approach_t) >= self.align_cooldown_sec:
                         if locked_for >= self.approach_delay_sec:
                             saved_pan = pan_steps
                             saved_tilt = self.robot.head_tilt_steps if self.robot is not None else 0

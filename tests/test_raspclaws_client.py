@@ -491,3 +491,49 @@ def test_raspclaws_nonblocking_approach_walks_and_stops_on_arrival_or_lost() -> 
             assert srv.received_cmds[-2:] == [CMD_DIRECTION_STOP, CMD_SERVO_STANDBY]
     finally:
         srv.close()
+
+
+def test_raspclaws_approach_arrives_even_when_target_fills_entire_frame() -> None:
+    """Wenn rote Nahaufnahme fast das ganze Bild füllt (geringer Innenkontrast -> active_lock False),
+    muss der Controller anhand target_fill >= approach_stop_fill trotzdem ARRIVED auslösen statt weiterzulaufen/wegzuscannen."""
+    rgb_far, _ = render_real_pixel_camera_frame(6, 6, 2, 12, 12, 120, 160, regime="clean_rgb")
+    bgr_far = cv2.cvtColor(rgb_far, cv2.COLOR_RGB2BGR)
+    bgr_solid = np.full((120, 160, 3), (5, 5, 220), dtype=np.uint8)
+
+    srv = _MockRaspClawsServer(initial_bgr=bgr_far)
+    try:
+        with (
+            RaspClaws("127.0.0.1", tcp_port=srv.tcp_port, zmq_port=srv.zmq_port, min_cmd_interval_sec=0.01) as robot,
+            RaspClawsServoController(
+                robot=robot,
+                detector_mode="color_red",
+                sensitivity=0.35,
+                dry_run=False,
+                cmd_interval_sec=0.0,
+                deadband_r=1,
+                deadband_c=1,
+                enable_search=True,
+                enable_approach=True,
+                approach_delay_sec=0.05,
+                approach_stop_fill=0.50,
+                max_approach_sec=2.0,
+                approach_lost_stop_sec=0.06,
+                align_cooldown_sec=0.15,
+                wakeup_settle_sec=0.02,
+            ) as ctrl,
+        ):
+            _ = ctrl.step_from_frame(bgr_far)
+            time.sleep(0.07)
+            st_walk = ctrl.step_from_frame(bgr_far)
+            assert st_walk["state"] == "APPROACH_WALK"
+
+            st_arr = ctrl.step_from_frame(bgr_solid)
+            assert st_arr["target_fill"] >= 0.50
+            assert st_arr["state"] == "ARRIVED"
+            assert srv.received_cmds[-2:] == [CMD_DIRECTION_STOP, CMD_SERVO_STANDBY]
+
+            # Auch im Ruhezustand direkt vor der einfarbig roten Wand darf kein SCAN_HEAD starten
+            st_idle_arr = ctrl.step_from_frame(bgr_solid)
+            assert st_idle_arr["state"] == "ARRIVED"
+    finally:
+        srv.close()

@@ -429,6 +429,21 @@ class WebcamServoApp:
             activebackground="#162032",
         ).pack(side=tk.LEFT, padx=4)
 
+        tk.Label(rc_bar, text="Stopp-%:", bg="#162032", fg="#94a3b8").pack(side=tk.LEFT, padx=(4, 2))
+        self.stop_fill_var = tk.IntVar(value=50)
+        tk.Scale(
+            rc_bar,
+            from_=20,
+            to=75,
+            resolution=5,
+            orient=tk.HORIZONTAL,
+            variable=self.stop_fill_var,
+            bg="#162032",
+            fg="#e2e8f0",
+            highlightthickness=0,
+            length=80,
+        ).pack(side=tk.LEFT, padx=(0, 4))
+
         tk.Label(rc_bar, text="Dreh-s:", bg="#162032", fg="#94a3b8").pack(side=tk.LEFT, padx=(6, 2))
         self.turn_sec_var = tk.DoubleVar(value=1.8)
         tk.Scale(
@@ -602,6 +617,7 @@ class WebcamServoApp:
             self._rc_ctrl.allow_body_turn = bool(self.body_turn_var.get())
             self._rc_ctrl.align_body_to_head = bool(self.align_body_var.get())
             self._rc_ctrl.enable_approach = bool(self.approach_var.get())
+            self._rc_ctrl.approach_stop_fill = float(self.stop_fill_var.get()) / 100.0
             self._rc_ctrl.body_turn_sec = float(self.turn_sec_var.get())
             self._rc_ctrl.max_align_turn_sec = max(2.5, float(self.turn_sec_var.get()) * 2.5)
             st = self._rc_ctrl.step_from_frame(frame_bgr)

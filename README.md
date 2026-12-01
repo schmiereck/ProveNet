@@ -104,7 +104,7 @@ ProveNet/
 │   ├── graph_gui.py           # Interaktive Track-C NP-Graphen-Relaxations-GUI
 │   └── webcam_servo_gui.py    # Interaktive Laptop-Webcam Hexapod-Servo Live-GUI
 ├── exports/                   # Generierte C99-, Verilog-2001- & Testbench-Kernels (Exp. 23–30)
-├── tests/                     # Automatisierte Pytest-Suite (27 Testmodule, 113 Tests)
+├── tests/                     # Automatisierte Pytest-Suite (27 Testmodule, 114 Tests)
 └── experiments/               # Reproduzierbare Evolutions-, Sezier-, Beweis- & Plot-Skripte
     ├── brains/                # Gespeicherte & geprunte JSON-Gehirne + Wahrheitstabellen (Exp. 4–30)
     └── genomes/               # Physik-Genome (Exp. 1–3)
