@@ -1059,7 +1059,7 @@ def run_stage6_continuous_vor_align(
             min_align_turn_sec=0.45,
             max_align_turn_sec=5.5,
             align_cooldown_sec=4.0,
-            restore_head_on_wakeup=True,
+            restore_head_on_wakeup=False,
             min_response=min_response,
             prefer_c99=True,
         ) as ctrl:
@@ -1208,7 +1208,7 @@ def _save_stage7_plot(
     fills = [float(t["target_fill"]) * 100.0 for t in traj]
     pans = [int(t["pan_steps"]) for t in traj]
     ax.plot(steps, fills, "-o", color="#ef4444", linewidth=2.1, label="Rot-Fläche (% Retina)")
-    ax.axhline(32.0, color="#16a34a", linestyle="--", linewidth=1.4, label="Ziel-Stopp (32%)")
+    ax.axhline(25.0, color="#16a34a", linestyle="--", linewidth=1.4, label="Ziel-Stopp (25%)")
     ax.set_xlabel("Closed-Loop Schritt")
     ax.set_ylabel("Zielfläche (%)")
     ax.set_title("Hinlaufen: Fläche & Kopf-Pan", fontsize=10.0, fontweight="bold")
@@ -1239,13 +1239,13 @@ def _save_stage7_plot(
 def run_stage7_approach_target(
     host: str,
     mode: str = "color_red",
-    steps: int = 80,
+    steps: int = 140,
     out_dir: Path = Path("."),
     sensitivity: float = 0.45,
     min_response: float | None = 55.0,
 ) -> None:
-    """Stufe 7 (Boden-Test): Richtet ggf. aus und läuft dann bis zum Größen-Stopp auf das Ziel zu."""
-    print(f"=== Stufe 7 Boden-Test (Zum Objekt hinlaufen): {host}, mode={mode} ===")
+    """Stufe 7 (Boden-Test): Richtet ggf. aus und läuft dann bis zum Größen-Stopp (25%) auf das Ziel zu."""
+    print(f"=== Stufe 7 Boden-Test (Zum Objekt hinlaufen, ohne Wakeup-Twitch): {host}, mode={mode} ===")
     out_dir.mkdir(parents=True, exist_ok=True)
     with _connect_with_retry(host=host, standby_on_close=True) as robot:
         st_sb0 = robot.standby(wait_timeout=1.5, retries=3)
@@ -1286,10 +1286,10 @@ def run_stage7_approach_target(
             align_cooldown_sec=2.0,
             enable_approach=True,
             approach_delay_sec=1.5,
-            approach_stop_fill=0.32,
-            max_approach_sec=2.5,
+            approach_stop_fill=0.25,
+            max_approach_sec=4.5,
             approach_lost_stop_sec=0.7,
-            restore_head_on_wakeup=True,
+            restore_head_on_wakeup=False,
             min_response=min_response,
             prefer_c99=True,
         ) as ctrl:
@@ -1299,6 +1299,7 @@ def run_stage7_approach_target(
             final_bgr = start_bgr
             cmds_sent = 0
             walk_seen = False
+            approach_bursts = 0
             stop_reason = "steps_limit"
 
             for idx in range(steps):
@@ -1347,8 +1348,10 @@ def run_stage7_approach_target(
                     stop_reason = "ARRIVED"
                     break
                 if walk_seen and state == "APPROACH_STOP":
-                    stop_reason = "APPROACH_STOP"
-                    break
+                    approach_bursts += 1
+                    if (not lock) or approach_bursts >= 2:
+                        stop_reason = "APPROACH_STOP"
+                        break
 
                 time.sleep(0.10 if state in ("APPROACH_WALK", "ALIGN_BODY") else 0.14)
 
@@ -1460,7 +1463,7 @@ def main() -> None:
         run_stage7_approach_target(
             args.host,
             mode=args.mode,
-            steps=max(args.steps, 80),
+            steps=max(args.steps, 140),
             out_dir=out_dir,
             sensitivity=args.sensitivity,
             min_response=args.min_response if args.min_response is not None else 55.0,

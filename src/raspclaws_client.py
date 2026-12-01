@@ -216,7 +216,7 @@ class RaspClaws:
             self.head_tilt_steps = min(13, self.head_tilt_steps + 1)
         elif cmd == CMD_LOOK_DOWN:
             self.head_tilt_steps = max(-13, self.head_tilt_steps - 1)
-        elif cmd in (CMD_LOOK_HOME, CMD_SERVO_WAKEUP):
+        elif cmd == CMD_LOOK_HOME:
             self.head_pan_steps = 0
             self.head_tilt_steps = 0
 
@@ -446,10 +446,10 @@ class RaspClawsServoController:
         max_align_turn_sec: float = 5.0,
         min_align_turn_sec: float = 0.40,
         align_reverse_delay_sec: float = 0.50,
-        restore_head_on_wakeup: bool = True,
+        restore_head_on_wakeup: bool = False,
         enable_approach: bool = False,
         approach_delay_sec: float = 1.5,
-        approach_stop_fill: float = 0.30,
+        approach_stop_fill: float = 0.25,
         max_approach_sec: float = 4.0,
         approach_lost_stop_sec: float = 0.8,
         min_response: float | None = None,

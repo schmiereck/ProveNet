@@ -328,12 +328,15 @@ def test_raspclaws_head_pan_tracking_and_gaze_to_body_alignment() -> None:
             assert st0["align_countdown_sec"] is not None and st0["align_countdown_sec"] > 0.0
             assert CMD_SERVO_WAKEUP not in srv.received_cmds
 
-            # 2) Nach Verzögerung: startet nicht-blockierend ALIGN_BODY und stellt pan=+3 nach wakeup wieder her
+            # 2) Nach Verzögerung: startet nicht-blockierend ALIGN_BODY und hält pan=+3 über wakeup ohne lookRight-Twitch!
             time.sleep(0.18)
+            n_before_wake = len(srv.received_cmds)
             st1 = ctrl.step_from_frame(bgr)
             assert st1["state"] == "ALIGN_BODY"
             assert CMD_RIGHT in st1["sent_cmds"]
             assert robot.head_pan_steps == 3
+            # Pi behält Kopf in Move.wakeup() selbstständig -> kein extra lookRight-Restore nach wakeup!
+            assert CMD_LOOK_RIGHT not in srv.received_cmds[n_before_wake:]
 
             # 3) Sicherheits-Timeout / Stop beendet Turn und legt Beine wieder weich
             time.sleep(0.28)
@@ -341,7 +344,9 @@ def test_raspclaws_head_pan_tracking_and_gaze_to_body_alignment() -> None:
             assert st2["state"] == "ALIGN_STOP"
             assert srv.received_cmds[-1] == CMD_SERVO_STANDBY
 
-            # 4) Innerhalb Cooldown kein direktes Nachzappeln bei erneutem Kopfschwenk
+            # 4) look_home() setzt head_pan_steps sauber auf 0 zurück; innerhalb Cooldown kein Nachzappeln
+            robot.look_home()
+            assert robot.head_pan_steps == 0
             for _ in range(3):
                 robot.look_right()
             st3 = ctrl.step_from_frame(bgr)
