@@ -1,0 +1,122 @@
+{
+  "experiment": "Exp. 31: NetResearch x ProveNet K-B (Capture-Go 5x5)",
+  "ticks": 98,
+  "hardware": {
+    "isa_bits": 12,
+    "num_layers": 1,
+    "num_cells": 26,
+    "coupling_mode": "opcode",
+    "is_heterogeneous": false,
+    "num_mods": 4,
+    "mod_len": 4,
+    "active_words": 7,
+    "rom_bits_active": 84,
+    "rom_bytes_active": 10.5,
+    "flip_flops": 546,
+    "active_opcodes": [
+      "OR",
+      "COND_NZ",
+      "MOD"
+    ],
+    "uses_multiplier": false,
+    "uses_fpu": false,
+    "est_lut4_total": 2548
+  },
+  "train": {
+    "boards": 1747,
+    "masks": 47169,
+    "time_sec": 8.668,
+    "legal_mismatches": 0,
+    "cap_mismatches": 0,
+    "reply_cap_mismatches": 0,
+    "total_mismatches": 0,
+    "boards_with_any_error": 0,
+    "accuracy": 1.0
+  },
+  "test": {
+    "boards": 554,
+    "masks": 14958,
+    "time_sec": 2.903,
+    "legal_mismatches": 0,
+    "cap_mismatches": 0,
+    "reply_cap_mismatches": 0,
+    "total_mismatches": 0,
+    "boards_with_any_error": 0,
+    "accuracy": 1.0
+  },
+  "formal_proofs": {
+    "all_proved": true,
+    "theorems": {
+      "sentinel_always_zero": {
+        "status": "PROVED",
+        "tier": "tier1_aig_const",
+        "vars": 0,
+        "gates": 0,
+        "time_sec": 0.0
+      },
+      "wall_zero_leak_all_cells": {
+        "status": "PROVED",
+        "tier": "per_cell(tier2_5_robdd+tier3_dpll)",
+        "vars": 72,
+        "gates": 41905,
+        "time_sec": 1.9847
+      },
+      "channel_isolation_13ch": {
+        "status": "PROVED",
+        "tier": "per_cell(tier1_aig_const+tier2_5_robdd+tier2_bitparallel)",
+        "vars": 50,
+        "gates": 11647,
+        "time_sec": 0.0811
+      },
+      "inductive_soundness_closed_group": {
+        "status": "PROVED",
+        "tier": "per_cell(tier1_aig_const+tier3_dpll)",
+        "vars": 37,
+        "gates": 2792,
+        "time_sec": 2.2204
+      },
+      "inductive_completeness_1hop_progress": {
+        "status": "PROVED",
+        "tier": "per_cell(tier2_5_robdd+tier2_bitparallel)",
+        "vars": 43,
+        "gates": 4920,
+        "time_sec": 0.031
+      },
+      "end_to_end_3x3_bfs_equivalence": {
+        "status": "PROVED",
+        "tier": "per_cell(tier1_aig_const+tier2_5_robdd)",
+        "vars": 27,
+        "gates": 29941,
+        "time_sec": 0.3117
+      }
+    }
+  },
+  "c99": {
+    "boards_checked": 554,
+    "masks_checked": 14958,
+    "board_mismatches": 0,
+    "core_wave_mismatches": 0,
+    "total_mismatches": 0,
+    "wave_ns_per_call": 0.0,
+    "board_us_per_call": 270.0,
+    "core_obj_size": {
+      "text_bytes": 496,
+      "rodata_bytes": 432,
+      "data_bytes": 0,
+      "bss_bytes": 0,
+      "flash_total_bytes": 928
+    },
+    "full_obj_size": {
+      "text_bytes": 1424,
+      "rodata_bytes": 432,
+      "data_bytes": 0,
+      "bss_bytes": 0,
+      "flash_total_bytes": 1856
+    }
+  },
+  "outputs": {
+    "genome_npy": "C:\\Users\\thomas\\Projekte\\ProveNet\\experiments\\brains\\exp31_kb_genome.npy",
+    "test_predictions_csv": "C:\\Users\\thomas\\Projekte\\ProveNet\\experiments\\brains\\exp31_kb_cg_test_predictions.csv",
+    "c99_kernel": "C:\\Users\\thomas\\Projekte\\ProveNet\\experiments\\brains\\exp31_kb_capturego_c99.c"
+  }
+}

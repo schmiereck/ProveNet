@@ -38,6 +38,7 @@ Durch die **Single-Top-ROM-Invariante** (nur die oberste Ebene $L_{K-1}$ trägt 
 | **15. Modulares & Hierarchisches CEGIS** | [15 — Modulares CEGIS](wiki/15_Modulares_CEGIS_Synthese.md) | Exp. 28 | **Unrestringierte Synthese aus Zufall**: **`6.0 B` Motor-Servo (`@g5`, $2^{30}$ `PROVED`, `464 B .text`)**, **`4.5 B`/`7.0 B` 2D/3D-Filter**, **`9.0 B` Gate (`@g74`)** $\to$ **`100 %` 2D/3D Capture** |
 | **16. Real-Pixel Kamera, C99-DLL & ROS2** | [16 — Kamera, C99 & ROS2](wiki/16_Kamera_Frontend_C99_und_ROS2_Bridge.md) | Exp. 29 | **Laptop-Webcam + Real-Pixel**: **`100 %` Capture** (`Blur/Noise/Grad/Clutter/OOD`) vs. CNN (`0–3.3 %`); **`172.8 µs` C99-DLL (`5788 FPS`, `106.2×`, `4384 B` Flash)**; **ROS2 `20/20` + `10/10` Dead-Man** |
 | **17. NetResearch × ProveNet (`K-A`)** | [17 — NetResearch Kopplung K-A](wiki/17_NetResearch_Kopplung_KA_Arm.md) | Exp. 30 | **Blind `side=0 -> side=1`**: **`80.41 %` geübt** (`99.5 %` Ceiling), **`66.35 %` (`92.76 % ±45°`) blind `side=1`** vs. LUT (`20.90 %`); **`4/4 PROVED`** (`65.536` Codes); **`544 B .text` C99 (`0/65.536` Fehler)** |
+| **18. NetResearch × ProveNet (`K-B`)** | — | Exp. 31 | **Capture-Go 5×5 (`OrthGrid2D`, `10.5 B` ROM = `7` Befehle)**: **`100.00 %` bit-exakt** auf **`1.747` Train (`47.169` Masken)** & **`554` Test (`14.958` Masken)**; **`6/6 PROVED`**; C99 **`496 B .text` Core / `1.424 B .text` Eval (`270.0 µs/Brett`, `0` Fehler)** |
 
 Weitere Basis-Dokumente: [SPEC.md](wiki/SPEC.md) · [DECISIONS.md](wiki/DECISIONS.md) · [LAB_LOG.md](wiki/LAB_LOG.md) · [RESEARCH_ROADMAP.md](wiki/RESEARCH_ROADMAP.md)
 
@@ -71,7 +72,7 @@ ProveNet/
 │   ├── images/                # Publikations-Plots, Kymographen & Duell-GIFs
 │   ├── SPEC.md / DECISIONS.md / LAB_LOG.md / RESEARCH_ROADMAP.md / RESEARCH_LOG.md
 ├── src/
-│   ├── topology.py            # Ring1D, HexGrid2D (Odd-r Torus), BatchedTopology
+│   ├── topology.py            # Ring1D, HexGrid2D (Odd-r Torus), OrthGrid2D (4-Nachbarn), FCCGrid3D, BatchedTopology
 │   ├── isa.py                 # 12-Bit Zero-Immediate-ISA (16 totale Opcodes, ALU)
 │   ├── stack.py               # Vertikale Kopplung L0..L_{K-1}, PC/MOD, Harvester
 │   ├── env.py                 # Konservative Realitäts-Ebene R(x) & Energy-Clocking
@@ -92,6 +93,7 @@ ProveNet/
 │   ├── room_map.py            # Ziele 3 & 4: Latent-Space Raumkarte, Persistenz, Relokalisation & Wellenpfad
 │   ├── object_discovery.py    # 24B ProveNet-CC-Segmentierer & unüberwachte Objekt-Klassenbildung (ART + Schlaf)
 │   ├── netresearch_ka.py      # Exp. 30: NetResearch K-A Synthesizer, 12-Bit Ring1D(4)-Compiler & Beweiser
+│   ├── netresearch_kb.py      # Exp. 31: NetResearch K-B Capture-Go 5x5 Kernel (10.5 B ROM, 6/6 PROVED, C99)
 │   ├── export.py              # Bare-Metal C99 & Verilog-2001 Exporter + GCC Benchmarks
 │   ├── robot_control.py       # Track B: CartPole-Physik, LQR/MLP/RNN & Evolution
 │   ├── vision_tasks.py        # Track A: digits_8x8, topo_reach & NumPy-CNN/MLP-Backprop
@@ -105,10 +107,10 @@ ProveNet/
 │   ├── vision_gui.py          # Interaktive Track-A Vision- & Topologie-Wellen-GUI
 │   ├── graph_gui.py           # Interaktive Track-C NP-Graphen-Relaxations-GUI
 │   └── webcam_servo_gui.py    # Interaktive Laptop-Webcam Hexapod-Servo Live-GUI
-├── exports/                   # Generierte C99-, Verilog-2001- & Testbench-Kernels (Exp. 23–30)
-├── tests/                     # Automatisierte Pytest-Suite (29 Testmodule, 125 Tests)
+├── exports/                   # Generierte C99-, Verilog-2001- & Testbench-Kernels (Exp. 23–31)
+├── tests/                     # Automatisierte Pytest-Suite (30 Testmodule, 131 Tests)
 └── experiments/               # Reproduzierbare Evolutions-, Sezier-, Beweis- & Plot-Skripte
-    ├── brains/                # Gespeicherte & geprunte JSON-Gehirne + Wahrheitstabellen (Exp. 4–30)
+    ├── brains/                # Gespeicherte & geprunte JSON-Gehirne + Wahrheitstabellen (Exp. 4–31)
     └── genomes/               # Physik-Genome (Exp. 1–3)
 ```
 
@@ -157,5 +159,7 @@ python -m venv --system-site-packages .venv
 .\.venv\Scripts\python.exe experiments/plot_camera_servo.py         # Exp. 29: Real-Pixel Plot & Hexapod-GIF
 .\.venv\Scripts\python.exe experiments/run_netresearch_ka.py        # Exp. 30: NetResearch K-A (Blind side=0->1)
 .\.venv\Scripts\python.exe experiments/plot_netresearch_ka.py       # Exp. 30: K-A Auswertungs- & Beweisgrafik
+.\.venv\Scripts\python.exe experiments/run_netresearch_kb.py        # Exp. 31: NetResearch K-B (Capture-Go 5x5)
+.\.venv\Scripts\python.exe experiments/plot_netresearch_kb.py       # Exp. 31: K-B Auswertungs- & Beweisgrafik
 .\.venv\Scripts\python.exe experiments/generate_wiki_visuals.py     # Wiki-Übersichtsgrafiken
 ```

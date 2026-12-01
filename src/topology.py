@@ -1,4 +1,4 @@
-"""Gitter-Geometrien (Ring1D, HexGrid2D / TriangularGrid2D) mit periodischen Randbedingungen."""
+"""Gitter-Geometrien (Ring1D, HexGrid2D / TriangularGrid2D, OrthGrid2D, FCCGrid3D) mit Rand- und periodischen Bedingungen."""
 
 from abc import ABC
 import numpy as np
@@ -105,6 +105,57 @@ class HexGrid2D(Topology):
 
 
 TriangularGrid2D = HexGrid2D
+
+
+class OrthGrid2D(Topology):
+    """2D-Orthogonalgitter mit 4 Nachbarn (N0=Nord, N1=Süd, N2=West, N3=Ost).
+
+    Zell-ID: ``row * width + col`` für ``col in [0, width)``, ``row in [0, height)``.
+    Bei ``periodic=False`` (Standard für Brettspiele wie Capture-Go 5×5) wird eine
+    zusätzliche Rand-Wandzelle ``sentinel_cell = width * height`` angelegt; alle
+    Nachbarn außerhalb des Gitters sowie alle Nachbarn des Sentinels zeigen auf
+    ``sentinel_cell``, sodass Randwellen ohne Wrap-Around sauber abblocken.
+    """
+
+    def __init__(self, width: int, height: int, periodic: bool = False) -> None:
+        if width < 1 or height < 1:
+            raise ValueError(
+                f"OrthGrid2D requires width >= 1 and height >= 1, got ({width}, {height})"
+            )
+        self.width = int(width)
+        self.height = int(height)
+        self.periodic = bool(periodic)
+        self.board_cells = self.width * self.height
+        self.num_neighbors = 4
+
+        offsets = ((-1, 0), (+1, 0), (0, -1), (0, +1))
+        if self.periodic:
+            self.sentinel_cell: int | None = None
+            self.num_cells = self.board_cells
+            nbrs = np.empty((self.num_cells, 4), dtype=np.int32)
+            for r in range(self.height):
+                for c in range(self.width):
+                    idx = r * self.width + c
+                    for k, (dr, dc) in enumerate(offsets):
+                        nr = (r + dr) % self.height
+                        nc = (c + dc) % self.width
+                        nbrs[idx, k] = nr * self.width + nc
+        else:
+            self.sentinel_cell = self.board_cells
+            self.num_cells = self.board_cells + 1
+            nbrs = np.full((self.num_cells, 4), self.sentinel_cell, dtype=np.int32)
+            for r in range(self.height):
+                for c in range(self.width):
+                    idx = r * self.width + c
+                    for k, (dr, dc) in enumerate(offsets):
+                        nr = r + dr
+                        nc = c + dc
+                        if 0 <= nr < self.height and 0 <= nc < self.width:
+                            nbrs[idx, k] = nr * self.width + nc
+
+        self.neighbors = np.ascontiguousarray(nbrs, dtype=np.int32)
+        self.neighbor_table_6 = self._build_neighbor_table_6()
+        self.neighbor_table_12 = self._build_neighbor_table_12()
 
 
 class FCCGrid3D(Topology):

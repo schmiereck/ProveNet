@@ -1,0 +1,201 @@
+"""Unit-Tests für Experiment 31 (NetResearch x ProveNet K-B: Capture-Go 5x5)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+
+from src.export import estimate_hardware_resources
+from src.netresearch_kb import (
+    CG_CELLS,
+    CG_FULL,
+    KB_TICKS,
+    build_kb_liberty_wave_genome,
+    eval_cg_reference,
+    evaluate_cg_board_provenet,
+    evaluate_cg_boards_provenet,
+    export_kb_c99_and_verify,
+    load_cg_csv,
+    verify_kb_provenet_formal,
+)
+from src.topology import OrthGrid2D
+
+
+def test_orth_grid_2d_topology() -> None:
+    topo = OrthGrid2D(5, 5, periodic=False)
+    assert topo.width == 5
+    assert topo.height == 5
+    assert topo.num_cells == 26
+    assert topo.num_neighbors == 4
+    assert topo.sentinel_cell == 25
+
+    # Ecke (0,0) = 0: Nord und West -> Sentinel 25; Süd -> 5; Ost -> 1
+    assert topo.neighbors[0].tolist() == [25, 5, 25, 1]
+    # Ecke (4,4) = 24: Nord -> 19, Süd -> 25, West -> 23, Ost -> 25
+    assert topo.neighbors[24].tolist() == [19, 25, 23, 25]
+    # Innenzelle (2,2) = 12: reziproke Nachbarn [7, 17, 11, 13]
+    assert topo.neighbors[12].tolist() == [7, 17, 11, 13]
+    # Sentinel zeigt stets auf sich selbst
+    assert topo.neighbors[25].tolist() == [25, 25, 25, 25]
+
+    topo_per = OrthGrid2D(5, 5, periodic=True)
+    assert topo_per.num_cells == 25
+    assert topo_per.sentinel_cell is None
+    assert topo_per.neighbors[0].tolist() == [20, 5, 4, 1]
+
+
+def test_kb_genome_compactness() -> None:
+    g = build_kb_liberty_wave_genome()
+    assert g.shape == (4, 4)
+    assert g.dtype == np.uint16
+    topo = OrthGrid2D(5, 5, periodic=False)
+    hw = estimate_hardware_resources(g, topo, num_layers=1, coupling_mode="opcode", isa_bits=12)
+    assert hw["active_words"] == 7
+    assert hw["rom_bytes_active"] == 10.5
+    assert set(hw["active_opcodes"]) == {"COND_NZ", "MOD", "OR"}
+
+
+def _mask_from_coords(coords: list[tuple[int, int]]) -> int:
+    m = 0
+    for r, c in coords:
+        m |= 1 << (r * 5 + c)
+    return m
+
+
+def test_kb_edge_cases_and_worst_case_snake() -> None:
+    # 1) Leeres Brett: alle 25 legal, 0 cap, 0 reply_cap
+    leg, cap, rep = evaluate_cg_board_provenet(0, 0)
+    assert leg == CG_FULL
+    assert cap == 0
+    assert all(v == 0 for v in rep)
+
+    # 2) Selbstmord verboten vs. Schlag-Selbstmord legal in der Ecke (0,0)
+    # op bei (0,1)=1 und (1,0)=5, me umzingelt mit (0,2)=2, (1,1)=6, (2,0)=10 -> op hat einzige Freiheit (0,0)!
+    #Wait: (0,1) und (1,0) sind getrennt -> zwei op-Gruppen im Atari auf (0,0)!
+    op_double_atari = _mask_from_coords([(0, 1), (1, 0)])
+    me_surround = _mask_from_coords([(0, 2), (1, 1), (2, 0)])
+    l_ref, c_ref, r_ref = eval_cg_reference(me_surround, op_double_atari)
+    l_got, c_got, r_got = evaluate_cg_board_provenet(me_surround, op_double_atari)
+    assert (l_got, c_got, r_got) == (l_ref, c_ref, r_ref)
+    assert bool(c_got & 1) and bool(l_got & 1)
+    assert r_got[0] == 0  # Schlagzug a=0 beendet das Spiel -> reply_cap_0 == 0
+
+    # Reiner Selbstmord für op auf (0,0), wenn me NICHT im Atari ist:
+    # me bei (0,1) und (1,0) hat weitere Freiheiten (0,2),(1,1),(2,0); op spielt auf (0,0) -> Selbstmord!
+    l_s_ref, c_s_ref, r_s_ref = eval_cg_reference(0, op_double_atari)
+    l_s_got, c_s_got, r_s_got = evaluate_cg_board_provenet(0, op_double_atari)
+    assert (l_s_got, c_s_got, r_s_got) == (l_s_ref, c_s_ref, r_s_ref)
+    assert (l_s_got & 1) == 0
+    assert r_s_got[0] == 0  # Illegaler Zug -> reply_cap_0 == 0
+
+    # 3) Alle 4 Orientierungen einer maximalen 17-Feld S-Schlange (16 Hops) auf 5x5
+    base_snake = [
+        (0, 0), (0, 1), (0, 2), (0, 3), (0, 4),
+        (1, 4),
+        (2, 4), (2, 3), (2, 2), (2, 1), (2, 0),
+        (3, 0),
+        (4, 0), (4, 1), (4, 2), (4, 3), (4, 4),
+    ]
+    transforms = [
+        lambda r, c: (r, c),
+        lambda r, c: (4 - r, 4 - c),
+        lambda r, c: (c, r),
+        lambda r, c: (4 - c, 4 - r),
+    ]
+    for tf in transforms:
+        pts = [tf(r, c) for r, c in base_snake]
+        tail_pt = pts[-1]
+        snake_stones = _mask_from_coords(pts[:-1])
+        walls_all = CG_FULL ^ _mask_from_coords(pts)
+        # Prüfe sowohl me fängt op-Schlange auf tail_pt als auch op droht me-Schlange (reply_cap)
+        for me_m, op_m in ((walls_all, snake_stones), (snake_stones, walls_all)):
+            ref = eval_cg_reference(me_m, op_m)
+            got = evaluate_cg_board_provenet(me_m, op_m)
+            assert got == ref, f"Snake mismatch at tail={tail_pt}"
+
+
+def test_kb_random_boards_batch_exact() -> None:
+    rng = np.random.default_rng(202612)
+    me_list: list[int] = []
+    op_list: list[int] = []
+    while len(me_list) < 40:
+        occ = 0
+        me = 0
+        op = 0
+        # Zufällige gültige Belegung ohne tote Gruppen (alle bestehenden Steine haben >= 1 Freiheit)
+        n_stones = int(rng.integers(4, 19))
+        perm = rng.permutation(CG_CELLS).tolist()
+        for idx, p in enumerate(perm[:n_stones]):
+            bit = 1 << p
+            if idx & 1:
+                me |= bit
+            else:
+                op |= bit
+            occ |= bit
+        # Schneller Filter über Referenz: keine 0-Freiheiten-Steine vorab
+        from src.netresearch_kb import _groups_with_liberties
+
+        empty = CG_FULL ^ occ
+        if any(libs == 0 for _g, libs in _groups_with_liberties(me, empty)):
+            continue
+        if any(libs == 0 for _g, libs in _groups_with_liberties(op, empty)):
+            continue
+        me_list.append(me)
+        op_list.append(op)
+
+    leg_g, cap_g, rep_g = evaluate_cg_boards_provenet(me_list, op_list, ticks=KB_TICKS)
+    for i in range(len(me_list)):
+        leg_r, cap_r, rep_r = eval_cg_reference(me_list[i], op_list[i])
+        assert int(leg_g[i]) == leg_r
+        assert int(cap_g[i]) == cap_r
+        assert rep_g[i].tolist() == rep_r
+
+
+def test_kb_formal_proofs_all_proved() -> None:
+    res = verify_kb_provenet_formal()
+    assert res["all_proved"] is True
+    assert len(res["theorems"]) == 6
+    for name, info in res["theorems"].items():
+        assert info["status"] == "PROVED", f"{name} failed: {info}"
+
+
+def test_kb_c99_export_and_verify(tmp_path: Path) -> None:
+    rng = np.random.default_rng(3105)
+    me_l: list[int] = [0]
+    op_l: list[int] = [0]
+    for _ in range(19):
+        cells = rng.permutation(CG_CELLS)[:10].tolist()
+        me = sum(1 << p for p in cells[:5])
+        op = sum(1 << p for p in cells[5:])
+        me_l.append(me)
+        op_l.append(op)
+
+    test_csv = Path(r"C:\Users\thomas\Projekte\NetResearch\results\provenet\cg_positions_test.csv")
+    if test_csv.exists():
+        te_me, te_op, te_leg, te_cap, te_rep = load_cg_csv(test_csv)
+        me_arr = np.concatenate([np.asarray(me_l, dtype=np.uint32), te_me[:50]])
+        op_arr = np.concatenate([np.asarray(op_l, dtype=np.uint32), te_op[:50]])
+        # Referenzwerte für synthetische Boards voranstellen
+        syn_leg, syn_cap, syn_rep = [], [], []
+        for m, o in zip(me_l, op_l):
+            lr, cr, rr = eval_cg_reference(m, o)
+            syn_leg.append(lr)
+            syn_cap.append(cr)
+            syn_rep.append(rr)
+        leg_arr = np.concatenate([np.asarray(syn_leg, dtype=np.uint32), te_leg[:50]])
+        cap_arr = np.concatenate([np.asarray(syn_cap, dtype=np.uint32), te_cap[:50]])
+        rep_arr = np.vstack([np.asarray(syn_rep, dtype=np.uint32), te_rep[:50]])
+    else:
+        me_arr = np.asarray(me_l, dtype=np.uint32)
+        op_arr = np.asarray(op_l, dtype=np.uint32)
+        leg_arr, cap_arr, rep_arr = evaluate_cg_boards_provenet(me_arr, op_arr)
+
+    c_out = tmp_path / "kb_capturego.c"
+    report = export_kb_c99_and_verify(
+        None, me_arr, op_arr, leg_arr, cap_arr, rep_arr, c_out, ticks=KB_TICKS, bench_iters=20
+    )
+    assert report["total_mismatches"] == 0
+    assert c_out.exists()
+    assert not list(Path(".").glob("*.o"))
+    assert not list(Path(".").glob("*.exe"))
