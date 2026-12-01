@@ -1,0 +1,501 @@
+{
+  "experiment": "Exp 30 - NetResearch x ProveNet Kopplung Stufe A (K-A)",
+  "blind_protocol": {
+    "synthesized_strictly_on": "arm_codes_train.csv where side == 0",
+    "train_side0_samples": 120744,
+    "train_side0_unique_codes": 164,
+    "test_held_unseen_in_train_side0_share": 0.5478779375657664
+  },
+  "params_fovea": {
+    "t1": 7,
+    "s1": 1,
+    "t2": 11,
+    "s2": 2,
+    "r_off": -5,
+    "c_off": 1,
+    "kx": 4,
+    "ky": 5,
+    "dead_l1": 28,
+    "oov_action": 5
+  },
+  "params_nowarp": {
+    "t1": 7,
+    "s1": 0,
+    "t2": 11,
+    "s2": 0,
+    "r_off": -4,
+    "c_off": 1,
+    "kx": 4,
+    "ky": 5,
+    "dead_l1": 24,
+    "oov_action": 5
+  },
+  "genome": {
+    "fovea_shape": [
+      4,
+      1,
+      1104
+    ],
+    "fovea_ticks": 1102,
+    "fovea_compiler_mismatches": 0,
+    "nowarp_shape": [
+      4,
+      1,
+      616
+    ],
+    "nowarp_ticks": 612,
+    "nowarp_compiler_mismatches": 0,
+    "isa_bits": 12,
+    "topology": "Ring1D(4)",
+    "coupling_mode": "opcode"
+  },
+  "formal_verification": {
+    "all_proved": true,
+    "theorems": {
+      "valid_action_range": {
+        "status": "PROVED",
+        "tier": "tier2_bitparallel",
+        "vars": 16,
+        "gates": 956,
+        "time_sec": 0.0057
+      },
+      "oov_safe_recovery": {
+        "status": "PROVED",
+        "tier": "tier2_bitparallel",
+        "vars": 16,
+        "gates": 957,
+        "time_sec": 0.0043
+      },
+      "strict_metric_contraction": {
+        "status": "PROVED",
+        "tier": "tier2_bitparallel",
+        "vars": 16,
+        "gates": 2466,
+        "time_sec": 0.0145
+      },
+      "exact_geometry_65536": {
+        "status": "PROVED",
+        "tier": "tier2_bitparallel",
+        "vars": 16,
+        "gates": 5290,
+        "time_sec": 0.031
+      }
+    }
+  },
+  "c99_export": {
+    "path": "exports\\ka_arm_provenet.c",
+    "csv_truth_table_path": "experiments\\brains\\exp30_ka_arm_truth_table.csv",
+    "mismatches": 0,
+    "vectors_checked": 65536,
+    "sample_l0_vectors_checked": 16,
+    "exhaustive_range_checked": 65536,
+    "ns_per_call": 35644.53,
+    "obj_size": {
+      "text_bytes": 544,
+      "rodata_bytes": 9040,
+      "data_bytes": 0,
+      "bss_bytes": 0,
+      "flash_total_bytes": 9584
+    }
+  },
+  "ceiling": {
+    "train": {
+      "frames": 180000,
+      "codes": 257,
+      "ceiling_all": 0.7959444444444445,
+      "ceiling_practised": 0.8063589081030942,
+      "ceiling_held": 0.7747232347779128,
+      "held_share": 0.3292
+    },
+    "test": {
+      "frames": 36000,
+      "codes": 256,
+      "ceiling_all": 0.7997222222222222,
+      "ceiling_practised": 0.8081801919011221,
+      "ceiling_held": 0.7814801823921431,
+      "held_share": 0.31677777777777777
+    }
+  },
+  "train_eval": {
+    "ProveNet_Fovea": {
+      "n_all": 180000,
+      "n_practised_side0": 120744,
+      "n_held_side1": 59256,
+      "acc_all": 0.7580333333333333,
+      "acc_practised_side0": 0.8030047041674949,
+      "acc_held_side1": 0.6663966518158498,
+      "acc_held_visible_side1": 0.693428862431075,
+      "oov_share_held_side1": 0.03898339408667477,
+      "near1_all": 0.9321944444444444,
+      "near1_practised_side0": 0.9337275558205791,
+      "near1_held_side1": 0.9290704738760632,
+      "pct_ceiling_all": 95.23696517065679,
+      "pct_ceiling_practised_side0": 99.58403089469306,
+      "pct_ceiling_held_side1": 86.01738296991743,
+      "per_action_held_side1": {
+        "0": {
+          "count": 0,
+          "exact_acc": 0.0,
+          "near1_acc": 0.0
+        },
+        "1": {
+          "count": 19870,
+          "exact_acc": 0.5995470558631102,
+          "near1_acc": 0.8851534977352793
+        },
+        "2": {
+          "count": 15369,
+          "exact_acc": 0.7189146984188952,
+          "near1_acc": 0.9414405621706031
+        },
+        "3": {
+          "count": 2037,
+          "exact_acc": 0.9047619047619048,
+          "near1_acc": 0.990672557682867
+        },
+        "4": {
+          "count": 0,
+          "exact_acc": 0.0,
+          "near1_acc": 0.0
+        },
+        "5": {
+          "count": 0,
+          "exact_acc": 0.0,
+          "near1_acc": 0.0
+        },
+        "6": {
+          "count": 0,
+          "exact_acc": 0.0,
+          "near1_acc": 0.0
+        },
+        "7": {
+          "count": 3014,
+          "exact_acc": 0.9522229595222296,
+          "near1_acc": 0.9651625746516257
+        },
+        "8": {
+          "count": 18966,
+          "exact_acc": 0.6228514183275334,
+          "near1_acc": 0.9527048402404302
+        }
+      }
+    },
+    "ProveNet_NoWarp": {
+      "n_all": 180000,
+      "n_practised_side0": 120744,
+      "n_held_side1": 59256,
+      "acc_all": 0.7350055555555556,
+      "acc_practised_side0": 0.7567249718412509,
+      "acc_held_side1": 0.6907486161738896,
+      "acc_held_visible_side1": 0.7187686580269027,
+      "oov_share_held_side1": 0.03898339408667477,
+      "near1_all": 0.9321722222222222,
+      "near1_practised_side0": 0.9337275558205791,
+      "near1_held_side1": 0.929002970163359,
+      "pct_ceiling_all": 92.343826341872,
+      "pct_ceiling_practised_side0": 93.84468432566786,
+      "pct_ceiling_held_side1": 89.1606944474699,
+      "per_action_held_side1": {
+        "0": {
+          "count": 0,
+          "exact_acc": 0.0,
+          "near1_acc": 0.0
+        },
+        "1": {
+          "count": 19870,
+          "exact_acc": 0.5214393558127831,
+          "near1_acc": 0.884952189229995
+        },
+        "2": {
+          "count": 15369,
+          "exact_acc": 0.8053224022382719,
+          "near1_acc": 0.9414405621706031
+        },
+        "3": {
+          "count": 2037,
+          "exact_acc": 0.5724104074619538,
+          "near1_acc": 0.990672557682867
+        },
+        "4": {
+          "count": 0,
+          "exact_acc": 0.0,
+          "near1_acc": 0.0
+        },
+        "5": {
+          "count": 0,
+          "exact_acc": 0.0,
+          "near1_acc": 0.0
+        },
+        "6": {
+          "count": 0,
+          "exact_acc": 0.0,
+          "near1_acc": 0.0
+        },
+        "7": {
+          "count": 3014,
+          "exact_acc": 0.6997345719973457,
+          "near1_acc": 0.9651625746516257
+        },
+        "8": {
+          "count": 18966,
+          "exact_acc": 0.7865654328798903,
+          "near1_acc": 0.9527048402404302
+        }
+      }
+    },
+    "Side0_MemorizedLUT": {
+      "n_all": 180000,
+      "n_practised_side0": 120744,
+      "n_held_side1": 59256,
+      "acc_all": 0.6164666666666667,
+      "acc_practised_side0": 0.814773404889684,
+      "acc_held_side1": 0.21238355609558526,
+      "acc_held_visible_side1": 0.22099884100727005,
+      "oov_share_held_side1": 0.03898339408667477,
+      "near1_all": 0.7545611111111111,
+      "near1_practised_side0": 0.9367421983701053,
+      "near1_held_side1": 0.38333670851896856,
+      "pct_ceiling_all": 77.45096670621903,
+      "pct_ceiling_practised_side0": 101.04351755800458,
+      "pct_ceiling_held_side1": 27.41411985100311,
+      "per_action_held_side1": {
+        "0": {
+          "count": 0,
+          "exact_acc": 0.0,
+          "near1_acc": 0.0
+        },
+        "1": {
+          "count": 19870,
+          "exact_acc": 0.10105686965274283,
+          "near1_acc": 0.17523905385002517
+        },
+        "2": {
+          "count": 15369,
+          "exact_acc": 0.1785412193376277,
+          "near1_acc": 0.40451558331706683
+        },
+        "3": {
+          "count": 2037,
+          "exact_acc": 0.7982326951399117,
+          "near1_acc": 0.7987236131566029
+        },
+        "4": {
+          "count": 0,
+          "exact_acc": 0.0,
+          "near1_acc": 0.0
+        },
+        "5": {
+          "count": 0,
+          "exact_acc": 0.0,
+          "near1_acc": 0.0
+        },
+        "6": {
+          "count": 0,
+          "exact_acc": 0.0,
+          "near1_acc": 0.0
+        },
+        "7": {
+          "count": 3014,
+          "exact_acc": 0.9329794293297943,
+          "near1_acc": 0.9651625746516257
+        },
+        "8": {
+          "count": 18966,
+          "exact_acc": 0.1790045344300327,
+          "near1_acc": 0.44711589159548665
+        }
+      }
+    }
+  },
+  "test_eval": {
+    "ProveNet_Fovea": {
+      "n_all": 36000,
+      "n_practised_side0": 24596,
+      "n_held_side1": 11404,
+      "acc_all": 0.7595277777777778,
+      "acc_practised_side0": 0.8040738331436006,
+      "acc_held_side1": 0.6634514205541915,
+      "acc_held_visible_side1": 0.6916537160617973,
+      "oov_share_held_side1": 0.040775166608207646,
+      "near1_all": 0.9334722222222223,
+      "near1_practised_side0": 0.9362091396975117,
+      "near1_held_side1": 0.9275692739389688,
+      "pct_ceiling_all": 94.9739492879472,
+      "pct_ceiling_practised_side0": 99.4919005936211,
+      "pct_ceiling_held_side1": 84.8967684021544,
+      "per_action_held_side1": {
+        "0": {
+          "count": 0,
+          "exact_acc": 0.0,
+          "near1_acc": 0.0
+        },
+        "1": {
+          "count": 3809,
+          "exact_acc": 0.5841428196377002,
+          "near1_acc": 0.8855342609608822
+        },
+        "2": {
+          "count": 2919,
+          "exact_acc": 0.7262761219595752,
+          "near1_acc": 0.9366221308667352
+        },
+        "3": {
+          "count": 361,
+          "exact_acc": 0.9335180055401662,
+          "near1_acc": 1.0
+        },
+        "4": {
+          "count": 0,
+          "exact_acc": 0.0,
+          "near1_acc": 0.0
+        },
+        "5": {
+          "count": 0,
+          "exact_acc": 0.0,
+          "near1_acc": 0.0
+        },
+        "6": {
+          "count": 0,
+          "exact_acc": 0.0,
+          "near1_acc": 0.0
+        },
+        "7": {
+          "count": 642,
+          "exact_acc": 0.9252336448598131,
+          "near1_acc": 0.9517133956386293
+        },
+        "8": {
+          "count": 3673,
+          "exact_acc": 0.6234685543152736,
+          "near1_acc": 0.9526272801524639
+        }
+      }
+    },
+    "ProveNet_NoWarp": {
+      "n_all": 36000,
+      "n_practised_side0": 24596,
+      "n_held_side1": 11404,
+      "acc_all": 0.7320555555555556,
+      "acc_practised_side0": 0.7536184745487071,
+      "acc_held_side1": 0.6855489301999298,
+      "acc_held_visible_side1": 0.7146905567236493,
+      "oov_share_held_side1": 0.040775166608207646,
+      "near1_all": 0.9334444444444444,
+      "near1_practised_side0": 0.9362091396975117,
+      "near1_held_side1": 0.9274815854086286,
+      "pct_ceiling_all": 91.53872872525183,
+      "pct_ceiling_practised_side0": 93.24881778850991,
+      "pct_ceiling_held_side1": 87.72441651705564,
+      "per_action_held_side1": {
+        "0": {
+          "count": 0,
+          "exact_acc": 0.0,
+          "near1_acc": 0.0
+        },
+        "1": {
+          "count": 3809,
+          "exact_acc": 0.5011814124442111,
+          "near1_acc": 0.8852717248621685
+        },
+        "2": {
+          "count": 2919,
+          "exact_acc": 0.8136348064405619,
+          "near1_acc": 0.9366221308667352
+        },
+        "3": {
+          "count": 361,
+          "exact_acc": 0.6011080332409973,
+          "near1_acc": 1.0
+        },
+        "4": {
+          "count": 0,
+          "exact_acc": 0.0,
+          "near1_acc": 0.0
+        },
+        "5": {
+          "count": 0,
+          "exact_acc": 0.0,
+          "near1_acc": 0.0
+        },
+        "6": {
+          "count": 0,
+          "exact_acc": 0.0,
+          "near1_acc": 0.0
+        },
+        "7": {
+          "count": 642,
+          "exact_acc": 0.6713395638629284,
+          "near1_acc": 0.9517133956386293
+        },
+        "8": {
+          "count": 3673,
+          "exact_acc": 0.7857337326436156,
+          "near1_acc": 0.9526272801524639
+        }
+      }
+    },
+    "Side0_MemorizedLUT": {
+      "n_all": 36000,
+      "n_practised_side0": 24596,
+      "n_held_side1": 11404,
+      "acc_all": 0.6257777777777778,
+      "acc_practised_side0": 0.8189949585298423,
+      "acc_held_side1": 0.20904945633111188,
+      "acc_held_visible_side1": 0.21793582594387056,
+      "oov_share_held_side1": 0.040775166608207646,
+      "near1_all": 0.7631111111111111,
+      "near1_practised_side0": 0.9397056431940153,
+      "near1_held_side1": 0.3822343037530691,
+      "pct_ceiling_all": 78.2493921500521,
+      "pct_ceiling_practised_side0": 101.33816279303754,
+      "pct_ceiling_held_side1": 26.750448833034113,
+      "per_action_held_side1": {
+        "0": {
+          "count": 0,
+          "exact_acc": 0.0,
+          "near1_acc": 0.0
+        },
+        "1": {
+          "count": 3809,
+          "exact_acc": 0.09451299553688632,
+          "near1_acc": 0.17143607245996326
+        },
+        "2": {
+          "count": 2919,
+          "exact_acc": 0.16135662898252826,
+          "near1_acc": 0.38609112709832133
+        },
+        "3": {
+          "count": 361,
+          "exact_acc": 0.8421052631578947,
+          "near1_acc": 0.8421052631578947
+        },
+        "4": {
+          "count": 0,
+          "exact_acc": 0.0,
+          "near1_acc": 0.0
+        },
+        "5": {
+          "count": 0,
+          "exact_acc": 0.0,
+          "near1_acc": 0.0
+        },
+        "6": {
+          "count": 0,
+          "exact_acc": 0.0,
+          "near1_acc": 0.0
+        },
+        "7": {
+          "count": 642,
+          "exact_acc": 0.9112149532710281,
+          "near1_acc": 0.9517133956386293
+        },
+        "8": {
+          "count": 3673,
+          "exact_acc": 0.18077865505036755,
+          "near1_acc": 0.453035665668391
+        }
+      }
+    }
+  }
+}

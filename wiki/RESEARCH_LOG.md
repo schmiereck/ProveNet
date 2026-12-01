@@ -900,6 +900,25 @@ Test in [experiments/evolve_hierarchy.py](file:///C:/Users/thomas/Projekte/Prove
 - **ROS2 Offline-Loopback & Interaktive Webcam-GUI:** `ValidLocks = 20/20`, `DeadManStops = 10/10` (`Twist = 0.0`); Laptop-Webcam via `cv2.CAP_DSHOW` (`480×640×3`) + virtueller 6-Bein Hexapod unter `src/webcam_servo_gui.py`.
 - Laufzeit: `26.94 s`. Grafik & Demo-GIF: [exp29_camera_servo.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp29_camera_servo.png) · [exp29_camera_servo_demo.gif](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp29_camera_servo_demo.gif) · Wiki: [16_Kamera_Frontend_C99_und_ROS2_Bridge.md](file:///C:/Users/thomas/Projekte/ProveNet/wiki/16_Kamera_Frontend_C99_und_ROS2_Bridge.md).
 
+---
+
+## 33. Experiment 30 — NetResearch × ProveNet Kopplung Stufe A (`K-A`: Zertifizierter 12-Bit Arm-Servo, `run_netresearch_ka.py`)
+
+**Motivation:** Erste direkte Projekt-Kopplung mit **NetResearch** (MuJoCo-Arm-Steuerung über `uint16` Fovea-Code $\to$ diskrete Aktion `0..8`) unter strengem **Blind-Protokoll**: Parameter-Synthese erfolgt **ausschließlich auf `side == 0`** von `arm_codes_train.csv` (`120.744` Zeilen, `164` eindeutige Codes), ohne `side == 1` oder den Test-Split jemals anzufassen.
+
+- **Reine Integer-Synthese & `12-Bit` `Ring1D(4)`-Compilation:**
+  - `ProveNet_Fovea` (`side=0`): `KAParams(t1=7, s1=1, t2=11, s2=2, r_off=-5, c_off=1, kx=4, ky=5, dead_l1=28, oov_action=5)` $\to$ kompiliert in `Ring1D(4)` (`L1_het`, `(4, 1, 1104)`, `1102` Ticks, **`0/65.536` Abweichungen**).
+  - `ProveNet_NoWarp` (Ablation, `side=0`): `KAParams(..., s1=0, s2=0, r_off=-4, dead_l1=24)` $\to$ `(4, 1, 616)`, `612` Ticks, **`0/65.536` Abweichungen**.
+- **Blinde Generalisierung auf `arm_codes_test.csv` (`36.000` Frames; `54.79 %` Held-Codes ungesehen in Train `side=0`):**
+  - `Side0_MemorizedLUT`: `practised=81.90 %`, `held=20.90 %` (`21.79 %` sichtbar), `all=62.58 %`, `held ±1=38.22 %`.
+  - `ProveNet_NoWarp` (Ablation): `practised=75.36 %`, **`held=68.55 %`** (`71.47 %` sichtbar), `all=73.21 %`, `held ±1=92.75 %`.
+  - `ProveNet_Fovea` (Primär): **`practised=80.41 %`** (`99.49 %` Bayes-Ceiling), **`held=66.35 %`** (`69.17 %` sichtbar, **`92.76 % ±1 Oktant / ±45°`**, `+45.45 Pp.` vs. LUT!), **`all=75.95 %`** (`94.97 %` Ceiling).
+  - `Bayes_Ceiling`: `practised=80.82 %`, `held=78.15 %`, `all=79.97 %`.
+- **Formale Verifikation (`4/4 PROVED` über alle `65.536` Codes in `55.5 ms`):**
+  `valid_action_range` (`956` AIG-Gates, `5.7 ms`), `oov_safe_recovery` (`957` Gates, `4.3 ms`), `strict_metric_contraction` (`2466` Gates, `14.5 ms`), `exact_geometry_65536` (`5290` Gates, `31.0 ms`).
+- **Übergabe & Bare-Metal C99:** `experiments/brains/exp30_ka_arm_truth_table.csv` (`65.536` Zeilen `code,action`) sowie `exports/ka_arm_provenet.c` (**`0/65.536` Fehler** unter `gcc -O2/-Os -Werror`, `.text = 544 B`, Flash `9.584 B`, `35.64 µs` / Block).
+- Grafik: [exp30_netresearch_ka.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp30_netresearch_ka.png) · Wiki: [17_NetResearch_Kopplung_KA_Arm.md](file:///C:/Users/thomas/Projekte/ProveNet/wiki/17_NetResearch_Kopplung_KA_Arm.md).
+
 
 
 

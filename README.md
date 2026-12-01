@@ -37,6 +37,7 @@ Durch die **Single-Top-ROM-Invariante** (nur die oberste Ebene $L_{K-1}$ trägt 
 | **14. End-to-End 3D Visual Servoing** | [14 — 3D Visual Servoing](wiki/14_3D_FCC_Visual_Servoing.md) | Exp. 27 | **`437.75 B` (`14+12 Bit`, `12/12 PROVED`)**; **`100 %` 3D-Capture (ID, Noise, OOD, `8^3`)** vs. 3D-MLP (`0 %`); **`5328 B` C99** (`0/60` Fehler) |
 | **15. Modulares & Hierarchisches CEGIS** | [15 — Modulares CEGIS](wiki/15_Modulares_CEGIS_Synthese.md) | Exp. 28 | **Unrestringierte Synthese aus Zufall**: **`6.0 B` Motor-Servo (`@g5`, $2^{30}$ `PROVED`, `464 B .text`)**, **`4.5 B`/`7.0 B` 2D/3D-Filter**, **`9.0 B` Gate (`@g74`)** $\to$ **`100 %` 2D/3D Capture** |
 | **16. Real-Pixel Kamera, C99-DLL & ROS2** | [16 — Kamera, C99 & ROS2](wiki/16_Kamera_Frontend_C99_und_ROS2_Bridge.md) | Exp. 29 | **Laptop-Webcam + Real-Pixel**: **`100 %` Capture** (`Blur/Noise/Grad/Clutter/OOD`) vs. CNN (`0–3.3 %`); **`172.8 µs` C99-DLL (`5788 FPS`, `106.2×`, `4384 B` Flash)**; **ROS2 `20/20` + `10/10` Dead-Man** |
+| **17. NetResearch × ProveNet (`K-A`)** | [17 — NetResearch Kopplung K-A](wiki/17_NetResearch_Kopplung_KA_Arm.md) | Exp. 30 | **Blind `side=0 -> side=1`**: **`80.41 %` geübt** (`99.5 %` Ceiling), **`66.35 %` (`92.76 % ±45°`) blind `side=1`** vs. LUT (`20.90 %`); **`4/4 PROVED`** (`65.536` Codes); **`544 B .text` C99 (`0/65.536` Fehler)** |
 
 Weitere Basis-Dokumente: [SPEC.md](wiki/SPEC.md) · [DECISIONS.md](wiki/DECISIONS.md) · [LAB_LOG.md](wiki/LAB_LOG.md) · [RESEARCH_ROADMAP.md](wiki/RESEARCH_ROADMAP.md)
 
@@ -66,6 +67,7 @@ ProveNet/
 │   ├── 14_3D_FCC_Visual_Servoing.md
 │   ├── 15_Modulares_CEGIS_Synthese.md
 │   ├── 16_Kamera_Frontend_C99_und_ROS2_Bridge.md
+│   ├── 17_NetResearch_Kopplung_KA_Arm.md
 │   ├── images/                # Publikations-Plots, Kymographen & Duell-GIFs
 │   ├── SPEC.md / DECISIONS.md / LAB_LOG.md / RESEARCH_ROADMAP.md / RESEARCH_LOG.md
 ├── src/
@@ -87,6 +89,7 @@ ProveNet/
 │   ├── realtime_c99.py        # Bare-Metal C99 Live-DLL Engine & Bit-Exaktheits-Prüfung
 │   ├── ros2_bridge.py         # ROS2 Camera -> Twist Bridge mit Dead-Man-Safety
 │   ├── raspclaws_client.py    # Direkter RaspClaws TCP-10223/ZMQ-5555 Client & Eye-in-Hand Servo
+│   ├── netresearch_ka.py      # Exp. 30: NetResearch K-A Synthesizer, 12-Bit Ring1D(4)-Compiler & Beweiser
 │   ├── export.py              # Bare-Metal C99 & Verilog-2001 Exporter + GCC Benchmarks
 │   ├── robot_control.py       # Track B: CartPole-Physik, LQR/MLP/RNN & Evolution
 │   ├── vision_tasks.py        # Track A: digits_8x8, topo_reach & NumPy-CNN/MLP-Backprop
@@ -100,10 +103,10 @@ ProveNet/
 │   ├── vision_gui.py          # Interaktive Track-A Vision- & Topologie-Wellen-GUI
 │   ├── graph_gui.py           # Interaktive Track-C NP-Graphen-Relaxations-GUI
 │   └── webcam_servo_gui.py    # Interaktive Laptop-Webcam Hexapod-Servo Live-GUI
-├── exports/                   # Generierte C99-, Verilog-2001- & Testbench-Kernels (Exp. 23–29)
-├── tests/                     # Automatisierte Pytest-Suite (26 Testmodule, 103 Tests)
+├── exports/                   # Generierte C99-, Verilog-2001- & Testbench-Kernels (Exp. 23–30)
+├── tests/                     # Automatisierte Pytest-Suite (27 Testmodule, 107 Tests)
 └── experiments/               # Reproduzierbare Evolutions-, Sezier-, Beweis- & Plot-Skripte
-    ├── brains/                # Gespeicherte & geprunte JSON-Gehirne (Exp. 4–29)
+    ├── brains/                # Gespeicherte & geprunte JSON-Gehirne + Wahrheitstabellen (Exp. 4–30)
     └── genomes/               # Physik-Genome (Exp. 1–3)
 ```
 
@@ -150,5 +153,7 @@ python -m venv --system-site-packages .venv
 .\.venv\Scripts\python.exe experiments/plot_cegis_modular.py        # Exp. 28: CEGIS Auswertungsgrafik
 .\.venv\Scripts\python.exe experiments/run_camera_servo.py          # Exp. 29: Real-Pixel, C99-DLL & ROS2-Bridge
 .\.venv\Scripts\python.exe experiments/plot_camera_servo.py         # Exp. 29: Real-Pixel Plot & Hexapod-GIF
+.\.venv\Scripts\python.exe experiments/run_netresearch_ka.py        # Exp. 30: NetResearch K-A (Blind side=0->1)
+.\.venv\Scripts\python.exe experiments/plot_netresearch_ka.py       # Exp. 30: K-A Auswertungs- & Beweisgrafik
 .\.venv\Scripts\python.exe experiments/generate_wiki_visuals.py     # Wiki-Übersichtsgrafiken
 ```
