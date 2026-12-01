@@ -15,10 +15,14 @@ from src.camera_frontend import render_real_pixel_camera_frame
 from src.raspclaws_client import (
     CMD_CAMERA_RESUME,
     CMD_DIRECTION_STOP,
+    CMD_FORWARD,
+    CMD_LEFT,
     CMD_LOOK_DOWN,
     CMD_LOOK_HOME,
     CMD_LOOK_LEFT,
     CMD_LOOK_RIGHT,
+    CMD_LOOK_UP,
+    CMD_RIGHT,
     CMD_SERVO_STANDBY,
     CMD_SERVO_WAKEUP,
     CMD_TURN_STOP,
@@ -205,5 +209,280 @@ def test_raspclaws_standby_on_close_safety() -> None:
             robot.wakeup()
         time.sleep(0.08)
         assert srv.received_cmds[-3:] == [CMD_DIRECTION_STOP, CMD_TURN_STOP, CMD_SERVO_STANDBY]
+    finally:
+        srv.close()
+
+
+def test_raspclaws_standby_filters_stale_status_and_avoids_coalescing() -> None:
+    srv = _MockRaspClawsServer()
+    try:
+        with RaspClaws("127.0.0.1", tcp_port=srv.tcp_port, zmq_port=srv.zmq_port, min_cmd_interval_sec=0.08, standby_on_close=True) as robot:
+            st0 = robot.standby()
+            robot.wakeup()
+            robot.forward()
+            st1 = robot.standby(wait_timeout=0.8, retries=2)
+            assert st0 == STATUS_SERVO_STANDBY
+            assert st1 == STATUS_SERVO_STANDBY
+            assert srv.received_cmds[-1] == CMD_SERVO_STANDBY
+            assert all(c in (CMD_SERVO_STANDBY, CMD_SERVO_WAKEUP, "forward") for c in srv.received_cmds)
+    finally:
+        srv.close()
+
+
+def test_raspclaws_controller_deadband_eliminates_vertical_jitter() -> None:
+    ctrl = RaspClawsServoController(
+        robot=None, detector_mode="color_red", dry_run=True, deadband_r=1, deadband_c=1
+    )
+    try:
+        for rr, cc, exp_cmds, exp_state in (
+            (5, 6, [], "LOCKED"),
+            (6, 6, [], "LOCKED"),
+            (7, 6, [], "LOCKED"),
+            (6, 7, [], "LOCKED"),
+            (4, 6, [CMD_LOOK_UP], "TRACKING"),
+            (6, 8, [CMD_LOOK_RIGHT], "TRACKING"),
+        ):
+            rgb, _ = render_real_pixel_camera_frame(rr, cc, 2, 12, 12, 120, 160, regime="clean_rgb")
+            bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+            out = ctrl.step_from_frame(bgr)
+            assert out["active_lock"] is True
+            assert out["planned_cmds"] == exp_cmds
+            assert out["state"] == exp_state
+
+        # Warmes Holz ohne rotes Objekt (BGR=(30,50,75), red_excess=25 < min_response 55) wird abgewiesen
+        wood = np.full((120, 160, 3), (30, 50, 75), dtype=np.uint8)
+        wood[:40, :40, :] = (20, 35, 65)
+        out_wood = ctrl.step_from_frame(wood)
+        assert out_wood["active_lock"] is False
+    finally:
+        ctrl.close()
+
+
+def test_raspclaws_autonomous_head_search_and_body_turn_pulse() -> None:
+    srv = _MockRaspClawsServer()
+    try:
+        with (
+            RaspClaws("127.0.0.1", tcp_port=srv.tcp_port, zmq_port=srv.zmq_port, min_cmd_interval_sec=0.01) as robot,
+            RaspClawsServoController(
+                robot=robot,
+                detector_mode="color_red",
+                dry_run=False,
+                cmd_interval_sec=0.0,
+                enable_search=True,
+                allow_body_turn=True,
+                search_after_lost_frames=2,
+                search_head_span=1,
+                body_turn_sec=0.06,
+                wakeup_settle_sec=0.02,
+            ) as ctrl,
+        ):
+            blank = np.full((120, 160, 3), 24, dtype=np.uint8)
+            states: list[str] = []
+            for _ in range(18):
+                st = ctrl.step_from_frame(blank)
+                states.append(st["state"])
+            assert "IDLE_NO_TARGET" in states
+            assert "SCAN_HEAD" in states
+            assert "SCAN_BODY" in states
+            # Nach weichem Start muss erst wakeup, dann left, dann TS und danach servo_standby gesendet werden
+            i_wake = srv.received_cmds.index(CMD_SERVO_WAKEUP)
+            i_left = srv.received_cmds.index(CMD_LEFT)
+            i_ts = srv.received_cmds.index(CMD_TURN_STOP)
+            i_sb = len(srv.received_cmds) - 1 - srv.received_cmds[::-1].index(CMD_SERVO_STANDBY)
+            assert i_wake < i_left < i_ts < i_sb
+    finally:
+        srv.close()
+
+
+def test_raspclaws_head_pan_tracking_and_gaze_to_body_alignment() -> None:
+    rgb, _ = render_real_pixel_camera_frame(6, 6, 2, 12, 12, 120, 160, regime="clean_rgb")
+    bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+    srv = _MockRaspClawsServer(initial_bgr=bgr)
+    try:
+        with (
+            RaspClaws("127.0.0.1", tcp_port=srv.tcp_port, zmq_port=srv.zmq_port, min_cmd_interval_sec=0.01) as robot,
+            RaspClawsServoController(
+                robot=robot,
+                detector_mode="color_red",
+                dry_run=False,
+                cmd_interval_sec=0.0,
+                deadband_r=1,
+                deadband_c=1,
+                align_body_to_head=True,
+                align_delay_sec=0.15,
+                align_deadband_steps=2,
+                align_cooldown_sec=0.60,
+                align_stop_steps=1,
+                min_align_turn_sec=0.04,
+                max_align_turn_sec=0.25,
+                wakeup_settle_sec=0.02,
+            ) as ctrl,
+        ):
+            for _ in range(3):
+                robot.look_right()
+            assert robot.head_pan_steps == 3
+
+            # 1) Sofort beim Lock: nur Countdown, noch kein Bein-Wakeup (kein Zappeln!)
+            st0 = ctrl.step_from_frame(bgr)
+            assert st0["state"] == "LOCKED"
+            assert st0["align_countdown_sec"] is not None and st0["align_countdown_sec"] > 0.0
+            assert CMD_SERVO_WAKEUP not in srv.received_cmds
+
+            # 2) Nach Verzögerung: startet nicht-blockierend ALIGN_BODY und stellt pan=+3 nach wakeup wieder her
+            time.sleep(0.18)
+            st1 = ctrl.step_from_frame(bgr)
+            assert st1["state"] == "ALIGN_BODY"
+            assert CMD_RIGHT in st1["sent_cmds"]
+            assert robot.head_pan_steps == 3
+
+            # 3) Sicherheits-Timeout / Stop beendet Turn und legt Beine wieder weich
+            time.sleep(0.28)
+            st2 = ctrl.step_from_frame(bgr)
+            assert st2["state"] == "ALIGN_STOP"
+            assert srv.received_cmds[-1] == CMD_SERVO_STANDBY
+
+            # 4) Innerhalb Cooldown kein direktes Nachzappeln bei erneutem Kopfschwenk
+            for _ in range(3):
+                robot.look_right()
+            st3 = ctrl.step_from_frame(bgr)
+            assert st3["state"] == "LOCKED"
+            assert st3["align_countdown_sec"] is None
+    finally:
+        srv.close()
+
+
+def test_raspclaws_nonblocking_align_tracks_head_during_turn_and_reverses() -> None:
+    rgb_c, _ = render_real_pixel_camera_frame(6, 6, 2, 12, 12, 120, 160, regime="clean_rgb")
+    bgr_c = cv2.cvtColor(rgb_c, cv2.COLOR_RGB2BGR)
+    rgb_l, _ = render_real_pixel_camera_frame(6, 3, 2, 12, 12, 120, 160, regime="clean_rgb")
+    bgr_l = cv2.cvtColor(rgb_l, cv2.COLOR_RGB2BGR)
+    rgb_r, _ = render_real_pixel_camera_frame(6, 9, 2, 12, 12, 120, 160, regime="clean_rgb")
+    bgr_r = cv2.cvtColor(rgb_r, cv2.COLOR_RGB2BGR)
+
+    srv = _MockRaspClawsServer(initial_bgr=bgr_c)
+    try:
+        with (
+            RaspClaws("127.0.0.1", tcp_port=srv.tcp_port, zmq_port=srv.zmq_port, min_cmd_interval_sec=0.01) as robot,
+            RaspClawsServoController(
+                robot=robot,
+                detector_mode="color_red",
+                dry_run=False,
+                cmd_interval_sec=0.0,
+                deadband_r=1,
+                deadband_c=1,
+                align_body_to_head=True,
+                align_delay_sec=0.05,
+                align_deadband_steps=2,
+                align_cooldown_sec=0.50,
+                align_stop_steps=1,
+                min_align_turn_sec=0.04,
+                max_align_turn_sec=2.0,
+                align_reverse_delay_sec=0.05,
+                wakeup_settle_sec=0.02,
+            ) as ctrl,
+        ):
+            # Ausgangslage: Ziel rechts (pan = +3) -> startet ALIGN_BODY nach rechts
+            for _ in range(3):
+                robot.look_right()
+            _ = ctrl.step_from_frame(bgr_c)
+            time.sleep(0.07)
+            st_go = ctrl.step_from_frame(bgr_c)
+            assert st_go["state"] == "ALIGN_BODY"
+            assert CMD_RIGHT in st_go["sent_cmds"]
+
+            # Während Körper dreht: Ziel wandert relativ nach links -> Kopf verfolgt nach links (+3 -> +2 -> +1)!
+            st_t1 = ctrl.step_from_frame(bgr_l)
+            assert st_t1["state"] == "ALIGN_BODY"
+            assert CMD_LOOK_LEFT in st_t1["sent_cmds"]
+            assert robot.head_pan_steps == 2
+
+            st_t2 = ctrl.step_from_frame(bgr_l)
+            assert robot.head_pan_steps == 1
+
+            # Jetzt ist Kamera bei pan=+1 wieder gerade auf Ziel (6,6) -> automatisches ALIGN_DONE + servo_standby!
+            time.sleep(0.05)
+            st_done = ctrl.step_from_frame(bgr_c)
+            assert st_done["state"] == "ALIGN_DONE"
+            assert srv.received_cmds[-2:] == [CMD_TURN_STOP, CMD_SERVO_STANDBY]
+
+            # Richtungswechsel-Test: bei pan=+3 nach rechts losdrehen, dann Ziel auf linke Seite ziehen (pan <= -2)
+            time.sleep(0.55)
+            for _ in range(2):
+                robot.look_right()  # pan +1 -> +3
+            _ = ctrl.step_from_frame(bgr_c)
+            time.sleep(0.07)
+            st_r = ctrl.step_from_frame(bgr_c)
+            assert st_r["state"] == "ALIGN_BODY"
+            # Kopf folgt massiv nach links bis pan = -2
+            for _ in range(5):
+                ctrl.step_from_frame(bgr_l)
+            assert robot.head_pan_steps == -2
+            time.sleep(0.07)
+            st_rev = ctrl.step_from_frame(bgr_c)
+            assert st_rev["state"] == "ALIGN_BODY"
+            assert CMD_LEFT in st_rev["sent_cmds"]
+            ctrl.abort_alignment(standby=True)
+            _ = bgr_r
+    finally:
+        srv.close()
+
+
+def test_raspclaws_nonblocking_approach_walks_and_stops_on_arrival_or_lost() -> None:
+    # Kleines Ziel in (6,6): fill < 0.30; grosses nahes Ziel: fill >= 0.30 mit Peak in der Mitte
+    rgb_far, _ = render_real_pixel_camera_frame(6, 6, 2, 12, 12, 120, 160, regime="clean_rgb")
+    bgr_far = cv2.cvtColor(rgb_far, cv2.COLOR_RGB2BGR)
+
+    bgr_near = np.full((120, 160, 3), (18, 18, 18), dtype=np.uint8)
+    bgr_near[20:100, 35:125] = (10, 10, 95)   # grosses nahes Objekt (~38 % Flaeche -> hex >= 55)
+    bgr_near[52:68, 70:90] = (5, 5, 250)      # klarer Zentral-Peak für Peak-Skeleton Lock
+    blank = np.full((120, 160, 3), 24, dtype=np.uint8)
+
+    srv = _MockRaspClawsServer(initial_bgr=bgr_far)
+    try:
+        with (
+            RaspClaws("127.0.0.1", tcp_port=srv.tcp_port, zmq_port=srv.zmq_port, min_cmd_interval_sec=0.01) as robot,
+            RaspClawsServoController(
+                robot=robot,
+                detector_mode="color_red",
+                sensitivity=0.35,
+                dry_run=False,
+                cmd_interval_sec=0.0,
+                deadband_r=1,
+                deadband_c=1,
+                enable_approach=True,
+                approach_delay_sec=0.05,
+                approach_stop_fill=0.30,
+                max_approach_sec=1.5,
+                approach_lost_stop_sec=0.06,
+                align_cooldown_sec=0.15,
+                wakeup_settle_sec=0.02,
+            ) as ctrl,
+        ):
+            # 1) Kleines Ziel mittig -> nach approach_delay startet Vorwärtslauf
+            st0 = ctrl.step_from_frame(bgr_far)
+            assert st0["state"] == "LOCKED"
+            assert st0["target_fill"] < 0.30
+            time.sleep(0.07)
+            st_walk = ctrl.step_from_frame(bgr_far)
+            assert st_walk["state"] == "APPROACH_WALK"
+            assert CMD_FORWARD in st_walk["sent_cmds"]
+
+            # 2) Ziel kommt nah (fill >= 0.30) -> ARRIVED + DS + servo_standby
+            st_arr = ctrl.step_from_frame(bgr_near)
+            assert st_arr["target_fill"] >= 0.30
+            assert st_arr["state"] == "ARRIVED"
+            assert srv.received_cmds[-2:] == [CMD_DIRECTION_STOP, CMD_SERVO_STANDBY]
+
+            # 3) Nach Cooldown erneut loslaufen, dann Ziel verlieren -> Dead-Man Stopp APPROACH_STOP
+            time.sleep(0.18)
+            _ = ctrl.step_from_frame(bgr_far)
+            time.sleep(0.07)
+            st_walk2 = ctrl.step_from_frame(bgr_far)
+            assert st_walk2["state"] == "APPROACH_WALK"
+            _ = ctrl.step_from_frame(blank)
+            time.sleep(0.08)
+            st_lost = ctrl.step_from_frame(blank)
+            assert st_lost["state"] == "APPROACH_STOP"
+            assert srv.received_cmds[-2:] == [CMD_DIRECTION_STOP, CMD_SERVO_STANDBY]
     finally:
         srv.close()

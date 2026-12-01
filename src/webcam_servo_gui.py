@@ -17,7 +17,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from src.camera_frontend import HexRetinaConfig, HexRetinaFrontend, render_real_pixel_camera_frame
-from src.raspclaws_client import CMD_LOOK_DOWN, CMD_LOOK_LEFT, CMD_LOOK_RIGHT, CMD_LOOK_UP, RaspClaws
+from src.raspclaws_client import RaspClaws, RaspClawsServoController
 from src.realtime_c99 import RealtimeProveNetEngine
 
 
@@ -245,6 +245,7 @@ class WebcamServoApp:
         self._cap: cv2.VideoCapture | None = None
 
         self._rc_robot: RaspClaws | None = None
+        self._rc_ctrl: RaspClawsServoController | None = None
         self._rc_tcp_port = int(tcp_port)
         self._rc_zmq_port = int(zmq_port)
         self._last_rc_frame: np.ndarray | None = None
@@ -357,7 +358,11 @@ class WebcamServoApp:
         self.btn_rc_conn.pack(side=tk.LEFT, padx=4)
 
         tk.Button(
-            rc_bar, text="Wakeup", command=lambda: self._rc_call("wakeup"),
+            rc_bar, text="Beinservos AUS (Weich)", command=self._rc_legs_off,
+            bg="#0284c7", fg="#ffffff", relief=tk.FLAT, padx=7,
+        ).pack(side=tk.LEFT, padx=3)
+        tk.Button(
+            rc_bar, text="Wakeup (Beine)", command=lambda: self._rc_call("wakeup"),
             bg="#334155", fg="#e2e8f0", relief=tk.FLAT, padx=7,
         ).pack(side=tk.LEFT, padx=3)
         tk.Button(
@@ -378,10 +383,69 @@ class WebcamServoApp:
             fg="#fbbf24",
             selectcolor="#0f172a",
             activebackground="#162032",
-        ).pack(side=tk.LEFT, padx=8)
+        ).pack(side=tk.LEFT, padx=6)
+
+        self.search_var = tk.BooleanVar(value=False)
+        tk.Checkbutton(
+            rc_bar,
+            text="Auto-Suche (Kopf)",
+            variable=self.search_var,
+            bg="#162032",
+            fg="#7dd3fc",
+            selectcolor="#0f172a",
+            activebackground="#162032",
+        ).pack(side=tk.LEFT, padx=4)
+
+        self.body_turn_var = tk.BooleanVar(value=False)
+        tk.Checkbutton(
+            rc_bar,
+            text="Körper drehen",
+            variable=self.body_turn_var,
+            bg="#162032",
+            fg="#fca5a5",
+            selectcolor="#0f172a",
+            activebackground="#162032",
+        ).pack(side=tk.LEFT, padx=4)
+
+        self.align_body_var = tk.BooleanVar(value=False)
+        tk.Checkbutton(
+            rc_bar,
+            text="Körper ausrichten",
+            variable=self.align_body_var,
+            bg="#162032",
+            fg="#86efac",
+            selectcolor="#0f172a",
+            activebackground="#162032",
+        ).pack(side=tk.LEFT, padx=4)
+
+        self.approach_var = tk.BooleanVar(value=False)
+        tk.Checkbutton(
+            rc_bar,
+            text="Zum Ziel laufen",
+            variable=self.approach_var,
+            bg="#162032",
+            fg="#fde047",
+            selectcolor="#0f172a",
+            activebackground="#162032",
+        ).pack(side=tk.LEFT, padx=4)
+
+        tk.Label(rc_bar, text="Dreh-s:", bg="#162032", fg="#94a3b8").pack(side=tk.LEFT, padx=(6, 2))
+        self.turn_sec_var = tk.DoubleVar(value=1.8)
+        tk.Scale(
+            rc_bar,
+            from_=0.8,
+            to=4.0,
+            resolution=0.2,
+            orient=tk.HORIZONTAL,
+            variable=self.turn_sec_var,
+            bg="#162032",
+            fg="#e2e8f0",
+            highlightthickness=0,
+            length=85,
+        ).pack(side=tk.LEFT, padx=(0, 4))
 
         tk.Button(
-            rc_bar, text="NOT-AUS (Standby)", command=self._rc_emergency_stop,
+            rc_bar, text="NOT-AUS (Weich)", command=self._rc_emergency_stop,
             bg="#dc2626", fg="#ffffff", relief=tk.FLAT, padx=9,
         ).pack(side=tk.RIGHT, padx=4)
 
@@ -403,18 +467,39 @@ class WebcamServoApp:
                 host=host,
                 tcp_port=self._rc_tcp_port,
                 zmq_port=self._rc_zmq_port,
-                timeout_sec=2.5,
+                timeout_sec=3.0,
+                min_cmd_interval_sec=0.08,
+                standby_on_close=True,
                 auto_connect=True,
             )
+            robot.camera_resume(wait_timeout=1.5)
+            st_sb = robot.standby(wait_timeout=1.2, retries=3)
             self._rc_robot = robot
-            self.armed_var.set(False)  # Immer im sicheren Dry-Run starten
+            self._rc_ctrl = RaspClawsServoController(
+                robot=robot,
+                detector_mode=self.mode_var.get(),
+                sensitivity=float(self.sens_var.get()),
+                dry_run=True,
+                cmd_interval_sec=0.18,
+                deadband_r=1,
+                deadband_c=1,
+                enable_search=bool(self.search_var.get()),
+                allow_body_turn=bool(self.body_turn_var.get()),
+                prefer_c99=True,
+            )
+            self.armed_var.set(False)  # Immer im sicheren Dry-Run starten; Beine bleiben weich
             self.btn_rc_conn.configure(text="Trennen", bg="#b45309")
-            self.rc_status_var.set(f"Verbunden: {host} (Dry-Run)")
+            self.rc_status_var.set(f"Verbunden: {host} (Dry-Run | {st_sb or 'servoStandby'})")
         except Exception as exc:
             self.rc_status_var.set(f"Verbindung fehlgeschlagen: {type(exc).__name__}")
 
     def _disconnect_raspclaws(self) -> None:
         self.armed_var.set(False)
+        if self._rc_ctrl is not None:
+            self._rc_ctrl.abort_approach(standby=False)
+            self._rc_ctrl.abort_alignment(standby=False)
+            self._rc_ctrl.close()
+            self._rc_ctrl = None
         if self._rc_robot is not None:
             self._rc_robot.close()
             self._rc_robot = None
@@ -433,12 +518,35 @@ class WebcamServoApp:
         except Exception as exc:
             self.rc_status_var.set(f"Fehler ({method_name}): {type(exc).__name__}")
 
-    def _rc_emergency_stop(self) -> None:
-        self.armed_var.set(False)
+    def _rc_legs_off(self) -> None:
+        self.body_turn_var.set(False)
+        self.align_body_var.set(False)
+        self.approach_var.set(False)
+        if self._rc_ctrl is not None:
+            self._rc_ctrl.abort_approach(standby=False)
+            self._rc_ctrl.abort_alignment(standby=False)
         if self._rc_robot is not None and self._rc_robot.is_connected():
             try:
-                self._rc_robot.stop_all()
-                st = self._rc_robot.standby()
+                st = self._rc_robot.standby(wait_timeout=1.2, retries=3)
+                self.rc_status_var.set(f"Beinservos AUS -> {st or 'servoStandby'}")
+            except Exception as exc:
+                self.rc_status_var.set(f"Beinservos-AUS Fehler: {type(exc).__name__}")
+        else:
+            self.rc_status_var.set("Nicht mit RaspClaws verbunden")
+
+    def _rc_emergency_stop(self) -> None:
+        self.armed_var.set(False)
+        self.search_var.set(False)
+        self.body_turn_var.set(False)
+        self.align_body_var.set(False)
+        self.approach_var.set(False)
+        if self._rc_ctrl is not None:
+            self._rc_ctrl.abort_approach(standby=False)
+            self._rc_ctrl.abort_alignment(standby=False)
+        if self._rc_robot is not None and self._rc_robot.is_connected():
+            try:
+                # Reines servo_standby ohne vorgelagertes DS/TS-Coalescing; Move.standby() stoppt & loest alle Servos sofort
+                st = self._rc_robot.standby(wait_timeout=1.2, retries=3)
                 self.rc_status_var.set(f"NOT-AUS -> {st or 'servoStandby'}")
             except Exception as exc:
                 self.rc_status_var.set(f"NOT-AUS Fehler: {type(exc).__name__}")
@@ -480,40 +588,41 @@ class WebcamServoApp:
         return cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), False
 
     def _tick(self) -> None:
-        import time
-
         frame_bgr, from_raspclaws = self._next_frame_bgr()
-        fe = self.frontend.process_frame(frame_bgr, color_order="bgr")
 
-        if from_raspclaws:
-            # Eye-in-Hand: Ziel gegen optische Bildmitte (6, 6) vergleichen
+        if from_raspclaws and self._rc_ctrl is not None:
+            # Eye-in-Hand über gemeinsamen RaspClawsServoController (inkl. Deadband + Auto-Suche)
             self.robot_r, self.robot_c, self.robot_ori = 6, 6, 3
-
-        res = self.engine.step(fe["sensor_words"], self.robot_r, self.robot_c, self.robot_ori)
-
-        if from_raspclaws:
-            planned: list[str] = []
-            if res["valid"] and res["target_ori"] >= 0:
-                if int(res["cmd_r"]) < 0:
-                    planned.append(CMD_LOOK_UP)
-                elif int(res["cmd_r"]) > 0:
-                    planned.append(CMD_LOOK_DOWN)
-                if int(res["cmd_c"]) < 0:
-                    planned.append(CMD_LOOK_LEFT)
-                elif int(res["cmd_c"]) > 0:
-                    planned.append(CMD_LOOK_RIGHT)
-            armed = bool(self.armed_var.get())
-            now = time.monotonic()
-            tag = "LIVE" if armed else "DRY-RUN"
-            if armed and planned and self._rc_robot is not None and (now - self._last_rc_cmd_t >= 0.14):
-                for c_str in planned:
-                    self._rc_robot.send_command(c_str)
-                self._last_rc_cmd_t = now
-            self.rc_status_var.set(f"RaspClaws [{tag}]: {','.join(planned) if planned else 'HOLD/SAFE'}")
-        elif (self.step_idx % 2 == 0) and res["valid"] and res["target_ori"] >= 0:
-            self.robot_r = int(np.clip(self.robot_r + int(res["cmd_r"]), 1, 10))
-            self.robot_c = int(np.clip(self.robot_c + int(res["cmd_c"]), 1, 10))
-            self.robot_ori = int(np.clip(self.robot_ori + int(res["cmd_ori"]), 0, 3))
+            mode_now = self.mode_var.get()
+            self._rc_ctrl.frontend.cfg.mode = mode_now
+            self._rc_ctrl.frontend.cfg.min_response = 55.0 if mode_now == "color_red" else 18.0
+            self._rc_ctrl.frontend.cfg.sensitivity = float(self.sens_var.get())
+            self._rc_ctrl.dry_run = not bool(self.armed_var.get())
+            self._rc_ctrl.enable_search = bool(self.search_var.get())
+            self._rc_ctrl.allow_body_turn = bool(self.body_turn_var.get())
+            self._rc_ctrl.align_body_to_head = bool(self.align_body_var.get())
+            self._rc_ctrl.enable_approach = bool(self.approach_var.get())
+            self._rc_ctrl.body_turn_sec = float(self.turn_sec_var.get())
+            self._rc_ctrl.max_align_turn_sec = max(2.5, float(self.turn_sec_var.get()) * 2.5)
+            st = self._rc_ctrl.step_from_frame(frame_bgr)
+            fe = st["frontend"]
+            res = st["engine"]
+            planned = st["planned_cmds"]
+            tag = "LIVE" if not self._rc_ctrl.dry_run else "DRY-RUN"
+            pan_s = int(st["head_pan_steps"])
+            fill_pct = int(round(float(st["target_fill"]) * 100.0))
+            cd = st["align_countdown_sec"]
+            extra = f" | Aktiv in {cd:.1f}s" if cd is not None else ""
+            self.rc_status_var.set(
+                f"RaspClaws [{tag} | {st['state']} pan={pan_s:+d} fill={fill_pct}%{extra}]: {','.join(planned) if planned else 'HOLD/SAFE'}"
+            )
+        else:
+            fe = self.frontend.process_frame(frame_bgr, color_order="bgr")
+            res = self.engine.step(fe["sensor_words"], self.robot_r, self.robot_c, self.robot_ori)
+            if (self.step_idx % 2 == 0) and res["valid"] and res["target_ori"] >= 0:
+                self.robot_r = int(np.clip(self.robot_r + int(res["cmd_r"]), 1, 10))
+                self.robot_c = int(np.clip(self.robot_c + int(res["cmd_c"]), 1, 10))
+                self.robot_ori = int(np.clip(self.robot_ori + int(res["cmd_ori"]), 0, 3))
 
         cam_ov = draw_webcam_hex_overlay(frame_bgr, self.frontend, fe, res, self.robot_r, self.robot_c, self.robot_ori)
         cam_ov = cv2.resize(cam_ov, (640, 480), interpolation=cv2.INTER_AREA)
