@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 from collections import deque
 from dataclasses import dataclass
+import math
 import socket
 import threading
 import time
@@ -476,6 +477,9 @@ class RaspClawsServoController:
         approach_hard_align_steps: int = 4,
         approach_arc_factor: float = 0.70,
         gait_switch_min_sec: float = 0.35,
+        walk_speed_mps: float = 0.08,
+        turn_rate_dps: float = 28.0,
+        arc_turn_rate_dps: float = 14.0,
         min_response: float | None = None,
         prefer_c99: bool = True,
     ) -> None:
@@ -529,6 +533,13 @@ class RaspClawsServoController:
         self.approach_hard_align_steps = max(self.approach_arc_steps + 1, int(approach_hard_align_steps))
         self.approach_arc_factor = float(np.clip(approach_arc_factor, 0.0, 1.0))
         self.gait_switch_min_sec = max(0.05, float(gait_switch_min_sec))
+        self.walk_speed_mps = max(0.0, float(walk_speed_mps))
+        self.turn_rate_dps = max(0.0, float(turn_rate_dps))
+        self.arc_turn_rate_dps = max(0.0, float(arc_turn_rate_dps))
+        self.pose_x = 0.0
+        self.pose_y = 0.0
+        self.pose_heading_deg = 0.0
+        self._last_odom_t = time.monotonic()
         self.center_r = 6
         self.center_c = 6
         self._last_cmd_t = 0.0
@@ -567,6 +578,14 @@ class RaspClawsServoController:
     def reset_search(self) -> None:
         self._lost_streak = 0
         self._scan_idx = 0
+
+    def set_pose(self, x: float, y: float, heading_deg: float) -> None:
+        """Setzt die geschätzte 2D-Odometrie-Pose (z. B. nach Relokalisation)."""
+        self.pose_x = float(x)
+        self.pose_y = float(y)
+        a = (float(heading_deg) + 180.0) % 360.0 - 180.0
+        self.pose_heading_deg = 180.0 if a <= -180.0 else a
+        self._last_odom_t = time.monotonic()
 
     def abort_alignment(self, standby: bool = False) -> None:
         """Stoppt eine laufende nicht-blockierende Körperdrehung sicher und wartet das Bein-Absenken ab."""
@@ -627,7 +646,25 @@ class RaspClawsServoController:
         *,
         just_stopped: bool = False,
     ) -> dict[str, Any]:
-        """Finalisiert einen Kontrollschritt inkl. ruhigem Auto-Standby und Status-Feldern."""
+        """Finalisiert einen Kontrollschritt inkl. Odometrie, ruhigem Auto-Standby und Status-Feldern."""
+        now_odom = time.monotonic()
+        dt_odom = min(0.5, max(0.0, now_odom - self._last_odom_t))
+        self._last_odom_t = now_odom
+        if not self.dry_run and dt_odom > 0.0:
+            if self._approach_phase == "WALKING":
+                if self._approach_gait == "right_arc":
+                    self.pose_heading_deg += self.arc_turn_rate_dps * dt_odom
+                elif self._approach_gait == "left_arc":
+                    self.pose_heading_deg -= self.arc_turn_rate_dps * dt_odom
+                rad = math.radians(self.pose_heading_deg)
+                self.pose_x += self.walk_speed_mps * dt_odom * math.cos(rad)
+                self.pose_y += self.walk_speed_mps * dt_odom * math.sin(rad)
+            elif self._align_phase == "TURNING":
+                sign = 1.0 if self._align_dir == "right" else -1.0
+                self.pose_heading_deg += sign * self.turn_rate_dps * dt_odom
+            a = (self.pose_heading_deg + 180.0) % 360.0 - 180.0
+            self.pose_heading_deg = 180.0 if a <= -180.0 else a
+
         calm_rest = (
             (state in ("ARRIVED", "IDLE_NO_TARGET", "LOCKED"))
             and (align_countdown_sec is None)
@@ -663,6 +700,7 @@ class RaspClawsServoController:
             "dry_run": self.dry_run,
             "approach_gait": self._approach_gait,
             "legs_awake": bool(self.robot._awake) if self.robot is not None else False,
+            "pose": (self.pose_x, self.pose_y, self.pose_heading_deg),
         }
 
     def step_from_frame(self, frame_bgr: np.ndarray) -> dict[str, Any]:

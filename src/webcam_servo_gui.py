@@ -20,6 +20,7 @@ if str(ROOT) not in sys.path:
 from src.camera_frontend import HexRetinaConfig, HexRetinaFrontend, render_real_pixel_camera_frame
 from src.raspclaws_client import RaspClaws, RaspClawsServoController
 from src.realtime_c99 import RealtimeProveNetEngine
+from src.room_map import LocalizationResult, RoomMap, capture_head_panorama, draw_room_map_panel
 
 
 _ORIENT_LABELS = {0: "Hor_0°", 1: "Diag_60°", 2: "Diag_120°", 3: "Hub/Rund"}
@@ -251,6 +252,11 @@ class WebcamServoApp:
         self._rc_zmq_port = int(zmq_port)
         self._last_rc_frame: np.ndarray | None = None
         self._last_rc_cmd_t = 0.0
+        self.room_map = RoomMap()
+        self._last_map_path: list[tuple[int, int]] = []
+        self._last_loc: LocalizationResult | None = None
+        self._map_file = ROOT / "experiments" / "brains" / "room_map.json"
+        self._last_rc_target_fill = 0.25
 
         if not self.demo_sim and not raspclaws_host:
             cap = cv2.VideoCapture(int(camera_index), cv2.CAP_DSHOW)
@@ -468,6 +474,49 @@ class WebcamServoApp:
         self.rc_status_var = tk.StringVar(value="Quelle: Laptop-Webcam | Dry-Run")
         tk.Label(rc_bar, textvariable=self.rc_status_var, bg="#162032", fg="#38bdf8").pack(side=tk.RIGHT, padx=8)
 
+        # Dritte Steuerleiste: Raumkarte (Ziele 3 & 4 — Latent-Objektgedächtnis, Persistenz, Relokalisation, Pfad)
+        map_bar = tk.Frame(self.root, bg="#1e293b", padx=10, pady=6)
+        map_bar.pack(fill=tk.X, padx=10, pady=(0, 10))
+
+        tk.Button(
+            map_bar, text="Objekt merken", command=self._map_observe_object,
+            bg="#0f766e", fg="#ffffff", relief=tk.FLAT, padx=7,
+        ).pack(side=tk.LEFT, padx=3)
+        tk.Button(
+            map_bar, text="Raum scannen", command=self._map_scan_room,
+            bg="#0284c7", fg="#ffffff", relief=tk.FLAT, padx=7,
+        ).pack(side=tk.LEFT, padx=3)
+        tk.Button(
+            map_bar, text="Position finden", command=self._map_localize,
+            bg="#7c3aed", fg="#ffffff", relief=tk.FLAT, padx=7,
+        ).pack(side=tk.LEFT, padx=3)
+        tk.Button(
+            map_bar, text="Pfad (ProveNet)", command=self._map_plan_path,
+            bg="#15803d", fg="#ffffff", relief=tk.FLAT, padx=7,
+        ).pack(side=tk.LEFT, padx=3)
+        tk.Button(
+            map_bar, text="Karte speichern", command=self._map_save,
+            bg="#334155", fg="#e2e8f0", relief=tk.FLAT, padx=7,
+        ).pack(side=tk.LEFT, padx=3)
+        tk.Button(
+            map_bar, text="Karte laden", command=self._map_load,
+            bg="#334155", fg="#e2e8f0", relief=tk.FLAT, padx=7,
+        ).pack(side=tk.LEFT, padx=3)
+
+        self.show_map_var = tk.BooleanVar(value=True)
+        tk.Checkbutton(
+            map_bar,
+            text="Raumkarte",
+            variable=self.show_map_var,
+            bg="#1e293b",
+            fg="#38bdf8",
+            selectcolor="#0f172a",
+            activebackground="#1e293b",
+        ).pack(side=tk.LEFT, padx=6)
+
+        self.map_status_var = tk.StringVar(value="Karte: 0 Objekte | 0 Orte")
+        tk.Label(map_bar, textvariable=self.map_status_var, bg="#1e293b", fg="#cbd5e1").pack(side=tk.RIGHT, padx=6)
+
     def _toggle_raspclaws(self) -> None:
         if self._rc_robot is not None:
             self._disconnect_raspclaws()
@@ -552,6 +601,78 @@ class WebcamServoApp:
                 self.rc_status_var.set("Kopf Home (pan=0, tilt=0)")
         except Exception as exc:
             self.rc_status_var.set(f"Fehler (look_home): {type(exc).__name__}")
+
+    def _map_observe_object(self) -> None:
+        frame_bgr, _ = self._next_frame_bgr()
+        pan_s = int(self._rc_robot.head_pan_steps) if (self._rc_robot is not None and self._rc_robot.is_connected()) else 0
+        node, is_new, sim = self.room_map.observe_frame_object(
+            frame_bgr,
+            pan_steps=pan_s,
+            target_fill=self._last_rc_target_fill,
+        )
+        tag = "NEU" if is_new else f"UPDATE sim={sim:.2f}"
+        self.map_status_var.set(
+            f"{node.landmark_id} ({node.shape_hint}, {tag}) | Objekte={len(self.room_map.landmarks)} Orte={len(self.room_map.places)}"
+        )
+
+    def _map_scan_room(self) -> None:
+        if self._rc_robot is not None and self._rc_robot.is_connected():
+            pan_frames = capture_head_panorama(self._rc_robot, pan_steps_seq=(-6, -3, 0, 3, 6), step_delay_sec=0.14)
+        else:
+            fr, _ = self._next_frame_bgr()
+            pan_frames = {0: fr}
+        if not pan_frames:
+            self.map_status_var.set("Raumscan fehlgeschlagen (kein Kamerabild)")
+            return
+        place = self.room_map.record_place(pan_frames)
+        self.map_status_var.set(
+            f"Ort {place.place_id} ({len(place.pan_views)} Blicke) | Objekte={len(self.room_map.landmarks)} Orte={len(self.room_map.places)}"
+        )
+
+    def _map_localize(self) -> None:
+        if self._rc_robot is not None and self._rc_robot.is_connected():
+            pan_frames = capture_head_panorama(self._rc_robot, pan_steps_seq=(-6, -3, 0, 3, 6), step_delay_sec=0.14)
+        else:
+            fr, _ = self._next_frame_bgr()
+            pan_frames = {0: fr}
+        center_fr = pan_frames.get(0) or next(iter(pan_frames.values()), None)
+        obs = [{"frame_bgr": center_fr, "pan_steps": 0, "target_fill": self._last_rc_target_fill}] if center_fr is not None else None
+        loc = self.room_map.localize(pan_frames=pan_frames, observed_objects=obs, update_robot_pose=True)
+        self._last_loc = loc
+        if loc.confidence >= 0.55 and self._rc_ctrl is not None:
+            self._rc_ctrl.set_pose(loc.pos_xy[0], loc.pos_xy[1], loc.heading_deg)
+        self.map_status_var.set(
+            f"Pos [{loc.method}] ({loc.pos_xy[0]:+.2f},{loc.pos_xy[1]:+.2f}) h={loc.heading_deg:+.0f}deg conf={loc.confidence:.2f}"
+        )
+
+    def _map_plan_path(self) -> None:
+        if not self.room_map.landmarks:
+            self.map_status_var.set("Erst ein Objekt merken, um dorthin zu planen")
+            return
+        lm_id = list(self.room_map.landmarks.keys())[-1]
+        plan = self.room_map.plan_path_provenet(target_landmark_id=lm_id)
+        self._last_map_path = list(plan["path_rc"])
+        if plan["reachable"]:
+            hd = plan["target_heading_deg"]
+            hd_txt = f" | Kurs={hd:+.0f}deg" if hd is not None else ""
+            self.map_status_var.set(f"Pfad -> {lm_id}: {len(self._last_map_path)} Zellen{hd_txt}")
+        else:
+            self.map_status_var.set(f"Pfad -> {lm_id}: blockiert (nicht erreichbar)")
+
+    def _map_save(self) -> None:
+        p = self.room_map.save(self._map_file)
+        self.map_status_var.set(f"Gespeichert -> {p.name} ({len(self.room_map.landmarks)} Obj, {len(self.room_map.places)} Orte)")
+
+    def _map_load(self) -> None:
+        if not self._map_file.exists():
+            self.map_status_var.set("Noch keine gespeicherte Karte vorhanden")
+            return
+        self.room_map = RoomMap.load(self._map_file)
+        self._last_map_path = []
+        self._last_loc = None
+        if self._rc_ctrl is not None:
+            self._rc_ctrl.set_pose(*self.room_map.robot_pose)
+        self.map_status_var.set(f"Geladen: {len(self.room_map.landmarks)} Obj, {len(self.room_map.places)} Orte")
 
     def _rc_legs_off(self) -> None:
         self.body_turn_var.set(False)
@@ -641,6 +762,9 @@ class WebcamServoApp:
             self._rc_ctrl.body_turn_sec = float(self.turn_sec_var.get())
             self._rc_ctrl.max_align_turn_sec = max(2.5, float(self.turn_sec_var.get()) * 2.5)
             st = self._rc_ctrl.step_from_frame(frame_bgr)
+            self._last_rc_target_fill = float(st["target_fill"])
+            if not self._rc_ctrl.dry_run:
+                self.room_map.set_pose(*st["pose"])
             fe = st["frontend"]
             res = st["engine"]
             planned = st["planned_cmds"]
@@ -666,9 +790,14 @@ class WebcamServoApp:
         cam_ov = draw_webcam_hex_overlay(frame_bgr, self.frontend, fe, res, self.robot_r, self.robot_c, self.robot_ori)
         cam_ov = cv2.resize(cam_ov, (640, 480), interpolation=cv2.INTER_AREA)
         ret_pan = draw_hex_sensor_panel(fe["hex_vals"], fe["active_mask"], res, width=340, height=230)
-        hex_pan = draw_virtual_hexapod_panel(
-            self.robot_r, self.robot_c, self.robot_ori, res, 12, 12, self.step_idx, width=340, height=250
-        )
+        if self.show_map_var.get():
+            hex_pan = draw_room_map_panel(
+                self.room_map, planned_path=self._last_map_path, last_loc=self._last_loc, width=340, height=250
+            )
+        else:
+            hex_pan = draw_virtual_hexapod_panel(
+                self.robot_r, self.robot_c, self.robot_ori, res, 12, 12, self.step_idx, width=340, height=250
+            )
 
         self._photo_cam = ImageTk.PhotoImage(Image.fromarray(cv2.cvtColor(cam_ov, cv2.COLOR_BGR2RGB)))
         self._photo_ret = ImageTk.PhotoImage(Image.fromarray(cv2.cvtColor(ret_pan, cv2.COLOR_BGR2RGB)))
