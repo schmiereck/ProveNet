@@ -864,6 +864,28 @@ Test in [experiments/evolve_hierarchy.py](file:///C:/Users/thomas/Projekte/Prove
 - **Kombiniertes `14+12 Bit` Bare-Metal C99 (`fcc3d_latent_cert.c + visual_servo_3d_motor.c`):** **`5328 B` Flash**, **`419.0 µs/3D-Frame`**, **`0/60` Bit-Abweichungen** (`gcc -Werror`).
 - Laufzeit: `67.51 s`. Grafik & GIF: [exp27_visual_servo_3d_benchmark.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp27_visual_servo_3d_benchmark.png) · [exp27_visual_servo_3d_duel.gif](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp27_visual_servo_3d_duel.gif) · Wiki: [14_3D_FCC_Visual_Servoing.md](file:///C:/Users/thomas/Projekte/ProveNet/wiki/14_3D_FCC_Visual_Servoing.md).
 
+---
+
+## 31. Experiment 28 — Modulares & Hierarchisches CEGIS (`run_cegis_modular.py`)
+
+**Motivation:** Beantwortung der Frage („2 zuerst“ vor Option `1 + 3`), ob sich die bisher manuell entworfenen `2D`- und `3D-FCC`-Robotik-Gehirne vollständig automatisch durch **CEGIS (Counterexample-Guided Evolutionary Synthesis)** aus Zufalls-Genomen ohne Opcode-Verbote entdecken und formal beweisen lassen.
+
+- **Task 1 (`Ring1D(2)`, `12-Bit`, `mod_len=4` Motor-Servo):**
+  - *Evo-only:* `acc = 0.9990`, `proved = False` (stagnierte auf statischem 8-Paar-Pool).
+  - *CEGIS:* Gegenbeispiel-Pool `8 -> 12`, **`PROVED @ Gen 5`** über alle $2^{30}$ `(target, robot)`-Paare (`eval_acc_1030 = 1.0000`). Entdeckte 4-Wort Zweierkomplement-Subtraktion **`OR(~N2, N3) | SHL(~down, ~N2) | ADD(N3, ~o) | AND(~N0, ~N5)`** (**`6.0 B`** statt `9.0 B` Hand-Design in Exp. 25).
+- **Task 2 (`Star8`, `12-Bit` 2D-Hex Achs-Filter) & Task 3 (`Star14`, `14-Bit` 3D-FCC Achs-Filter):**
+  - *Task 2 CEGIS:* **`PROVED @ Gen 7`**, `128/128` exakte Auswertung (`4.5 B` aktiv: `NOP | ROR(~down, N2) | AND(down, ~N3) | AND(o, N0)`).
+  - *Task 3 CEGIS (`pop_size=384`):* **`PROVED @ Gen 16`**, `8192/8192` exakte Auswertung (`7.0 B`: `SHR(down, ~N6) | ROR(o, ~o) | AND(N6, o) | SHL(N0, ~o)`).
+- **Task 4 (Hierarchisches Attention Gate `4a L1 4W -> 4b L0 2W`) + Hoare-Reset (`XOR(o, o)`):**
+  - *Monolithische Kontrolle (`(2, 2, 32)`, `1536 Bit`):* **`0.00 %`** Joint-Pose (`9.38 %` Klasse), `0` Theoreme bewiesen.
+  - *Hierarchisches CEGIS:* **`PROVED @ Gen 74`** (`L1`: `ROR(o, ~N2) | COND_EQ(down, o) | SELECT(o, ~o) | SELECT(down, ~o)` über alle 64 6-Bit-Masken; `L0`: `COND_EQ(o, ~o) | SHL(down, N0)`).
+  - *Symmetrie-Lifting + Hoare-Invariante:* **2D Latent (`5/5 PROVED`)**, **3D-FCC Latent (`8/8 PROVED`)**.
+- **Closed-Loop Robotik (`40` Episoden/Regime) & C99/Verilog Export:**
+  - **2D (`vis2d_ticks=67`):** `id_clean = 100.0 %`, `ood_quad = 100.0 %`, `zs_12x12 = 100.0 %`.
+  - **3D (`vis3d_ticks=130`):** `id_clean_6 = 100.0 %`, `ood_octants_6 = 100.0 %`, `zs_8x8x8 = 100.0 %`.
+  - **C99/Verilog (`exports/cegis_motor_servo.*`):** **`0/100` Bit-Abweichungen**, **`464 B .text`** (`672 B` Flash) vs. `512 B .text` (`752 B` Flash) Hand-Design.
+- Laufzeit: `104.87 s`. Grafik: [exp28_cegis_modular.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp28_cegis_modular.png) · Wiki: [15_Modulares_CEGIS_Synthese.md](file:///C:/Users/thomas/Projekte/ProveNet/wiki/15_Modulares_CEGIS_Synthese.md).
+
 
 
 

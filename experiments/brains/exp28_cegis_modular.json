@@ -1,0 +1,4631 @@
+{
+  "experiment": 28,
+  "title": "Modulares & Hierarchisches CEGIS",
+  "elapsed_sec": 104.86695869988762,
+  "task1_motor": {
+    "evo_only": {
+      "use_cegis": false,
+      "genome": [
+        [
+          3860,
+          3978,
+          799,
+          3362
+        ]
+      ],
+      "raw_genome": [
+        [
+          3860,
+          3978,
+          799,
+          3362
+        ]
+      ],
+      "proved": false,
+      "proved_gen": null,
+      "pool_size": 8,
+      "active_words": 4,
+      "active_bytes": 6.0,
+      "disasm": [
+        "ADD(down, ~N5)",
+        "COND_NZ(~o)",
+        "MOD(down)",
+        "OR(N0, ~N3)"
+      ],
+      "eval_acc_1030": 0.9990291262135922,
+      "history": [
+        {
+          "gen": 0,
+          "pool": 8,
+          "best_err": 0.25,
+          "proved": false
+        },
+        {
+          "gen": 1,
+          "pool": 8,
+          "best_err": 0.23828125,
+          "proved": false
+        },
+        {
+          "gen": 2,
+          "pool": 8,
+          "best_err": 0.2,
+          "proved": false
+        },
+        {
+          "gen": 3,
+          "pool": 8,
+          "best_err": 0.2,
+          "proved": false
+        },
+        {
+          "gen": 4,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 5,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 6,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 7,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 8,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 9,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 10,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 11,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 12,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 13,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 14,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 15,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 16,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 17,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 18,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 19,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 20,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 21,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 22,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 23,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 24,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 25,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 26,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 27,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 28,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 29,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 30,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 31,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 32,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 33,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 34,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 35,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 36,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 37,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 38,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 39,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 40,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 41,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 42,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 43,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 44,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 45,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 46,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 47,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 48,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 49,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 50,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 51,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 52,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 53,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 54,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 55,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 56,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 57,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 58,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 59,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 60,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 61,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 62,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 63,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 64,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 65,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 66,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 67,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 68,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 69,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 70,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 71,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 72,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 73,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 74,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 75,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 76,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 77,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 78,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 79,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 80,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 81,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 82,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 83,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 84,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 85,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 86,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 87,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 88,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 89,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 90,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 91,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 92,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 93,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 94,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 95,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 96,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 97,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 98,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 99,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 100,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 101,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 102,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 103,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 104,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 105,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 106,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 107,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 108,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 109,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 110,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 111,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 112,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 113,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 114,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 115,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 116,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 117,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 118,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 119,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 120,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 121,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 122,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 123,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 124,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 125,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 126,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 127,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 128,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 129,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 130,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 131,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 132,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 133,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 134,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 135,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 136,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 137,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 138,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 139,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 140,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 141,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 142,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 143,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 144,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 145,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 146,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 147,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 148,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 149,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 150,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 151,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 152,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 153,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 154,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 155,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 156,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 157,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 158,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 159,
+          "pool": 8,
+          "best_err": 0.0,
+          "proved": false
+        }
+      ]
+    },
+    "cegis": {
+      "use_cegis": true,
+      "genome": [
+        [
+          1474,
+          3221,
+          2132,
+          4001
+        ]
+      ],
+      "raw_genome": [
+        [
+          1474,
+          3221,
+          2132,
+          4001
+        ]
+      ],
+      "proved": true,
+      "proved_gen": 5,
+      "pool_size": 12,
+      "active_words": 4,
+      "active_bytes": 6.0,
+      "disasm": [
+        "OR(~N2, N3)",
+        "SHL(~down, ~N2)",
+        "ADD(N3, ~o)",
+        "AND(~N0, ~N5)"
+      ],
+      "eval_acc_1030": 1.0,
+      "history": [
+        {
+          "gen": 0,
+          "pool": 10,
+          "best_err": 0.25,
+          "proved": false
+        },
+        {
+          "gen": 1,
+          "pool": 10,
+          "best_err": 0.3,
+          "proved": false
+        },
+        {
+          "gen": 2,
+          "pool": 10,
+          "best_err": 0.3,
+          "proved": false
+        },
+        {
+          "gen": 3,
+          "pool": 10,
+          "best_err": 0.3,
+          "proved": false
+        },
+        {
+          "gen": 4,
+          "pool": 12,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 5,
+          "pool": 12,
+          "best_err": 0.0,
+          "proved": true
+        }
+      ]
+    }
+  },
+  "task2_hex2d_filter": {
+    "evo_only": {
+      "use_cegis": false,
+      "isa_bits": 12,
+      "genome": [
+        [
+          0,
+          1176,
+          3345,
+          513
+        ]
+      ],
+      "proved": true,
+      "proved_gen": null,
+      "pool_size": 10,
+      "active_words": 3,
+      "active_bytes": 4.5,
+      "disasm": [
+        "NOP",
+        "ROR(~down, N2)",
+        "AND(down, ~N3)",
+        "AND(o, N0)"
+      ],
+      "exhaustive_acc": 1.0,
+      "exhaustive_total": 128,
+      "history": [
+        {
+          "gen": 0,
+          "pool": 10,
+          "best_err": 0.2,
+          "proved": false
+        },
+        {
+          "gen": 1,
+          "pool": 10,
+          "best_err": 0.10625,
+          "proved": false
+        },
+        {
+          "gen": 2,
+          "pool": 10,
+          "best_err": 0.05625,
+          "proved": false
+        },
+        {
+          "gen": 3,
+          "pool": 10,
+          "best_err": 0.05625,
+          "proved": false
+        },
+        {
+          "gen": 4,
+          "pool": 10,
+          "best_err": 0.05625,
+          "proved": false
+        },
+        {
+          "gen": 5,
+          "pool": 10,
+          "best_err": 0.053125,
+          "proved": false
+        },
+        {
+          "gen": 6,
+          "pool": 10,
+          "best_err": 0.053125,
+          "proved": false
+        },
+        {
+          "gen": 7,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 8,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 9,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 10,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 11,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 12,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 13,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 14,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 15,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 16,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 17,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 18,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 19,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 20,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 21,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 22,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 23,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 24,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 25,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 26,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 27,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 28,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 29,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 30,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 31,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 32,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 33,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 34,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 35,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 36,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 37,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 38,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 39,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 40,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 41,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 42,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 43,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 44,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 45,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 46,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 47,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 48,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 49,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 50,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 51,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 52,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 53,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 54,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 55,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 56,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 57,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 58,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 59,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 60,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 61,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 62,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 63,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 64,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 65,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 66,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 67,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 68,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 69,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 70,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 71,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 72,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 73,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 74,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 75,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 76,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 77,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 78,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 79,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 80,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 81,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 82,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 83,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 84,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 85,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 86,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 87,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 88,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 89,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 90,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 91,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 92,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 93,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 94,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 95,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 96,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 97,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 98,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 99,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 100,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 101,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 102,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 103,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 104,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 105,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 106,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 107,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 108,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 109,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 110,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 111,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 112,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 113,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 114,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 115,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 116,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 117,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 118,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 119,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 120,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 121,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 122,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 123,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 124,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 125,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 126,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 127,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 128,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 129,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 130,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 131,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 132,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 133,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 134,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 135,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 136,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 137,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 138,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 139,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": false
+        }
+      ]
+    },
+    "cegis": {
+      "use_cegis": true,
+      "isa_bits": 12,
+      "genome": [
+        [
+          0,
+          1176,
+          3345,
+          513
+        ]
+      ],
+      "proved": true,
+      "proved_gen": 7,
+      "pool_size": 10,
+      "active_words": 3,
+      "active_bytes": 4.5,
+      "disasm": [
+        "NOP",
+        "ROR(~down, N2)",
+        "AND(down, ~N3)",
+        "AND(o, N0)"
+      ],
+      "exhaustive_acc": 1.0,
+      "exhaustive_total": 128,
+      "history": [
+        {
+          "gen": 0,
+          "pool": 10,
+          "best_err": 0.2,
+          "proved": false
+        },
+        {
+          "gen": 1,
+          "pool": 10,
+          "best_err": 0.10625,
+          "proved": false
+        },
+        {
+          "gen": 2,
+          "pool": 10,
+          "best_err": 0.05625,
+          "proved": false
+        },
+        {
+          "gen": 3,
+          "pool": 10,
+          "best_err": 0.05625,
+          "proved": false
+        },
+        {
+          "gen": 4,
+          "pool": 10,
+          "best_err": 0.05625,
+          "proved": false
+        },
+        {
+          "gen": 5,
+          "pool": 10,
+          "best_err": 0.053125,
+          "proved": false
+        },
+        {
+          "gen": 6,
+          "pool": 10,
+          "best_err": 0.053125,
+          "proved": false
+        },
+        {
+          "gen": 7,
+          "pool": 10,
+          "best_err": 0.0,
+          "proved": true
+        }
+      ]
+    }
+  },
+  "task3_fcc3d_filter": {
+    "evo_only": {
+      "use_cegis": false,
+      "isa_bits": 14,
+      "genome": [
+        [
+          0,
+          9464,
+          7297,
+          33
+        ]
+      ],
+      "proved": true,
+      "proved_gen": null,
+      "pool_size": 11,
+      "active_words": 3,
+      "active_bytes": 5.25,
+      "disasm": [
+        "NOP",
+        "ROR(down, ~N0)",
+        "AND(N6, o)",
+        "AND(N0, o)"
+      ],
+      "exhaustive_acc": 1.0,
+      "exhaustive_total": 8192,
+      "history": [
+        {
+          "gen": 0,
+          "pool": 11,
+          "best_err": 0.09659090909090909,
+          "proved": false
+        },
+        {
+          "gen": 1,
+          "pool": 11,
+          "best_err": 0.05965909090909091,
+          "proved": false
+        },
+        {
+          "gen": 2,
+          "pool": 11,
+          "best_err": 0.05113636363636364,
+          "proved": false
+        },
+        {
+          "gen": 3,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 4,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 5,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 6,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 7,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 8,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 9,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 10,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 11,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 12,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 13,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 14,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 15,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 16,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 17,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 18,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 19,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 20,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 21,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 22,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 23,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 24,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 25,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 26,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 27,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 28,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 29,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 30,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 31,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 32,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 33,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 34,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 35,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 36,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 37,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 38,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 39,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 40,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 41,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 42,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 43,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 44,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 45,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 46,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 47,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 48,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 49,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 50,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 51,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 52,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 53,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 54,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 55,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 56,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 57,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 58,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 59,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 60,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 61,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 62,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 63,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 64,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 65,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 66,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 67,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 68,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 69,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 70,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 71,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 72,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 73,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 74,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 75,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 76,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 77,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 78,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 79,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 80,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 81,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 82,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 83,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 84,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 85,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 86,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 87,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 88,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 89,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 90,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 91,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 92,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 93,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 94,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 95,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 96,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 97,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 98,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 99,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 100,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 101,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 102,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 103,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 104,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 105,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 106,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 107,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 108,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 109,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 110,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 111,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 112,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 113,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 114,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 115,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 116,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 117,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 118,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 119,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 120,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 121,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 122,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 123,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 124,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 125,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 126,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 127,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 128,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 129,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 130,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 131,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 132,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 133,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 134,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 135,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 136,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 137,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 138,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 139,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 140,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 141,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 142,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 143,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 144,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 145,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 146,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 147,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 148,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 149,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 150,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 151,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 152,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 153,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 154,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 155,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 156,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 157,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 158,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 159,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 160,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 161,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 162,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 163,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 164,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 165,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 166,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 167,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 168,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 169,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 170,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 171,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 172,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 173,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 174,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 175,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 176,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 177,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 178,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 179,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 180,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 181,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 182,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 183,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 184,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 185,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 186,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 187,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 188,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 189,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 190,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 191,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 192,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 193,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 194,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 195,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 196,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 197,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 198,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 199,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 200,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 201,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 202,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 203,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 204,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 205,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 206,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 207,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 208,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 209,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 210,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 211,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 212,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 213,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 214,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 215,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 216,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 217,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 218,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 219,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 220,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 221,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 222,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 223,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 224,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 225,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 226,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 227,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 228,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 229,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 230,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 231,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 232,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 233,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 234,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 235,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 236,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 237,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 238,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 239,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 240,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 241,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 242,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 243,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 244,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 245,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 246,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 247,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 248,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 249,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 250,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 251,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 252,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 253,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 254,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 255,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 256,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 257,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 258,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 259,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 260,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 261,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 262,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 263,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 264,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 265,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 266,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 267,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 268,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 269,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 270,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 271,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 272,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 273,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 274,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 275,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 276,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 277,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 278,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        },
+        {
+          "gen": 279,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": false
+        }
+      ]
+    },
+    "cegis": {
+      "use_cegis": true,
+      "isa_bits": 14,
+      "genome": [
+        [
+          12534,
+          8200,
+          129,
+          8229
+        ]
+      ],
+      "proved": true,
+      "proved_gen": 16,
+      "pool_size": 11,
+      "active_words": 4,
+      "active_bytes": 7.0,
+      "disasm": [
+        "SHR(down, ~N6)",
+        "ROR(o, ~o)",
+        "AND(N6, o)",
+        "SHL(N0, ~o)"
+      ],
+      "exhaustive_acc": 1.0,
+      "exhaustive_total": 8192,
+      "history": [
+        {
+          "gen": 0,
+          "pool": 11,
+          "best_err": 0.09659090909090909,
+          "proved": false
+        },
+        {
+          "gen": 1,
+          "pool": 11,
+          "best_err": 0.05965909090909091,
+          "proved": false
+        },
+        {
+          "gen": 2,
+          "pool": 11,
+          "best_err": 0.05113636363636364,
+          "proved": false
+        },
+        {
+          "gen": 3,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 4,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 5,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 6,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 7,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 8,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 9,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 10,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 11,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 12,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 13,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 14,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 15,
+          "pool": 11,
+          "best_err": 0.048295454545454544,
+          "proved": false
+        },
+        {
+          "gen": 16,
+          "pool": 11,
+          "best_err": 0.0,
+          "proved": true
+        }
+      ]
+    }
+  },
+  "task4_gate": {
+    "gate_words": [
+      3080,
+      27,
+      2061,
+      2077,
+      2059,
+      533
+    ],
+    "proved": true,
+    "proved_gen": 74,
+    "l1_proved": true,
+    "l1_gen": 74,
+    "l1_pool_size": 9,
+    "best_err": 0.0,
+    "disasm": [
+      "ROR(o, ~N2)",
+      "COND_EQ(down, o)",
+      "SELECT(o, ~o)",
+      "SELECT(down, ~o)",
+      "COND_EQ(o, ~o)",
+      "SHL(down, N0)"
+    ],
+    "history": [
+      {
+        "stage": "L1",
+        "gen": 0,
+        "best_err": 0.22282608695652173,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 1,
+        "best_err": 0.17391304347826086,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 2,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 3,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 4,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 5,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 6,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 7,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 8,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 9,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 10,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 11,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 12,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 13,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 14,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 15,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 16,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 17,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 18,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 19,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 20,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 21,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 22,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 23,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 24,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 25,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 26,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 27,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 28,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 29,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 30,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 31,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 32,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 33,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 34,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 35,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 36,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 37,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 38,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 39,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 40,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 41,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 42,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 43,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 44,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 45,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 46,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 47,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 48,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 49,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 50,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 51,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 52,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 53,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 54,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 55,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 56,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 57,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 58,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 59,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 60,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 61,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 62,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 63,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 64,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 65,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 66,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 67,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 68,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 69,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 70,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 71,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 72,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 73,
+        "best_err": 0.10869565217391304,
+        "pool": 9,
+        "proved": false
+      },
+      {
+        "stage": "L1",
+        "gen": 74,
+        "best_err": 0.0,
+        "pool": 9,
+        "proved": true
+      },
+      {
+        "stage": "L0",
+        "gen": 0,
+        "best_err": 0.0,
+        "pool": 9,
+        "proved": true
+      }
+    ]
+  },
+  "formal_2d_latent": {
+    "thm1_noise_rejection": {
+      "status": "PROVED",
+      "tier": "tier1_aig_const",
+      "vars": 0,
+      "gates": 0,
+      "time_sec": 0.0
+    },
+    "thm2_classes": {
+      "Hor_0": {
+        "status": "PROVED",
+        "tier": "tier1_aig_const",
+        "vars": 0,
+        "gates": 0,
+        "time_sec": 0.0
+      },
+      "Diag_60": {
+        "status": "PROVED",
+        "tier": "tier1_aig_const",
+        "vars": 0,
+        "gates": 0,
+        "time_sec": 0.0
+      },
+      "Diag_120": {
+        "status": "PROVED",
+        "tier": "tier1_aig_const",
+        "vars": 0,
+        "gates": 0,
+        "time_sec": 0.0
+      },
+      "Hex_Hub": {
+        "status": "PROVED",
+        "tier": "tier1_aig_const",
+        "vars": 0,
+        "gates": 0,
+        "time_sec": 0.0
+      }
+    },
+    "gate_ticks": 31,
+    "all_proved": true
+  },
+  "formal_3d_latent": {
+    "thm1_noise_rejection": {
+      "status": "PROVED",
+      "tier": "tier1_aig_const",
+      "vars": 0,
+      "gates": 0,
+      "time_sec": 0.0
+    },
+    "thm2_classes": {
+      "Axis_XY+": {
+        "status": "PROVED",
+        "tier": "tier1_aig_const",
+        "vars": 0,
+        "gates": 0,
+        "time_sec": 0.0
+      },
+      "Axis_XY-": {
+        "status": "PROVED",
+        "tier": "tier1_aig_const",
+        "vars": 0,
+        "gates": 0,
+        "time_sec": 0.0
+      },
+      "Axis_XZ+": {
+        "status": "PROVED",
+        "tier": "tier1_aig_const",
+        "vars": 0,
+        "gates": 0,
+        "time_sec": 0.0
+      },
+      "Axis_XZ-": {
+        "status": "PROVED",
+        "tier": "tier1_aig_const",
+        "vars": 0,
+        "gates": 0,
+        "time_sec": 0.0
+      },
+      "Axis_YZ+": {
+        "status": "PROVED",
+        "tier": "tier1_aig_const",
+        "vars": 0,
+        "gates": 0,
+        "time_sec": 0.0
+      },
+      "Axis_YZ-": {
+        "status": "PROVED",
+        "tier": "tier1_aig_const",
+        "vars": 0,
+        "gates": 0,
+        "time_sec": 0.0
+      },
+      "FCC_Cluster13": {
+        "status": "PROVED",
+        "tier": "tier1_aig_const",
+        "vars": 0,
+        "gates": 0,
+        "time_sec": 0.0
+      }
+    },
+    "gate_ticks": 58,
+    "all_proved": true
+  },
+  "monolithic_control": {
+    "search_space_bits": 1536,
+    "best_joint_exact_acc": 0.0,
+    "best_class_acc": 0.09375,
+    "proved": false,
+    "proved_theorems": 0
+  },
+  "robotics_and_export": {
+    "closed_loop_2d": {
+      "id_clean": {
+        "capture_rate": 1.0,
+        "mean_final_l1": 0.0,
+        "ori_lock_acc": 1.0,
+        "action_acc": 1.0,
+        "latent_exact_acc": 1.0
+      },
+      "ood_quad": {
+        "capture_rate": 1.0,
+        "mean_final_l1": 0.0,
+        "ori_lock_acc": 1.0,
+        "action_acc": 1.0,
+        "latent_exact_acc": 1.0
+      },
+      "zs_12x12": {
+        "capture_rate": 1.0,
+        "mean_final_l1": 0.0,
+        "ori_lock_acc": 1.0,
+        "action_acc": 1.0,
+        "latent_exact_acc": 1.0
+      }
+    },
+    "closed_loop_3d": {
+      "id_clean_6": {
+        "capture_rate": 1.0,
+        "mean_final_l1": 0.0,
+        "ori_lock_acc": 1.0,
+        "action_acc": 1.0,
+        "latent_exact_acc": 1.0
+      },
+      "ood_octants_6": {
+        "capture_rate": 1.0,
+        "mean_final_l1": 0.0,
+        "ori_lock_acc": 1.0,
+        "action_acc": 1.0,
+        "latent_exact_acc": 1.0
+      },
+      "zs_8x8x8": {
+        "capture_rate": 1.0,
+        "mean_final_l1": 0.0,
+        "ori_lock_acc": 1.0,
+        "action_acc": 1.0,
+        "latent_exact_acc": 1.0
+      }
+    },
+    "motor_hw": {
+      "isa_bits": 12,
+      "num_layers": 1,
+      "num_cells": 6,
+      "coupling_mode": "opcode",
+      "is_heterogeneous": false,
+      "num_mods": 1,
+      "mod_len": 4,
+      "active_words": 4,
+      "rom_bits_active": 48,
+      "rom_bytes_active": 6.0,
+      "flip_flops": 114,
+      "active_opcodes": [
+        "AND",
+        "OR",
+        "ADD",
+        "SHL"
+      ],
+      "uses_multiplier": false,
+      "uses_fpu": false,
+      "est_lut4_total": 1152
+    },
+    "motor_c99": {
+      "mismatches": 0,
+      "vectors_checked": 100,
+      "ns_per_step": 134.518,
+      "text_bytes": 464,
+      "rodata_bytes": 208,
+      "data_bytes": 0,
+      "bss_bytes": 0,
+      "flash_total_bytes": 672
+    }
+  },
+  "motor_rom_comparison": {
+    "cegis_genome_bytes": 6.0,
+    "cegis_genome_words": 4,
+    "exp25_ref_genome_bytes": 9.0,
+    "exp25_ref_genome_words": 6,
+    "cegis_obj_size": {
+      "text_bytes": 464,
+      "rodata_bytes": 208,
+      "data_bytes": 0,
+      "bss_bytes": 0,
+      "flash_total_bytes": 672
+    },
+    "exp25_ref_obj_size": {
+      "text_bytes": 512,
+      "rodata_bytes": 240,
+      "data_bytes": 0,
+      "bss_bytes": 0,
+      "flash_total_bytes": 752
+    }
+  },
+  "assembled_shapes": {
+    "vis2d": [
+      2,
+      2,
+      72
+    ],
+    "vis3d": [
+      2,
+      2,
+      144
+    ]
+  }
+}
