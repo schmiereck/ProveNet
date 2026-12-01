@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 import sys
+import time
 import tkinter as tk
 from typing import Any
 
@@ -370,7 +371,7 @@ class WebcamServoApp:
             bg="#334155", fg="#e2e8f0", relief=tk.FLAT, padx=7,
         ).pack(side=tk.LEFT, padx=3)
         tk.Button(
-            rc_bar, text="Look Home", command=lambda: self._rc_call("look_home"),
+            rc_bar, text="Look Home", command=self._rc_look_home,
             bg="#334155", fg="#e2e8f0", relief=tk.FLAT, padx=7,
         ).pack(side=tk.LEFT, padx=3)
 
@@ -483,11 +484,14 @@ class WebcamServoApp:
                 tcp_port=self._rc_tcp_port,
                 zmq_port=self._rc_zmq_port,
                 timeout_sec=3.0,
-                min_cmd_interval_sec=0.08,
+                min_cmd_interval_sec=0.10,
                 standby_on_close=True,
                 auto_connect=True,
             )
             robot.camera_resume(wait_timeout=1.5)
+            # Physischen Kopf beim Verbinden einmal sauber auf pan=0 / tilt=0 zentrieren, dann Beine weich legen.
+            robot.look_home()
+            time.sleep(0.35)
             st_sb = robot.standby(wait_timeout=1.2, retries=3)
             self._rc_robot = robot
             self._rc_ctrl = RaspClawsServoController(
@@ -532,6 +536,22 @@ class WebcamServoApp:
             self.rc_status_var.set(f"RaspClaws: {method_name} -> {st or 'OK'}")
         except Exception as exc:
             self.rc_status_var.set(f"Fehler ({method_name}): {type(exc).__name__}")
+
+    def _rc_look_home(self) -> None:
+        if self._rc_robot is None or not self._rc_robot.is_connected():
+            self.rc_status_var.set("Nicht mit RaspClaws verbunden")
+            return
+        try:
+            was_awake = bool(self._rc_robot._awake)
+            self._rc_robot.look_home()
+            if not was_awake:
+                time.sleep(0.35)
+                st = self._rc_robot.standby(wait_timeout=1.2, retries=3)
+                self.rc_status_var.set(f"Kopf Home -> Beine {st or 'servoStandby'}")
+            else:
+                self.rc_status_var.set("Kopf Home (pan=0, tilt=0)")
+        except Exception as exc:
+            self.rc_status_var.set(f"Fehler (look_home): {type(exc).__name__}")
 
     def _rc_legs_off(self) -> None:
         self.body_turn_var.set(False)
@@ -627,10 +647,13 @@ class WebcamServoApp:
             tag = "LIVE" if not self._rc_ctrl.dry_run else "DRY-RUN"
             pan_s = int(st["head_pan_steps"])
             fill_pct = int(round(float(st["target_fill"]) * 100.0))
+            gait_map = {"forward": "FWD", "left_arc": "ARC-L", "right_arc": "ARC-R"}
+            gait_tag = f" {gait_map[st['approach_gait']]}" if st.get("approach_gait") in gait_map else ""
+            legs_tag = "WACH" if st.get("legs_awake") else "WEICH"
             cd = st["align_countdown_sec"]
             extra = f" | Aktiv in {cd:.1f}s" if cd is not None else ""
             self.rc_status_var.set(
-                f"RaspClaws [{tag} | {st['state']} pan={pan_s:+d} fill={fill_pct}%{extra}]: {','.join(planned) if planned else 'HOLD/SAFE'}"
+                f"RaspClaws [{tag} | {st['state']}{gait_tag} | {legs_tag} pan={pan_s:+d} fill={fill_pct}%{extra}]: {','.join(planned) if planned else 'HOLD/SAFE'}"
             )
         else:
             fe = self.frontend.process_frame(frame_bgr, color_order="bgr")

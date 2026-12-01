@@ -30,6 +30,9 @@ CMD_RIGHT = "right"
 CMD_TURN_STOP = "TS"
 CMD_STRAFE_LEFT = "strafeLeft"
 CMD_STRAFE_RIGHT = "strafeRight"
+CMD_FORWARD_LEFT_ARC = "forwardLeftArc"
+CMD_FORWARD_RIGHT_ARC = "forwardRightArc"
+CMD_SET_ARC_FACTOR = "setArcFactor:"
 CMD_SET_SPEED = "setSpeed:"
 
 CMD_LOOK_UP = "lookUp"
@@ -291,6 +294,12 @@ class RaspClaws:
     def forward(self) -> None:
         self.send_command(CMD_FORWARD)
 
+    def forward_left_arc(self) -> None:
+        self.send_command(CMD_FORWARD_LEFT_ARC)
+
+    def forward_right_arc(self) -> None:
+        self.send_command(CMD_FORWARD_RIGHT_ARC)
+
     def backward(self) -> None:
         self.send_command(CMD_BACKWARD)
 
@@ -321,14 +330,20 @@ class RaspClaws:
         sp = max(0, min(100, int(speed)))
         self.send_command(f"{CMD_SET_SPEED}{sp}")
 
+    def set_arc_factor(self, factor: float) -> None:
+        """Setzt den Kurvenfaktor (`0.0` = geradeaus, `1.0` = Pivot auf innerem Bein)."""
+        val = max(0.0, min(1.0, float(factor)))
+        self.send_command(f"{CMD_SET_ARC_FACTOR}{val:.2f}")
+
     def turn_pulse(
         self,
         direction: str = "left",
         duration_sec: float = 1.8,
         wakeup_settle_sec: float = 0.65,
         standby_after: bool = True,
+        stop_settle_sec: float = 0.85,
     ) -> None:
-        """Weckt Beine ggf. erst voll auf, dreht dann `duration_sec` lang und legt Beine wieder weich."""
+        """Weckt Beine ggf. erst voll auf, dreht dann `duration_sec` lang und wartet das Bein-Absenken ab."""
         if not self._awake:
             self.wakeup(wait_timeout=1.5)
             settle = max(0.0, float(wakeup_settle_sec))
@@ -338,6 +353,9 @@ class RaspClaws:
         self.send_command(cmd)
         time.sleep(max(0.05, float(duration_sec)))
         self.send_command(CMD_TURN_STOP)
+        settle_stop = max(0.0, float(stop_settle_sec))
+        if settle_stop > 0.0:
+            time.sleep(settle_stop)
         if standby_after:
             time.sleep(0.15)
             self.standby(wait_timeout=1.2, retries=3)
@@ -450,8 +468,14 @@ class RaspClawsServoController:
         enable_approach: bool = False,
         approach_delay_sec: float = 1.5,
         approach_stop_fill: float = 0.50,
-        max_approach_sec: float = 4.0,
+        max_approach_sec: float = 10.0,
         approach_lost_stop_sec: float = 0.8,
+        stop_settle_sec: float = 0.85,
+        idle_standby_sec: float = 4.0,
+        approach_arc_steps: int = 2,
+        approach_hard_align_steps: int = 4,
+        approach_arc_factor: float = 0.70,
+        gait_switch_min_sec: float = 0.35,
         min_response: float | None = None,
         prefer_c99: bool = True,
     ) -> None:
@@ -499,6 +523,12 @@ class RaspClawsServoController:
         self.approach_stop_fill = float(np.clip(approach_stop_fill, 0.05, 0.95))
         self.max_approach_sec = max(0.2, float(max_approach_sec))
         self.approach_lost_stop_sec = max(0.05, float(approach_lost_stop_sec))
+        self.stop_settle_sec = max(0.0, float(stop_settle_sec))
+        self.idle_standby_sec = max(0.0, float(idle_standby_sec))
+        self.approach_arc_steps = max(1, int(approach_arc_steps))
+        self.approach_hard_align_steps = max(self.approach_arc_steps + 1, int(approach_hard_align_steps))
+        self.approach_arc_factor = float(np.clip(approach_arc_factor, 0.0, 1.0))
+        self.gait_switch_min_sec = max(0.05, float(gait_switch_min_sec))
         self.center_r = 6
         self.center_c = 6
         self._last_cmd_t = 0.0
@@ -515,6 +545,10 @@ class RaspClawsServoController:
         self._approach_start = 0.0
         self._approach_lost_since: float | None = None
         self._last_approach_t = -1e9
+        self._approach_gait: str = ""
+        self._last_gait_switch_t: float = 0.0
+        self._idle_since: float | None = None
+        self._last_seen_pan: int = 0
         self._scan_pattern = self._build_scan_pattern(self.search_head_span)
 
     @staticmethod
@@ -534,13 +568,15 @@ class RaspClawsServoController:
         self._lost_streak = 0
         self._scan_idx = 0
 
-    def abort_alignment(self, standby: bool = True) -> None:
-        """Stoppt eine laufende nicht-blockierende Körperdrehung sicher und setzt den Zustand zurück."""
+    def abort_alignment(self, standby: bool = False) -> None:
+        """Stoppt eine laufende nicht-blockierende Körperdrehung sicher und wartet das Bein-Absenken ab."""
         if self._align_phase == "TURNING" and self.robot is not None and self.robot.is_connected():
             try:
                 self.robot.stop_turn()
+                # GUIServer führt lower_legs_smoothly() synchron aus (~0.72 s), bevor nächste Befehle sicher greifen.
+                if self.stop_settle_sec > 0.0:
+                    time.sleep(self.stop_settle_sec)
                 if standby:
-                    time.sleep(0.10)
                     self.robot.standby(wait_timeout=1.2, retries=3)
             except Exception:
                 pass
@@ -549,17 +585,19 @@ class RaspClawsServoController:
         self._align_lost_since = None
         self._align_rev_since = None
 
-    def abort_approach(self, standby: bool = True) -> None:
-        """Stoppt aktives Vorwärtslaufen sicher (`DS`) und legt Beine auf Wunsch weich ab."""
+    def abort_approach(self, standby: bool = False) -> None:
+        """Stoppt aktives Vorwärtslaufen sicher (`DS`) und wartet das Bein-Absenken ab."""
         if self._approach_phase == "WALKING" and self.robot is not None and self.robot.is_connected():
             try:
                 self.robot.stop_move()
+                if self.stop_settle_sec > 0.0:
+                    time.sleep(self.stop_settle_sec)
                 if standby:
-                    time.sleep(0.10)
                     self.robot.standby(wait_timeout=1.2, retries=3)
             except Exception:
                 pass
         self._approach_phase = "IDLE"
+        self._approach_gait = ""
         self._approach_lost_since = None
 
     def _compute_head_cmds(self, dr: int, dc: int) -> list[str]:
@@ -576,6 +614,57 @@ class RaspClawsServoController:
                 planned.append(CMD_LOOK_LEFT if self.invert_pan else CMD_LOOK_RIGHT)
         return planned
 
+    def _finish_step(
+        self,
+        fe: dict[str, Any],
+        res: dict[str, Any],
+        valid: bool,
+        state: str,
+        target_fill: float,
+        align_countdown_sec: float | None,
+        planned: list[str],
+        sent: list[str],
+        *,
+        just_stopped: bool = False,
+    ) -> dict[str, Any]:
+        """Finalisiert einen Kontrollschritt inkl. ruhigem Auto-Standby und Status-Feldern."""
+        calm_rest = (
+            (state in ("ARRIVED", "IDLE_NO_TARGET", "LOCKED"))
+            and (align_countdown_sec is None)
+            and (not just_stopped)
+        )
+        if not calm_rest:
+            self._idle_since = None
+        elif (
+            (not self.dry_run)
+            and self.robot is not None
+            and self.robot.is_connected()
+            and self.robot._awake
+            and self.idle_standby_sec > 0.0
+        ):
+            now_mono = time.monotonic()
+            if self._idle_since is None:
+                self._idle_since = now_mono
+            elif (now_mono - self._idle_since) >= self.idle_standby_sec:
+                self.robot.standby(wait_timeout=1.2, retries=3)
+                sent.append(CMD_SERVO_STANDBY)
+                self._idle_since = None
+
+        return {
+            "frontend": fe,
+            "engine": res,
+            "active_lock": valid,
+            "state": state,
+            "target_fill": target_fill,
+            "head_pan_steps": self.robot.head_pan_steps if self.robot is not None else 0,
+            "align_countdown_sec": align_countdown_sec,
+            "planned_cmds": planned,
+            "sent_cmds": sent,
+            "dry_run": self.dry_run,
+            "approach_gait": self._approach_gait,
+            "legs_awake": bool(self.robot._awake) if self.robot is not None else False,
+        }
+
     def step_from_frame(self, frame_bgr: np.ndarray) -> dict[str, Any]:
         """Berechnet Eye-in-Hand Kameraschritte (inkl. kontinuierlicher VOR-Verfolgung während Körperdrehung)."""
         fe = self.frontend.process_frame(frame_bgr, color_order="bgr")
@@ -587,13 +676,17 @@ class RaspClawsServoController:
         sent: list[str] = []
         now = time.monotonic()
         pan_steps = self.robot.head_pan_steps if self.robot is not None else 0
+        if valid:
+            self._last_seen_pan = pan_steps
         align_countdown_sec: float | None = None
+        just_stopped = False
 
-        # --- Aktives Vorwärts-Hinlaufen zum Ziel (inkl. Live-Kopfverfolgung & Größen-Stopp) ---
+        # --- Aktives Vorwärts-Hinlaufen zum Ziel (inkl. Live-Kurvenlenkung & Größen-Stopp) ---
         if self._approach_phase == "WALKING":
             if (not self.enable_approach) or self.dry_run:
                 self.abort_approach(standby=False)
                 state = "LOCKED" if valid else "IDLE_NO_TARGET"
+                just_stopped = True
             else:
                 dc = int(res["target_c"]) - self.center_c if valid else 0
                 dr = int(res["target_r"]) - self.center_r if valid else 0
@@ -617,20 +710,20 @@ class RaspClawsServoController:
                 elapsed = time.monotonic() - self._approach_start
                 # Auch ohne valid-Lock stoppen, wenn eine einfarbige Nahaufnahme den gesamten Frame füllt.
                 if target_fill >= self.approach_stop_fill:
-                    self.abort_approach(standby=True)
-                    planned = [CMD_DIRECTION_STOP, CMD_SERVO_STANDBY]
-                    sent = list(planned)
+                    self.abort_approach(standby=False)
+                    planned = [CMD_DIRECTION_STOP]
+                    sent = [CMD_DIRECTION_STOP]
                     self._last_approach_t = time.monotonic()
                     self._lock_since = None
                     self._last_cmd_t = time.monotonic()
+                    just_stopped = True
                     state = "ARRIVED"
-                elif valid and self.align_body_to_head and abs(pan_steps) >= self.align_deadband_steps:
-                    # Während Laufens zur Seite abgewichen -> Vorwärtsgang sauber pausieren & direkt nachdrehen
+                elif valid and abs(pan_steps) >= self.approach_hard_align_steps:
+                    # Starke seitliche Abweichung -> Vorwärtsgang sauber beenden & auf der Stelle ausrichten
                     self.abort_approach(standby=False)
                     direction = "right" if pan_steps > 0 else "left"
                     turn_cmd = CMD_RIGHT if direction == "right" else CMD_LEFT
                     if self.robot is not None and self.robot.is_connected():
-                        time.sleep(0.08)
                         self.robot.send_command(turn_cmd)
                     self._align_phase = "TURNING"
                     self._align_dir = direction
@@ -645,35 +738,59 @@ class RaspClawsServoController:
                     and self._approach_lost_since is not None
                     and (time.monotonic() - self._approach_lost_since >= self.approach_lost_stop_sec)
                 ):
-                    self.abort_approach(standby=True)
-                    planned = [CMD_DIRECTION_STOP, CMD_SERVO_STANDBY]
-                    sent = list(planned)
+                    self.abort_approach(standby=False)
+                    planned = [CMD_DIRECTION_STOP]
+                    sent = [CMD_DIRECTION_STOP]
                     self._last_approach_t = time.monotonic()
                     self._lock_since = None
                     self._last_cmd_t = time.monotonic()
+                    just_stopped = True
                     state = "APPROACH_STOP"
                 else:
+                    # Kontinuierliche Kurvenkorrektur ohne DS/Beinabsenken zwischen Gangwechseln
+                    if valid:
+                        if pan_steps >= self.approach_arc_steps:
+                            desired_gait, desired_cmd = "right_arc", CMD_FORWARD_RIGHT_ARC
+                        elif pan_steps <= -self.approach_arc_steps:
+                            desired_gait, desired_cmd = "left_arc", CMD_FORWARD_LEFT_ARC
+                        elif abs(pan_steps) <= self.align_stop_steps:
+                            desired_gait, desired_cmd = "forward", CMD_FORWARD
+                        else:
+                            desired_gait, desired_cmd = self._approach_gait, ""
+
+                        if (
+                            desired_cmd
+                            and desired_gait != self._approach_gait
+                            and (time.monotonic() - self._last_gait_switch_t) >= self.gait_switch_min_sec
+                            and self.robot is not None
+                            and self.robot.is_connected()
+                        ):
+                            self.robot.send_command(desired_cmd)
+                            self._approach_gait = desired_gait
+                            self._last_gait_switch_t = time.monotonic()
+                            planned.append(desired_cmd)
+                            sent.append(desired_cmd)
                     state = "APPROACH_WALK"
 
             if self._approach_phase == "WALKING" or state in ("ARRIVED", "APPROACH_STOP", "ALIGN_BODY"):
-                return {
-                    "frontend": fe,
-                    "engine": res,
-                    "active_lock": valid,
-                    "state": state,
-                    "target_fill": target_fill,
-                    "head_pan_steps": self.robot.head_pan_steps if self.robot is not None else 0,
-                    "align_countdown_sec": None,
-                    "planned_cmds": planned,
-                    "sent_cmds": sent,
-                    "dry_run": self.dry_run,
-                }
+                return self._finish_step(
+                    fe,
+                    res,
+                    valid,
+                    state,
+                    target_fill,
+                    None,
+                    planned,
+                    sent,
+                    just_stopped=just_stopped,
+                )
 
         # --- Aktive nicht-blockierende Körper-Ausrichtung mit Live-Kopfverfolgung ---
         if self._align_phase == "TURNING":
-            if (not self.align_body_to_head) or self.dry_run:
+            if (not (self.align_body_to_head or self.enable_approach)) or self.dry_run:
                 self.abort_alignment(standby=False)
                 state = "LOCKED" if valid else "IDLE_NO_TARGET"
+                just_stopped = True
             else:
                 dc = int(res["target_c"]) - self.center_c if valid else 0
                 dr = int(res["target_r"]) - self.center_r if valid else 0
@@ -714,12 +831,15 @@ class RaspClawsServoController:
                     and abs(pan_steps) <= self.align_stop_steps
                     and abs(dc) <= self.deadband_c
                 ):
-                    self.abort_alignment(standby=True)
-                    planned = [CMD_TURN_STOP, CMD_SERVO_STANDBY]
-                    sent = list(planned)
+                    self.abort_alignment(standby=False)
+                    planned = [CMD_TURN_STOP]
+                    sent = [CMD_TURN_STOP]
                     self._last_align_t = time.monotonic()
+                    if self.enable_approach:
+                        self._last_approach_t = 0.0
                     self._lock_since = None
                     self._last_cmd_t = time.monotonic()
+                    just_stopped = True
                     state = "ALIGN_DONE"
                 elif (
                     opp_side
@@ -730,7 +850,8 @@ class RaspClawsServoController:
                     new_cmd = CMD_RIGHT if new_dir == "right" else CMD_LEFT
                     if self.robot is not None and self.robot.is_connected():
                         self.robot.stop_turn()
-                        time.sleep(0.08)
+                        if self.stop_settle_sec > 0.0:
+                            time.sleep(self.stop_settle_sec)
                         self.robot.send_command(new_cmd)
                     self._align_dir = new_dir
                     self._align_turn_start = time.monotonic()
@@ -740,28 +861,28 @@ class RaspClawsServoController:
                 elif (elapsed >= self.max_align_turn_sec) or (
                     (not valid) and self._align_lost_since is not None and (time.monotonic() - self._align_lost_since >= 1.5)
                 ):
-                    self.abort_alignment(standby=True)
-                    planned = [CMD_TURN_STOP, CMD_SERVO_STANDBY]
-                    sent = list(planned)
+                    self.abort_alignment(standby=False)
+                    planned = [CMD_TURN_STOP]
+                    sent = [CMD_TURN_STOP]
                     self._last_align_t = time.monotonic()
                     self._lock_since = None
                     self._last_cmd_t = time.monotonic()
+                    just_stopped = True
                     state = "ALIGN_STOP"
                 else:
                     state = "ALIGN_BODY"
 
-            return {
-                "frontend": fe,
-                "engine": res,
-                "active_lock": valid,
-                "state": state,
-                "target_fill": target_fill,
-                "head_pan_steps": self.robot.head_pan_steps if self.robot is not None else 0,
-                "align_countdown_sec": None,
-                "planned_cmds": planned,
-                "sent_cmds": sent,
-                "dry_run": self.dry_run,
-            }
+            return self._finish_step(
+                fe,
+                res,
+                valid,
+                state,
+                target_fill,
+                None,
+                planned,
+                sent,
+                just_stopped=just_stopped,
+            )
 
         if self.enable_approach and target_fill >= self.approach_stop_fill:
             self.reset_search()
@@ -793,7 +914,7 @@ class RaspClawsServoController:
                 locked_for = now - self._lock_since
                 since_align = now - self._last_align_t
                 if (
-                    self.align_body_to_head
+                    (self.align_body_to_head or self.enable_approach)
                     and abs(pan_steps) >= self.align_deadband_steps
                     and since_align >= self.align_cooldown_sec
                 ):
@@ -802,10 +923,11 @@ class RaspClawsServoController:
                         saved_tilt = self.robot.head_tilt_steps if self.robot is not None else 0
                         direction = "right" if saved_pan > 0 else "left"
                         turn_cmd = CMD_RIGHT if direction == "right" else CMD_LEFT
+                        was_awake = bool(self.robot._awake) if self.robot is not None else False
                         state = "ALIGN_BODY"
-                        planned = [CMD_SERVO_WAKEUP, turn_cmd]
+                        planned = [turn_cmd] if was_awake else [CMD_SERVO_WAKEUP, turn_cmd]
                         if (not self.dry_run) and self.robot is not None and self.robot.is_connected():
-                            if not self.robot._awake:
+                            if not was_awake:
                                 self.robot.wakeup(wait_timeout=1.5)
                                 t_wake = time.monotonic()
                                 if self.restore_head_on_wakeup:
@@ -832,10 +954,12 @@ class RaspClawsServoController:
                         if locked_for >= self.approach_delay_sec:
                             saved_pan = pan_steps
                             saved_tilt = self.robot.head_tilt_steps if self.robot is not None else 0
+                            was_awake = bool(self.robot._awake) if self.robot is not None else False
+                            arc_cmd = f"{CMD_SET_ARC_FACTOR}{self.approach_arc_factor:.2f}"
                             state = "APPROACH_WALK"
-                            planned = [CMD_SERVO_WAKEUP, CMD_FORWARD]
+                            planned = ([CMD_SERVO_WAKEUP] if not was_awake else []) + [arc_cmd, CMD_FORWARD]
                             if (not self.dry_run) and self.robot is not None and self.robot.is_connected():
-                                if not self.robot._awake:
+                                if not was_awake:
                                     self.robot.wakeup(wait_timeout=1.5)
                                     t_wake = time.monotonic()
                                     if self.restore_head_on_wakeup:
@@ -843,9 +967,12 @@ class RaspClawsServoController:
                                     rem_settle = self.wakeup_settle_sec - (time.monotonic() - t_wake)
                                     if rem_settle > 0.0:
                                         time.sleep(rem_settle)
+                                self.robot.set_arc_factor(self.approach_arc_factor)
                                 self.robot.send_command(CMD_FORWARD)
                                 sent = list(planned)
                                 self._approach_phase = "WALKING"
+                                self._approach_gait = "forward"
+                                self._last_gait_switch_t = time.monotonic()
                                 self._approach_start = time.monotonic()
                                 self._approach_lost_since = None
                                 self._lock_since = None
@@ -861,8 +988,10 @@ class RaspClawsServoController:
             if self.enable_search and self._lost_streak >= self.search_after_lost_frames:
                 if self._scan_idx >= len(self._scan_pattern):
                     if self.allow_body_turn:
+                        scan_dir = "right" if self._last_seen_pan > 0 else "left"
+                        turn_cmd = CMD_RIGHT if scan_dir == "right" else CMD_LEFT
                         state = "SCAN_BODY"
-                        planned = [CMD_LEFT, CMD_TURN_STOP, CMD_SERVO_STANDBY]
+                        planned = [turn_cmd, CMD_TURN_STOP]
                         if (
                             (not self.dry_run)
                             and self.robot is not None
@@ -870,14 +999,16 @@ class RaspClawsServoController:
                             and (now - self._last_cmd_t >= self.cmd_interval_sec)
                         ):
                             self.robot.turn_pulse(
-                                "left",
+                                scan_dir,
                                 duration_sec=self.body_turn_sec,
                                 wakeup_settle_sec=self.wakeup_settle_sec,
-                                standby_after=True,
+                                standby_after=False,
+                                stop_settle_sec=self.stop_settle_sec,
                             )
                             sent = list(planned)
                             self._last_cmd_t = time.monotonic()
                             self._scan_idx = 0
+                            just_stopped = True
                     else:
                         self._scan_idx = 0
                         cmd = self._scan_pattern[self._scan_idx]
@@ -904,18 +1035,17 @@ class RaspClawsServoController:
             else:
                 state = "IDLE_NO_TARGET"
 
-        return {
-            "frontend": fe,
-            "engine": res,
-            "active_lock": valid,
-            "state": state,
-            "target_fill": target_fill,
-            "head_pan_steps": self.robot.head_pan_steps if self.robot is not None else 0,
-            "align_countdown_sec": align_countdown_sec,
-            "planned_cmds": planned,
-            "sent_cmds": sent,
-            "dry_run": self.dry_run,
-        }
+        return self._finish_step(
+            fe,
+            res,
+            valid,
+            state,
+            target_fill,
+            align_countdown_sec,
+            planned,
+            sent,
+            just_stopped=just_stopped,
+        )
 
     def close(self) -> None:
         self.abort_approach(standby=False)

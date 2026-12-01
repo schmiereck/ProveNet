@@ -16,6 +16,8 @@ from src.raspclaws_client import (
     CMD_CAMERA_RESUME,
     CMD_DIRECTION_STOP,
     CMD_FORWARD,
+    CMD_FORWARD_LEFT_ARC,
+    CMD_FORWARD_RIGHT_ARC,
     CMD_LEFT,
     CMD_LOOK_DOWN,
     CMD_LOOK_HOME,
@@ -25,6 +27,7 @@ from src.raspclaws_client import (
     CMD_RIGHT,
     CMD_SERVO_STANDBY,
     CMD_SERVO_WAKEUP,
+    CMD_SET_ARC_FACTOR,
     CMD_TURN_STOP,
     RaspClaws,
     RaspClawsServoController,
@@ -274,6 +277,8 @@ def test_raspclaws_autonomous_head_search_and_body_turn_pulse() -> None:
                 search_head_span=1,
                 body_turn_sec=0.06,
                 wakeup_settle_sec=0.02,
+                stop_settle_sec=0.02,
+                idle_standby_sec=0.0,
             ) as ctrl,
         ):
             blank = np.full((120, 160, 3), 24, dtype=np.uint8)
@@ -284,12 +289,12 @@ def test_raspclaws_autonomous_head_search_and_body_turn_pulse() -> None:
             assert "IDLE_NO_TARGET" in states
             assert "SCAN_HEAD" in states
             assert "SCAN_BODY" in states
-            # Nach weichem Start muss erst wakeup, dann left, dann TS und danach servo_standby gesendet werden
+            # Nach weichem Start muss erst wakeup, dann left und TS kommen; in kurzen Suchpausen kein vorschnelles standby!
             i_wake = srv.received_cmds.index(CMD_SERVO_WAKEUP)
             i_left = srv.received_cmds.index(CMD_LEFT)
             i_ts = srv.received_cmds.index(CMD_TURN_STOP)
-            i_sb = len(srv.received_cmds) - 1 - srv.received_cmds[::-1].index(CMD_SERVO_STANDBY)
-            assert i_wake < i_left < i_ts < i_sb
+            assert i_wake < i_left < i_ts
+            assert CMD_SERVO_STANDBY not in srv.received_cmds[i_wake:]
     finally:
         srv.close()
 
@@ -316,6 +321,8 @@ def test_raspclaws_head_pan_tracking_and_gaze_to_body_alignment() -> None:
                 min_align_turn_sec=0.04,
                 max_align_turn_sec=0.25,
                 wakeup_settle_sec=0.02,
+                stop_settle_sec=0.02,
+                idle_standby_sec=0.0,
             ) as ctrl,
         ):
             for _ in range(3):
@@ -338,11 +345,12 @@ def test_raspclaws_head_pan_tracking_and_gaze_to_body_alignment() -> None:
             # Pi behält Kopf in Move.wakeup() selbstständig -> kein extra lookRight-Restore nach wakeup!
             assert CMD_LOOK_RIGHT not in srv.received_cmds[n_before_wake:]
 
-            # 3) Sicherheits-Timeout / Stop beendet Turn und legt Beine wieder weich
+            # 3) Sicherheits-Timeout / Stop beendet Turn sicher (TS), Beine bleiben zunächst steif auf 6 Füßen
             time.sleep(0.28)
             st2 = ctrl.step_from_frame(bgr)
             assert st2["state"] == "ALIGN_STOP"
-            assert srv.received_cmds[-1] == CMD_SERVO_STANDBY
+            assert srv.received_cmds[-1] == CMD_TURN_STOP
+            assert robot._awake is True
 
             # 4) look_home() setzt head_pan_steps sauber auf 0 zurück; innerhalb Cooldown kein Nachzappeln
             robot.look_home()
@@ -384,6 +392,8 @@ def test_raspclaws_nonblocking_align_tracks_head_during_turn_and_reverses() -> N
                 max_align_turn_sec=2.0,
                 align_reverse_delay_sec=0.05,
                 wakeup_settle_sec=0.02,
+                stop_settle_sec=0.02,
+                idle_standby_sec=0.0,
             ) as ctrl,
         ):
             # Ausgangslage: Ziel rechts (pan = +3) -> startet ALIGN_BODY nach rechts
@@ -404,11 +414,12 @@ def test_raspclaws_nonblocking_align_tracks_head_during_turn_and_reverses() -> N
             st_t2 = ctrl.step_from_frame(bgr_l)
             assert robot.head_pan_steps == 1
 
-            # Jetzt ist Kamera bei pan=+1 wieder gerade auf Ziel (6,6) -> automatisches ALIGN_DONE + servo_standby!
+            # Jetzt ist Kamera bei pan=+1 wieder gerade auf Ziel (6,6) -> automatisches ALIGN_DONE (ohne Bein-Einknicken)!
             time.sleep(0.05)
             st_done = ctrl.step_from_frame(bgr_c)
             assert st_done["state"] == "ALIGN_DONE"
-            assert srv.received_cmds[-2:] == [CMD_TURN_STOP, CMD_SERVO_STANDBY]
+            assert srv.received_cmds[-1] == CMD_TURN_STOP
+            assert robot._awake is True
 
             # Richtungswechsel-Test: bei pan=+3 nach rechts losdrehen, dann Ziel auf linke Seite ziehen (pan <= -2)
             time.sleep(0.55)
@@ -461,6 +472,8 @@ def test_raspclaws_nonblocking_approach_walks_and_stops_on_arrival_or_lost() -> 
                 approach_lost_stop_sec=0.06,
                 align_cooldown_sec=0.15,
                 wakeup_settle_sec=0.02,
+                stop_settle_sec=0.02,
+                idle_standby_sec=0.0,
             ) as ctrl,
         ):
             # 1) Kleines Ziel mittig -> nach approach_delay startet Vorwärtslauf
@@ -472,11 +485,12 @@ def test_raspclaws_nonblocking_approach_walks_and_stops_on_arrival_or_lost() -> 
             assert st_walk["state"] == "APPROACH_WALK"
             assert CMD_FORWARD in st_walk["sent_cmds"]
 
-            # 2) Ziel kommt nah (fill >= 0.30) -> ARRIVED + DS + servo_standby
+            # 2) Ziel kommt nah (fill >= 0.30) -> ARRIVED + DS (Beine bleiben zunächst stabil stehen!)
             st_arr = ctrl.step_from_frame(bgr_near)
             assert st_arr["target_fill"] >= 0.30
             assert st_arr["state"] == "ARRIVED"
-            assert srv.received_cmds[-2:] == [CMD_DIRECTION_STOP, CMD_SERVO_STANDBY]
+            assert srv.received_cmds[-1] == CMD_DIRECTION_STOP
+            assert robot._awake is True
 
             # 3) Nach Cooldown erneut loslaufen, dann Ziel verlieren -> Dead-Man Stopp APPROACH_STOP
             time.sleep(0.18)
@@ -488,7 +502,8 @@ def test_raspclaws_nonblocking_approach_walks_and_stops_on_arrival_or_lost() -> 
             time.sleep(0.08)
             st_lost = ctrl.step_from_frame(blank)
             assert st_lost["state"] == "APPROACH_STOP"
-            assert srv.received_cmds[-2:] == [CMD_DIRECTION_STOP, CMD_SERVO_STANDBY]
+            assert srv.received_cmds[-1] == CMD_DIRECTION_STOP
+            assert robot._awake is True
     finally:
         srv.close()
 
@@ -520,6 +535,8 @@ def test_raspclaws_approach_arrives_even_when_target_fills_entire_frame() -> Non
                 approach_lost_stop_sec=0.06,
                 align_cooldown_sec=0.15,
                 wakeup_settle_sec=0.02,
+                stop_settle_sec=0.02,
+                idle_standby_sec=0.0,
             ) as ctrl,
         ):
             _ = ctrl.step_from_frame(bgr_far)
@@ -530,10 +547,179 @@ def test_raspclaws_approach_arrives_even_when_target_fills_entire_frame() -> Non
             st_arr = ctrl.step_from_frame(bgr_solid)
             assert st_arr["target_fill"] >= 0.50
             assert st_arr["state"] == "ARRIVED"
-            assert srv.received_cmds[-2:] == [CMD_DIRECTION_STOP, CMD_SERVO_STANDBY]
+            assert srv.received_cmds[-1] == CMD_DIRECTION_STOP
+            assert robot._awake is True
 
             # Auch im Ruhezustand direkt vor der einfarbig roten Wand darf kein SCAN_HEAD starten
             st_idle_arr = ctrl.step_from_frame(bgr_solid)
             assert st_idle_arr["state"] == "ARRIVED"
+    finally:
+        srv.close()
+
+
+def test_raspclaws_approach_steers_with_forward_arcs_and_hard_align() -> None:
+    """Beim Hinlaufen muss leichte Abweichung nahtlos via forwardRightArc/forwardLeftArc korrigiert werden
+    (ohne DS/standby), während große Abweichung (>= approach_hard_align_steps) auf ALIGN_BODY schaltet."""
+    rgb_c, _ = render_real_pixel_camera_frame(6, 6, 2, 12, 12, 120, 160, regime="clean_rgb")
+    bgr_c = cv2.cvtColor(rgb_c, cv2.COLOR_RGB2BGR)
+    rgb_r, _ = render_real_pixel_camera_frame(6, 9, 2, 12, 12, 120, 160, regime="clean_rgb")
+    bgr_r = cv2.cvtColor(rgb_r, cv2.COLOR_RGB2BGR)
+    rgb_l, _ = render_real_pixel_camera_frame(6, 3, 2, 12, 12, 120, 160, regime="clean_rgb")
+    bgr_l = cv2.cvtColor(rgb_l, cv2.COLOR_RGB2BGR)
+
+    srv = _MockRaspClawsServer(initial_bgr=bgr_c)
+    try:
+        with (
+            RaspClaws("127.0.0.1", tcp_port=srv.tcp_port, zmq_port=srv.zmq_port, min_cmd_interval_sec=0.01) as robot,
+            RaspClawsServoController(
+                robot=robot,
+                detector_mode="color_red",
+                sensitivity=0.35,
+                dry_run=False,
+                cmd_interval_sec=0.0,
+                deadband_r=1,
+                deadband_c=1,
+                align_body_to_head=False,
+                enable_approach=True,
+                approach_delay_sec=0.05,
+                approach_stop_fill=0.50,
+                max_approach_sec=4.0,
+                approach_lost_stop_sec=0.5,
+                align_cooldown_sec=0.10,
+                wakeup_settle_sec=0.02,
+                stop_settle_sec=0.02,
+                idle_standby_sec=0.0,
+                approach_arc_steps=2,
+                approach_hard_align_steps=4,
+                approach_arc_factor=0.70,
+                gait_switch_min_sec=0.05,
+            ) as ctrl,
+        ):
+            _ = ctrl.step_from_frame(bgr_c)
+            time.sleep(0.06)
+            st_walk = ctrl.step_from_frame(bgr_c)
+            assert st_walk["state"] == "APPROACH_WALK"
+            assert st_walk["approach_gait"] == "forward"
+            time.sleep(0.03)
+            assert f"{CMD_SET_ARC_FACTOR}0.70" in srv.received_cmds
+            assert CMD_FORWARD in srv.received_cmds
+
+            # Ziel driftet nach rechts -> pan=+2 -> Rechtsbogen (ohne DS/standby)
+            time.sleep(0.06)
+            _ = ctrl.step_from_frame(bgr_r)
+            st_r_arc = ctrl.step_from_frame(bgr_r)
+            assert robot.head_pan_steps == 2
+            assert st_r_arc["state"] == "APPROACH_WALK"
+            assert st_r_arc["approach_gait"] == "right_arc"
+            assert CMD_FORWARD_RIGHT_ARC in st_r_arc["sent_cmds"]
+            assert CMD_DIRECTION_STOP not in srv.received_cmds
+            assert CMD_SERVO_STANDBY not in srv.received_cmds
+
+            # Zurück zur Mitte (pan: +2 -> +1 -> 0) -> wieder geradeaus forward
+            time.sleep(0.06)
+            st_fwd1 = ctrl.step_from_frame(bgr_l)
+            st_fwd2 = ctrl.step_from_frame(bgr_l)
+            assert robot.head_pan_steps == 0
+            assert st_fwd2["approach_gait"] == "forward"
+            assert CMD_FORWARD in (st_fwd1["sent_cmds"] + st_fwd2["sent_cmds"])
+
+            # Drift nach links -> pan=-2 -> Linksbogen
+            time.sleep(0.06)
+            _ = ctrl.step_from_frame(bgr_l)
+            st_l_arc = ctrl.step_from_frame(bgr_l)
+            assert robot.head_pan_steps == -2
+            assert st_l_arc["approach_gait"] == "left_arc"
+            assert CMD_FORWARD_LEFT_ARC in st_l_arc["sent_cmds"]
+            assert CMD_DIRECTION_STOP not in srv.received_cmds
+
+            # Massiver Drift nach rechts -> pan >= +4 -> DS + right (ALIGN_BODY), weiterhin kein standby!
+            st_align: dict[str, object] = {}
+            for _ in range(6):
+                st_align = ctrl.step_from_frame(bgr_r)
+            assert robot.head_pan_steps >= 4
+            assert st_align["state"] == "ALIGN_BODY"
+            time.sleep(0.03)
+            assert srv.received_cmds[-2:] == [CMD_DIRECTION_STOP, CMD_RIGHT]
+            assert CMD_SERVO_STANDBY not in srv.received_cmds
+    finally:
+        srv.close()
+
+
+def test_raspclaws_idle_standby_waits_for_calm_rest_never_in_short_pauses() -> None:
+    """In kurzen Übergängen (ALIGN_DONE, ARRIVED) bleiben Beine steif auf 6 Füßen;
+    erst nach idle_standby_sec ruhigem Stand wird servo_standby gesendet."""
+    rgb_c, _ = render_real_pixel_camera_frame(6, 6, 2, 12, 12, 120, 160, regime="clean_rgb")
+    bgr_c = cv2.cvtColor(rgb_c, cv2.COLOR_RGB2BGR)
+    rgb_l, _ = render_real_pixel_camera_frame(6, 3, 2, 12, 12, 120, 160, regime="clean_rgb")
+    bgr_l = cv2.cvtColor(rgb_l, cv2.COLOR_RGB2BGR)
+
+    bgr_near = np.full((120, 160, 3), (18, 18, 18), dtype=np.uint8)
+    bgr_near[20:100, 35:125] = (10, 10, 95)
+    bgr_near[52:68, 70:90] = (5, 5, 250)
+
+    srv = _MockRaspClawsServer(initial_bgr=bgr_c)
+    try:
+        with (
+            RaspClaws("127.0.0.1", tcp_port=srv.tcp_port, zmq_port=srv.zmq_port, min_cmd_interval_sec=0.01) as robot,
+            RaspClawsServoController(
+                robot=robot,
+                detector_mode="color_red",
+                sensitivity=0.35,
+                dry_run=False,
+                cmd_interval_sec=0.0,
+                deadband_r=1,
+                deadband_c=1,
+                align_body_to_head=True,
+                align_delay_sec=0.04,
+                align_deadband_steps=2,
+                align_stop_steps=1,
+                min_align_turn_sec=0.03,
+                max_align_turn_sec=2.0,
+                align_cooldown_sec=0.05,
+                enable_approach=True,
+                approach_delay_sec=0.04,
+                approach_stop_fill=0.30,
+                wakeup_settle_sec=0.02,
+                stop_settle_sec=0.02,
+                idle_standby_sec=0.15,
+            ) as ctrl,
+        ):
+            for _ in range(3):
+                robot.look_right()
+            _ = ctrl.step_from_frame(bgr_c)
+            time.sleep(0.05)
+            st_turn = ctrl.step_from_frame(bgr_c)
+            assert st_turn["state"] == "ALIGN_BODY"
+
+            # Körper dreht zum Ziel -> Kopf geht auf pan=+1 zurück -> ALIGN_DONE ohne Standby!
+            _ = ctrl.step_from_frame(bgr_l)
+            _ = ctrl.step_from_frame(bgr_l)
+            time.sleep(0.04)
+            st_done = ctrl.step_from_frame(bgr_c)
+            assert st_done["state"] == "ALIGN_DONE"
+            assert robot._awake is True
+            assert CMD_SERVO_STANDBY not in srv.received_cmds
+
+            # Danach sofort Hinlaufen bis ARRIVED -> weiterhin kein vorzeitiges standby
+            st_relock = ctrl.step_from_frame(bgr_c)
+            assert st_relock["state"] == "LOCKED"
+            time.sleep(0.05)
+            st_walk = ctrl.step_from_frame(bgr_c)
+            assert st_walk["state"] == "APPROACH_WALK"
+            st_arr = ctrl.step_from_frame(bgr_near)
+            assert st_arr["state"] == "ARRIVED"
+            assert robot._awake is True
+            assert CMD_SERVO_STANDBY not in srv.received_cmds
+
+            # Erster ruhiger Stand startet Idle-Timer (noch wach); nach >= 0.15s folgt servo_standby
+            st_rest1 = ctrl.step_from_frame(bgr_near)
+            assert st_rest1["state"] == "ARRIVED"
+            assert st_rest1["legs_awake"] is True
+            time.sleep(0.18)
+            st_rest2 = ctrl.step_from_frame(bgr_near)
+            assert st_rest2["state"] == "ARRIVED"
+            assert CMD_SERVO_STANDBY in st_rest2["sent_cmds"]
+            assert st_rest2["legs_awake"] is False
+            assert robot._awake is False
     finally:
         srv.close()
