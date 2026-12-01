@@ -17,6 +17,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from src.camera_frontend import HexRetinaConfig, HexRetinaFrontend, render_real_pixel_camera_frame
+from src.raspclaws_client import CMD_LOOK_DOWN, CMD_LOOK_LEFT, CMD_LOOK_RIGHT, CMD_LOOK_UP, RaspClaws
 from src.realtime_c99 import RealtimeProveNetEngine
 
 
@@ -219,16 +220,19 @@ def draw_virtual_hexapod_panel(
 
 
 class WebcamServoApp:
-    """Interaktive Tk-GUI für Laptop-Webcam -> HexRetina -> CEGIS C99 Visual Servoing."""
+    """Interaktive Tk-GUI für Laptop-Webcam oder RaspClaws (TCP/ZMQ) -> HexRetina -> CEGIS C99 Visual Servoing."""
 
     def __init__(
         self,
         camera_index: int = 0,
         mode: str = "motion",
         demo_sim: bool = False,
+        raspclaws_host: str | None = None,
+        tcp_port: int = 10223,
+        zmq_port: int = 5555,
     ) -> None:
         self.root = tk.Tk()
-        self.root.title("ProveNet Exp. 29 — Echtzeit Laptop-Webcam Hexapod-Servo (CEGIS C99)")
+        self.root.title("ProveNet Exp. 29 — Echtzeit Webcam & RaspClaws Hexapod-Servo (CEGIS C99)")
         self.root.configure(bg="#0f172a")
 
         self.frontend = HexRetinaFrontend(HexRetinaConfig(height=12, width=12, mode=mode))
@@ -240,7 +244,13 @@ class WebcamServoApp:
         self.demo_sim = bool(demo_sim)
         self._cap: cv2.VideoCapture | None = None
 
-        if not self.demo_sim:
+        self._rc_robot: RaspClaws | None = None
+        self._rc_tcp_port = int(tcp_port)
+        self._rc_zmq_port = int(zmq_port)
+        self._last_rc_frame: np.ndarray | None = None
+        self._last_rc_cmd_t = 0.0
+
+        if not self.demo_sim and not raspclaws_host:
             cap = cv2.VideoCapture(int(camera_index), cv2.CAP_DSHOW)
             if cap.isOpened():
                 self._cap = cap
@@ -248,14 +258,17 @@ class WebcamServoApp:
                 cap.release()
                 self.demo_sim = True
 
-        self._build_ui(mode)
+        self._build_ui(mode, raspclaws_host or "192.168.2.126")
+        if raspclaws_host:
+            self._connect_raspclaws()
+
         self._photo_cam: ImageTk.PhotoImage | None = None
         self._photo_ret: ImageTk.PhotoImage | None = None
         self._photo_hex: ImageTk.PhotoImage | None = None
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self.root.after(20, self._tick)
 
-    def _build_ui(self, init_mode: str) -> None:
+    def _build_ui(self, init_mode: str, init_host: str) -> None:
         top = tk.Frame(self.root, bg="#0f172a")
         top.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
 
@@ -269,7 +282,7 @@ class WebcamServoApp:
         self.lbl_hex.grid(row=1, column=1)
 
         ctrl = tk.Frame(self.root, bg="#1e293b", padx=10, pady=8)
-        ctrl.pack(fill=tk.X, padx=10, pady=(0, 10))
+        ctrl.pack(fill=tk.X, padx=10, pady=(0, 6))
 
         self.mode_var = tk.StringVar(value=init_mode)
         for txt, val in [
@@ -329,6 +342,107 @@ class WebcamServoApp:
             padx=10,
         ).pack(side=tk.RIGHT, padx=4)
 
+        # Zweite Steuerleiste: Direkter Adeept RaspClaws Client (TCP 10223 + ZMQ 5555)
+        rc_bar = tk.Frame(self.root, bg="#162032", padx=10, pady=7)
+        rc_bar.pack(fill=tk.X, padx=10, pady=(0, 10))
+
+        tk.Label(rc_bar, text="RaspClaws IP:", bg="#162032", fg="#94a3b8").pack(side=tk.LEFT, padx=(0, 4))
+        self.rc_host_var = tk.StringVar(value=init_host)
+        tk.Entry(rc_bar, textvariable=self.rc_host_var, width=15, bg="#0f172a", fg="#f8fafc", insertbackground="#f8fafc").pack(side=tk.LEFT, padx=4)
+
+        self.btn_rc_conn = tk.Button(
+            rc_bar, text="Verbinden", command=self._toggle_raspclaws,
+            bg="#0f766e", fg="#ffffff", relief=tk.FLAT, padx=8,
+        )
+        self.btn_rc_conn.pack(side=tk.LEFT, padx=4)
+
+        tk.Button(
+            rc_bar, text="Wakeup", command=lambda: self._rc_call("wakeup"),
+            bg="#334155", fg="#e2e8f0", relief=tk.FLAT, padx=7,
+        ).pack(side=tk.LEFT, padx=3)
+        tk.Button(
+            rc_bar, text="Cam Resume", command=lambda: self._rc_call("camera_resume"),
+            bg="#334155", fg="#e2e8f0", relief=tk.FLAT, padx=7,
+        ).pack(side=tk.LEFT, padx=3)
+        tk.Button(
+            rc_bar, text="Look Home", command=lambda: self._rc_call("look_home"),
+            bg="#334155", fg="#e2e8f0", relief=tk.FLAT, padx=7,
+        ).pack(side=tk.LEFT, padx=3)
+
+        self.armed_var = tk.BooleanVar(value=False)
+        tk.Checkbutton(
+            rc_bar,
+            text="Servos ARMED (Live)",
+            variable=self.armed_var,
+            bg="#162032",
+            fg="#fbbf24",
+            selectcolor="#0f172a",
+            activebackground="#162032",
+        ).pack(side=tk.LEFT, padx=8)
+
+        tk.Button(
+            rc_bar, text="NOT-AUS (Standby)", command=self._rc_emergency_stop,
+            bg="#dc2626", fg="#ffffff", relief=tk.FLAT, padx=9,
+        ).pack(side=tk.RIGHT, padx=4)
+
+        self.rc_status_var = tk.StringVar(value="Quelle: Laptop-Webcam | Dry-Run")
+        tk.Label(rc_bar, textvariable=self.rc_status_var, bg="#162032", fg="#38bdf8").pack(side=tk.RIGHT, padx=8)
+
+    def _toggle_raspclaws(self) -> None:
+        if self._rc_robot is not None:
+            self._disconnect_raspclaws()
+        else:
+            self._connect_raspclaws()
+
+    def _connect_raspclaws(self) -> None:
+        host = self.rc_host_var.get().strip()
+        if not host:
+            return
+        try:
+            robot = RaspClaws(
+                host=host,
+                tcp_port=self._rc_tcp_port,
+                zmq_port=self._rc_zmq_port,
+                timeout_sec=2.5,
+                auto_connect=True,
+            )
+            self._rc_robot = robot
+            self.armed_var.set(False)  # Immer im sicheren Dry-Run starten
+            self.btn_rc_conn.configure(text="Trennen", bg="#b45309")
+            self.rc_status_var.set(f"Verbunden: {host} (Dry-Run)")
+        except Exception as exc:
+            self.rc_status_var.set(f"Verbindung fehlgeschlagen: {type(exc).__name__}")
+
+    def _disconnect_raspclaws(self) -> None:
+        self.armed_var.set(False)
+        if self._rc_robot is not None:
+            self._rc_robot.close()
+            self._rc_robot = None
+        self._last_rc_frame = None
+        self.btn_rc_conn.configure(text="Verbinden", bg="#0f766e")
+        self.rc_status_var.set("Getrennt (Webcam/Sim)")
+
+    def _rc_call(self, method_name: str) -> None:
+        if self._rc_robot is None or not self._rc_robot.is_connected():
+            self.rc_status_var.set("Nicht mit RaspClaws verbunden")
+            return
+        try:
+            res = getattr(self._rc_robot, method_name)()
+            st = res if isinstance(res, str) and res else self._rc_robot.last_status()
+            self.rc_status_var.set(f"RaspClaws: {method_name} -> {st or 'OK'}")
+        except Exception as exc:
+            self.rc_status_var.set(f"Fehler ({method_name}): {type(exc).__name__}")
+
+    def _rc_emergency_stop(self) -> None:
+        self.armed_var.set(False)
+        if self._rc_robot is not None and self._rc_robot.is_connected():
+            try:
+                self._rc_robot.stop_all()
+                st = self._rc_robot.standby()
+                self.rc_status_var.set(f"NOT-AUS -> {st or 'servoStandby'}")
+            except Exception as exc:
+                self.rc_status_var.set(f"NOT-AUS Fehler: {type(exc).__name__}")
+
     def _on_mode_change(self) -> None:
         self.frontend.cfg.mode = self.mode_var.get()
         self.frontend.reset_motion_state()
@@ -345,26 +459,58 @@ class WebcamServoApp:
     def _reset_head(self) -> None:
         self.robot_r, self.robot_c, self.robot_ori = 6, 6, 3
 
-    def _next_frame_bgr(self) -> np.ndarray:
+    def _next_frame_bgr(self) -> tuple[np.ndarray, bool]:
+        if self._rc_robot is not None and self._rc_robot.is_connected():
+            fr = self._rc_robot.capture_bgr(timeout_ms=100)
+            if fr is not None:
+                self._last_rc_frame = fr
+            if self._last_rc_frame is not None:
+                return self._last_rc_frame, True
         if not self.demo_sim and self._cap is not None:
             ret, frame = self._cap.read()
             if ret and frame is not None:
-                return cv2.flip(frame, 1)  # Spiegelansicht für natürliche Laptop-Handhabung
-        # Simuliertes bewegtes Real-Pixel-Ziel falls Demo-Sim aktiv
+                return cv2.flip(frame, 1), False  # Spiegelansicht für natürliche Laptop-Handhabung
+        # Simuliertes bewegtes Real-Pixel-Ziel falls Demo-Sim aktiv oder Stream noch wartet
         tr = int(round(6.0 + 3.5 * np.sin(self.step_idx * 0.08)))
         tc = int(round(6.0 + 3.5 * np.cos(self.step_idx * 0.06)))
         to = (self.step_idx // 30) % 4
         rgb, _ = render_real_pixel_camera_frame(
             tr, tc, to, 12, 12, 360, 480, regime="clutter_distractors", rng=np.random.default_rng(self.step_idx)
         )
-        return cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+        return cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), False
 
     def _tick(self) -> None:
-        frame_bgr = self._next_frame_bgr()
+        import time
+
+        frame_bgr, from_raspclaws = self._next_frame_bgr()
         fe = self.frontend.process_frame(frame_bgr, color_order="bgr")
+
+        if from_raspclaws:
+            # Eye-in-Hand: Ziel gegen optische Bildmitte (6, 6) vergleichen
+            self.robot_r, self.robot_c, self.robot_ori = 6, 6, 3
+
         res = self.engine.step(fe["sensor_words"], self.robot_r, self.robot_c, self.robot_ori)
 
-        if (self.step_idx % 2 == 0) and res["valid"] and res["target_ori"] >= 0:
+        if from_raspclaws:
+            planned: list[str] = []
+            if res["valid"] and res["target_ori"] >= 0:
+                if int(res["cmd_r"]) < 0:
+                    planned.append(CMD_LOOK_UP)
+                elif int(res["cmd_r"]) > 0:
+                    planned.append(CMD_LOOK_DOWN)
+                if int(res["cmd_c"]) < 0:
+                    planned.append(CMD_LOOK_LEFT)
+                elif int(res["cmd_c"]) > 0:
+                    planned.append(CMD_LOOK_RIGHT)
+            armed = bool(self.armed_var.get())
+            now = time.monotonic()
+            tag = "LIVE" if armed else "DRY-RUN"
+            if armed and planned and self._rc_robot is not None and (now - self._last_rc_cmd_t >= 0.14):
+                for c_str in planned:
+                    self._rc_robot.send_command(c_str)
+                self._last_rc_cmd_t = now
+            self.rc_status_var.set(f"RaspClaws [{tag}]: {','.join(planned) if planned else 'HOLD/SAFE'}")
+        elif (self.step_idx % 2 == 0) and res["valid"] and res["target_ori"] >= 0:
             self.robot_r = int(np.clip(self.robot_r + int(res["cmd_r"]), 1, 10))
             self.robot_c = int(np.clip(self.robot_c + int(res["cmd_c"]), 1, 10))
             self.robot_ori = int(np.clip(self.robot_ori + int(res["cmd_ori"]), 0, 3))
@@ -387,6 +533,7 @@ class WebcamServoApp:
         self.root.after(30, self._tick)
 
     def _on_close(self) -> None:
+        self._disconnect_raspclaws()
         if self._cap is not None:
             self._cap.release()
             self._cap = None
@@ -439,6 +586,9 @@ def main() -> None:
         help="Detektions-Modus des Hex-Retina Frontends",
     )
     parser.add_argument("--demo-sim", action="store_true", help="Nutze simuliertes bewegtes Objekt statt Webcam")
+    parser.add_argument("--raspclaws", type=str, default=None, help="Direkte IP des RaspClaws GUIServer (z. B. 192.168.2.126)")
+    parser.add_argument("--tcp-port", type=int, default=10223, help="RaspClaws TCP Steuer-Port (Standard: 10223)")
+    parser.add_argument("--zmq-port", type=int, default=5555, help="RaspClaws ZMQ JPEG-Port (Standard: 5555)")
     parser.add_argument("--headless-frames", type=int, default=0, help="Führt N Headless-Frames ohne GUI aus und beendet")
     args = parser.parse_args()
 
@@ -447,7 +597,14 @@ def main() -> None:
         print(f"Headless OK: {len(stats)} frames, last={stats[-1]}")
         return
 
-    app = WebcamServoApp(camera_index=args.camera, mode=args.mode, demo_sim=args.demo_sim)
+    app = WebcamServoApp(
+        camera_index=args.camera,
+        mode=args.mode,
+        demo_sim=args.demo_sim,
+        raspclaws_host=args.raspclaws,
+        tcp_port=args.tcp_port,
+        zmq_port=args.zmq_port,
+    )
     app.run()
 
 

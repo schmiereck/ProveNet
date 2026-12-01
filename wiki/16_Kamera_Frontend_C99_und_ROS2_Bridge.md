@@ -75,12 +75,36 @@ Für den Hexapod-Roboter unter ROS2 stellt [src/ros2_bridge.py](file:///C:/Users
 
 ---
 
-## 5. Artefakte & Code-Referenzen
+## 5. Direkter Adeept RaspClaws Client (`TCP 10223` + `ZMQ 5555` ohne ROS2)
+
+Für den echten Hexapod-Roboter unter Windows ist kein ROS2-Stack erforderlich: [src/raspclaws_client.py](file:///C:/Users/thomas/Projekte/ProveNet/src/raspclaws_client.py) spricht direkt den auf dem Raspberry Pi laufenden `GUIServer` über **TCP Port `10223`** (Steuerbefehle ohne abschließendes `\n` mit Pacing) und **ZMQ `PUB` Port `5555`** (Base64-kodierte JPEG-Bilder) an:
+
+```python
+from src.raspclaws_client import RaspClaws, RaspClawsServoController
+
+with RaspClaws("192.168.2.126") as robot:
+    robot.wakeup()
+    robot.camera_resume()
+    frame_bgr = robot.capture_bgr()
+```
+
+- **Eye-in-Hand Tracking (`RaspClawsServoController`):** Vergleicht die von `cegis_vis2d` dekodierte Ziel-Position `(target_r, target_c)` gegen das optische Kamera-Zentrum `(6, 6)` mittels des CEGIS `6.0 B` Motor-Servos und erzeugt ratenbegrenzte Schwenkbefehle (`lookUp`, `lookDown`, `lookLeft`, `lookRight`).
+- **Dreistufige Sicherheit:** Startet standardmäßig im **`Dry-Run`** (`Servos ARMED` in der GUI explizit schaltbar), stoppt bei fehlender Ziel-Sperre per **Dead-Man Safe-Stop**, bietet einen **NOT-AUS (`DS`, `TS`, `servo_standby`)** und legt beim Schließen geweckte Servos automatisch wieder in `servo_standby`.
+- **Live-GUI direkt am RaspClaws starten:**
+
+```powershell
+.\.venv\Scripts\python.exe src\webcam_servo_gui.py --raspclaws 192.168.2.126
+```
+
+---
+
+## 6. Artefakte & Code-Referenzen
 
 - [src/camera_frontend.py](file:///C:/Users/thomas/Projekte/ProveNet/src/camera_frontend.py) — `HexRetinaFrontend` (Voronoi Odd-r Retina, 5 Detektions-Modi, Real-Pixel Renderer)
 - [src/realtime_c99.py](file:///C:/Users/thomas/Projekte/ProveNet/src/realtime_c99.py) & [exports/hexapod_visual_servo_rt.c](file:///C:/Users/thomas/Projekte/ProveNet/exports/hexapod_visual_servo_rt.c) — Echtzeit Bare-Metal C99 Shared Library (`provenet_servo_step`)
+- [src/raspclaws_client.py](file:///C:/Users/thomas/Projekte/ProveNet/src/raspclaws_client.py) — Direkter `RaspClaws` TCP-10223/ZMQ-5555 Client & `RaspClawsServoController`
 - [src/ros2_bridge.py](file:///C:/Users/thomas/Projekte/ProveNet/src/ros2_bridge.py) — `HexapodServoBridge` & `run_ros2_node` mit Dead-Man-Safety
-- [src/webcam_servo_gui.py](file:///C:/Users/thomas/Projekte/ProveNet/src/webcam_servo_gui.py) — Laptop-Webcam Live-GUI mit virtuellem 6-Bein Hexapod-Chassis
-- [tests/test_camera_servo.py](file:///C:/Users/thomas/Projekte/ProveNet/tests/test_camera_servo.py) — Automatisierte Tests (`5 passed`)
+- [src/webcam_servo_gui.py](file:///C:/Users/thomas/Projekte/ProveNet/src/webcam_servo_gui.py) — Laptop-Webcam & RaspClaws Live-GUI mit virtuellem 6-Bein Hexapod-Chassis
+- [tests/test_camera_servo.py](file:///C:/Users/thomas/Projekte/ProveNet/tests/test_camera_servo.py) (`5 passed`) & [tests/test_raspclaws_client.py](file:///C:/Users/thomas/Projekte/ProveNet/tests/test_raspclaws_client.py) (`4 passed`) — Automatisierte Tests
 - [experiments/run_camera_servo.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/run_camera_servo.py) & [experiments/brains/exp29_camera_servo.json](file:///C:/Users/thomas/Projekte/ProveNet/experiments/brains/exp29_camera_servo.json) — Benchmark-Suite & Messdaten
 - [experiments/plot_camera_servo.py](file:///C:/Users/thomas/Projekte/ProveNet/experiments/plot_camera_servo.py) — 4-Panel Grafik & Tracking-GIF

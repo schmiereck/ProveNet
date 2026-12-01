@@ -86,6 +86,7 @@ ProveNet/
 │   ├── camera_frontend.py     # Real-Pixel Hex-Retina Frontend (Motion/Bright/Color + Benchmark)
 │   ├── realtime_c99.py        # Bare-Metal C99 Live-DLL Engine & Bit-Exaktheits-Prüfung
 │   ├── ros2_bridge.py         # ROS2 Camera -> Twist Bridge mit Dead-Man-Safety
+│   ├── raspclaws_client.py    # Direkter RaspClaws TCP-10223/ZMQ-5555 Client & Eye-in-Hand Servo
 │   ├── export.py              # Bare-Metal C99 & Verilog-2001 Exporter + GCC Benchmarks
 │   ├── robot_control.py       # Track B: CartPole-Physik, LQR/MLP/RNN & Evolution
 │   ├── vision_tasks.py        # Track A: digits_8x8, topo_reach & NumPy-CNN/MLP-Backprop
@@ -100,7 +101,7 @@ ProveNet/
 │   ├── graph_gui.py           # Interaktive Track-C NP-Graphen-Relaxations-GUI
 │   └── webcam_servo_gui.py    # Interaktive Laptop-Webcam Hexapod-Servo Live-GUI
 ├── exports/                   # Generierte C99-, Verilog-2001- & Testbench-Kernels (Exp. 23–29)
-├── tests/                     # Automatisierte Pytest-Suite (25 Testmodule, 99 Tests)
+├── tests/                     # Automatisierte Pytest-Suite (26 Testmodule, 103 Tests)
 └── experiments/               # Reproduzierbare Evolutions-, Sezier-, Beweis- & Plot-Skripte
     ├── brains/                # Gespeicherte & geprunte JSON-Gehirne (Exp. 4–29)
     └── genomes/               # Physik-Genome (Exp. 1–3)
@@ -124,6 +125,7 @@ python -m venv --system-site-packages .venv
 .\.venv\Scripts\python.exe src/vision_gui.py   # Track A: Hex-Pfad-Welle & 8x8 Ziffern
 .\.venv\Scripts\python.exe src/graph_gui.py    # Track C: Max-Cut & MIS SIMD-Relaxation
 .\.venv\Scripts\python.exe src/webcam_servo_gui.py # Exp. 29: Laptop-Webcam + Virtueller Hexapod
+.\.venv\Scripts\python.exe src/webcam_servo_gui.py --raspclaws 192.168.2.126 # Direkt am RaspClaws (TCP/ZMQ)
 
 # 4. Zentrale Experiment-Suites reproduzieren:
 .\.venv\Scripts\python.exe experiments/prove_champions.py          # Exp. 17: Alle Champion-Beweise
