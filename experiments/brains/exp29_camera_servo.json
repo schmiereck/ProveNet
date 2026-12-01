@@ -1,0 +1,146 @@
+{
+  "experiment": 29,
+  "title": "Real-Pixel Kamera-Frontend, C99 Live-DLL & ROS2-Bridge",
+  "elapsed_sec": 26.943979900097474,
+  "c99_dll": {
+    "backend": "c99_dll",
+    "samples": 64,
+    "mismatches": 0,
+    "mean_c_us": 172.76093058171682,
+    "mean_py_us": 18343.898464081576,
+    "speedup": 106.18082689364084,
+    "fps_cap": 5788.345759847564
+  },
+  "c99_obj_size": {
+    "text_bytes": 1808,
+    "rodata_bytes": 2576,
+    "data_bytes": 0,
+    "bss_bytes": 0,
+    "flash_total_bytes": 4384
+  },
+  "cnn_params": 10484,
+  "cnn_size_bytes": 41936,
+  "regimes": {
+    "clean_rgb": {
+      "provenet_peak": {
+        "capture_rate": 1.0,
+        "mean_final_l1": 0.0,
+        "ori_lock_acc": 1.0,
+        "latent_exact_acc": 1.0,
+        "action_acc": 1.0
+      },
+      "provenet_raw": {
+        "capture_rate": 0.6,
+        "mean_final_l1": 1.6111111111111114,
+        "ori_lock_acc": 0.8333333333333334,
+        "latent_exact_acc": 0.6333333333333333,
+        "action_acc": 0.6333333333333333
+      },
+      "vision_cnn": {
+        "capture_rate": 0.03333333333333333,
+        "mean_final_l1": 2.6166666666666663,
+        "ori_lock_acc": 0.5277777777777778,
+        "latent_exact_acc": 0.0,
+        "action_acc": 0.0375
+      }
+    },
+    "gauss_noise_blur": {
+      "provenet_peak": {
+        "capture_rate": 1.0,
+        "mean_final_l1": 0.0,
+        "ori_lock_acc": 1.0,
+        "latent_exact_acc": 1.0,
+        "action_acc": 1.0
+      },
+      "provenet_raw": {
+        "capture_rate": 0.6333333333333333,
+        "mean_final_l1": 1.3333333333333333,
+        "ori_lock_acc": 0.7777777777777778,
+        "latent_exact_acc": 0.6986111111111111,
+        "action_acc": 0.7055555555555556
+      },
+      "vision_cnn": {
+        "capture_rate": 0.03333333333333333,
+        "mean_final_l1": 3.4055555555555546,
+        "ori_lock_acc": 0.23333333333333334,
+        "latent_exact_acc": 0.0,
+        "action_acc": 0.006944444444444444
+      }
+    },
+    "low_contrast_grad": {
+      "provenet_peak": {
+        "capture_rate": 1.0,
+        "mean_final_l1": 0.0,
+        "ori_lock_acc": 1.0,
+        "latent_exact_acc": 1.0,
+        "action_acc": 1.0
+      },
+      "provenet_raw": {
+        "capture_rate": 0.9,
+        "mean_final_l1": 0.35555555555555557,
+        "ori_lock_acc": 0.9444444444444444,
+        "latent_exact_acc": 0.8319444444444445,
+        "action_acc": 0.8375
+      },
+      "vision_cnn": {
+        "capture_rate": 0.0,
+        "mean_final_l1": 3.8277777777777775,
+        "ori_lock_acc": 0.16666666666666666,
+        "latent_exact_acc": 0.0,
+        "action_acc": 0.009722222222222222
+      }
+    },
+    "clutter_distractors": {
+      "provenet_peak": {
+        "capture_rate": 1.0,
+        "mean_final_l1": 0.0,
+        "ori_lock_acc": 1.0,
+        "latent_exact_acc": 1.0,
+        "action_acc": 1.0
+      },
+      "provenet_raw": {
+        "capture_rate": 0.8,
+        "mean_final_l1": 0.4222222222222222,
+        "ori_lock_acc": 0.9333333333333333,
+        "latent_exact_acc": 0.7875,
+        "action_acc": 0.7888888888888889
+      },
+      "vision_cnn": {
+        "capture_rate": 0.0,
+        "mean_final_l1": 3.6777777777777776,
+        "ori_lock_acc": 0.15555555555555553,
+        "latent_exact_acc": 0.0,
+        "action_acc": 0.016666666666666666
+      }
+    },
+    "ood_quad_dark_noise": {
+      "provenet_peak": {
+        "capture_rate": 1.0,
+        "mean_final_l1": 0.0,
+        "ori_lock_acc": 1.0,
+        "latent_exact_acc": 1.0,
+        "action_acc": 1.0
+      },
+      "provenet_raw": {
+        "capture_rate": 0.7333333333333333,
+        "mean_final_l1": 1.2333333333333334,
+        "ori_lock_acc": 0.8222222222222222,
+        "latent_exact_acc": 0.7138888888888889,
+        "action_acc": 0.7416666666666667
+      },
+      "vision_cnn": {
+        "capture_rate": 0.0,
+        "mean_final_l1": 6.566666666666666,
+        "ori_lock_acc": 0.35,
+        "latent_exact_acc": 0.0,
+        "action_acc": 0.009722222222222222
+      }
+    }
+  },
+  "ros2_loopback": {
+    "valid_object_locks": 20,
+    "valid_object_total": 20,
+    "deadman_safe_stops": 10,
+    "deadman_total": 10
+  }
+}

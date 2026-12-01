@@ -36,6 +36,7 @@ Durch die **Single-Top-ROM-Invariante** (nur die oberste Ebene $L_{K-1}$ trägt 
 | **13. 3D-FCC Topologie & `14-Bit` ISA** | [13 — 3D-FCC & 14-Bit](wiki/13_3D_FCC_Topologie_und_14Bit_ISA.md) | Exp. 26 | **`FCCGrid3D` (`12` Nachbarn) + `14-Bit` ISA**; **`45.5 B` 3D-Welle `100 %` (`4^3..8^3`)**; **`428.75 B` 3D Latent `100 %` OOD/`8^3` (`8/8 PROVED`)**; **`0/60` C99-Fehler** |
 | **14. End-to-End 3D Visual Servoing** | [14 — 3D Visual Servoing](wiki/14_3D_FCC_Visual_Servoing.md) | Exp. 27 | **`437.75 B` (`14+12 Bit`, `12/12 PROVED`)**; **`100 %` 3D-Capture (ID, Noise, OOD, `8^3`)** vs. 3D-MLP (`0 %`); **`5328 B` C99** (`0/60` Fehler) |
 | **15. Modulares & Hierarchisches CEGIS** | [15 — Modulares CEGIS](wiki/15_Modulares_CEGIS_Synthese.md) | Exp. 28 | **Unrestringierte Synthese aus Zufall**: **`6.0 B` Motor-Servo (`@g5`, $2^{30}$ `PROVED`, `464 B .text`)**, **`4.5 B`/`7.0 B` 2D/3D-Filter**, **`9.0 B` Gate (`@g74`)** $\to$ **`100 %` 2D/3D Capture** |
+| **16. Real-Pixel Kamera, C99-DLL & ROS2** | [16 — Kamera, C99 & ROS2](wiki/16_Kamera_Frontend_C99_und_ROS2_Bridge.md) | Exp. 29 | **Laptop-Webcam + Real-Pixel**: **`100 %` Capture** (`Blur/Noise/Grad/Clutter/OOD`) vs. CNN (`0–3.3 %`); **`172.8 µs` C99-DLL (`5788 FPS`, `106.2×`, `4384 B` Flash)**; **ROS2 `20/20` + `10/10` Dead-Man** |
 
 Weitere Basis-Dokumente: [SPEC.md](wiki/SPEC.md) · [DECISIONS.md](wiki/DECISIONS.md) · [LAB_LOG.md](wiki/LAB_LOG.md) · [RESEARCH_ROADMAP.md](wiki/RESEARCH_ROADMAP.md)
 
@@ -64,6 +65,7 @@ ProveNet/
 │   ├── 13_3D_FCC_Topologie_und_14Bit_ISA.md
 │   ├── 14_3D_FCC_Visual_Servoing.md
 │   ├── 15_Modulares_CEGIS_Synthese.md
+│   ├── 16_Kamera_Frontend_C99_und_ROS2_Bridge.md
 │   ├── images/                # Publikations-Plots, Kymographen & Duell-GIFs
 │   ├── SPEC.md / DECISIONS.md / LAB_LOG.md / RESEARCH_ROADMAP.md / RESEARCH_LOG.md
 ├── src/
@@ -81,6 +83,9 @@ ProveNet/
 │   ├── prove.py               # Symbolischer AIG-Compiler & 4-Tier-Beweiser (inkl. ROBDD)
 │   ├── cegis.py               # Counterexample-Guided Evolutionary Synthesis (MIS & Multi-ROM)
 │   ├── cegis_modular.py       # Modulares & Hierarchisches CEGIS (Motor, 2D/3D Filter & Gate)
+│   ├── camera_frontend.py     # Real-Pixel Hex-Retina Frontend (Motion/Bright/Color + Benchmark)
+│   ├── realtime_c99.py        # Bare-Metal C99 Live-DLL Engine & Bit-Exaktheits-Prüfung
+│   ├── ros2_bridge.py         # ROS2 Camera -> Twist Bridge mit Dead-Man-Safety
 │   ├── export.py              # Bare-Metal C99 & Verilog-2001 Exporter + GCC Benchmarks
 │   ├── robot_control.py       # Track B: CartPole-Physik, LQR/MLP/RNN & Evolution
 │   ├── vision_tasks.py        # Track A: digits_8x8, topo_reach & NumPy-CNN/MLP-Backprop
@@ -92,11 +97,12 @@ ProveNet/
 │   ├── gui.py                 # Observer-GUI für Ökosystem & Physik-Genome
 │   ├── control_gui.py         # Interaktive Track-B CartPole-Duell-GUI
 │   ├── vision_gui.py          # Interaktive Track-A Vision- & Topologie-Wellen-GUI
-│   └── graph_gui.py           # Interaktive Track-C NP-Graphen-Relaxations-GUI
-├── exports/                   # Generierte C99-, Verilog-2001- & Testbench-Kernels (Exp. 23–28)
-├── tests/                     # Automatisierte Pytest-Suite (24 Testmodule, 94 Tests)
+│   ├── graph_gui.py           # Interaktive Track-C NP-Graphen-Relaxations-GUI
+│   └── webcam_servo_gui.py    # Interaktive Laptop-Webcam Hexapod-Servo Live-GUI
+├── exports/                   # Generierte C99-, Verilog-2001- & Testbench-Kernels (Exp. 23–29)
+├── tests/                     # Automatisierte Pytest-Suite (25 Testmodule, 99 Tests)
 └── experiments/               # Reproduzierbare Evolutions-, Sezier-, Beweis- & Plot-Skripte
-    ├── brains/                # Gespeicherte & geprunte JSON-Gehirne (Exp. 4–28)
+    ├── brains/                # Gespeicherte & geprunte JSON-Gehirne (Exp. 4–29)
     └── genomes/               # Physik-Genome (Exp. 1–3)
 ```
 
@@ -117,6 +123,7 @@ python -m venv --system-site-packages .venv
 .\.venv\Scripts\python.exe src/control_gui.py  # Track B: CartPole (ProveNet 9 B vs. MLP)
 .\.venv\Scripts\python.exe src/vision_gui.py   # Track A: Hex-Pfad-Welle & 8x8 Ziffern
 .\.venv\Scripts\python.exe src/graph_gui.py    # Track C: Max-Cut & MIS SIMD-Relaxation
+.\.venv\Scripts\python.exe src/webcam_servo_gui.py # Exp. 29: Laptop-Webcam + Virtueller Hexapod
 
 # 4. Zentrale Experiment-Suites reproduzieren:
 .\.venv\Scripts\python.exe experiments/prove_champions.py          # Exp. 17: Alle Champion-Beweise
@@ -139,5 +146,7 @@ python -m venv --system-site-packages .venv
 .\.venv\Scripts\python.exe experiments/plot_visual_servo_3d.py      # Exp. 27: 3D-Servo Plot & 3D-Duell-GIF
 .\.venv\Scripts\python.exe experiments/run_cegis_modular.py         # Exp. 28: Modulares & Hierarchisches CEGIS
 .\.venv\Scripts\python.exe experiments/plot_cegis_modular.py        # Exp. 28: CEGIS Auswertungsgrafik
+.\.venv\Scripts\python.exe experiments/run_camera_servo.py          # Exp. 29: Real-Pixel, C99-DLL & ROS2-Bridge
+.\.venv\Scripts\python.exe experiments/plot_camera_servo.py         # Exp. 29: Real-Pixel Plot & Hexapod-GIF
 .\.venv\Scripts\python.exe experiments/generate_wiki_visuals.py     # Wiki-Übersichtsgrafiken
 ```

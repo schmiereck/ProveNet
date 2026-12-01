@@ -886,6 +886,20 @@ Test in [experiments/evolve_hierarchy.py](file:///C:/Users/thomas/Projekte/Prove
   - **C99/Verilog (`exports/cegis_motor_servo.*`):** **`0/100` Bit-Abweichungen**, **`464 B .text`** (`672 B` Flash) vs. `512 B .text` (`752 B` Flash) Hand-Design.
 - Laufzeit: `104.87 s`. Grafik: [exp28_cegis_modular.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp28_cegis_modular.png) · Wiki: [15_Modulares_CEGIS_Synthese.md](file:///C:/Users/thomas/Projekte/ProveNet/wiki/15_Modulares_CEGIS_Synthese.md).
 
+---
+
+## 32. Experiment 29 — Real-Pixel Kamera-Frontend, Bare-Metal C99 Live-DLL, Laptop-Webcam & ROS2-Bridge (`run_camera_servo.py`)
+
+**Motivation:** Umsetzung von Option `1 + 3`: Brücke zwischen echten Pixel-Kameraströmen (`160×120` / `640×480` RGB/BGR/Mono, inkl. lokaler Laptop-Webcam via OpenCV) und dem CEGIS-synthetisierten `2D`-Vision- + `6.0 B`-Motor-Gehirn aus Exp. 28, ausgeführt als kompilierte Bare-Metal C99 Shared Library (`provenet_servo_step`) samt ROS2-Bridge (`sensor_msgs/Image -> geometry_msgs/Twist`) und Dead-Man-Safety.
+
+- **Real-Pixel Benchmark (`160×120` RGB, `30` Closed-Loop Episoden/Regime, `12×12` Hex-Retina):**
+  - `ProveNet CEGIS (Peak-Skeleton)`: `clean_rgb = 100.0 % (L1=0.00)`, `gauss_noise_blur = 100.0 % (0.00)`, `low_contrast_grad = 100.0 % (0.00)`, `clutter_distractors = 100.0 % (0.00)`, `ood_quad_dark_noise = 100.0 % (0.00)`.
+  - `ProveNet CEGIS (Raw-Threshold)`: `60.0 %`, `63.3 %`, `90.0 %`, `80.0 %`, `73.3 %`.
+  - `VisionServoCNN` (`10.484` Params = `41.936 B`): `clean_rgb = 3.3 % (L1=2.62)`, `gauss_noise_blur = 3.3 % (3.41)`, `0.0 %` in allen weiteren Regimes (`L1 = 3.68–6.57`).
+- **Bare-Metal C99 Live-DLL (`exports/hexapod_visual_servo_rt.c`):** **`0/64` Bit-Abweichungen**, **`172.8 µs/Frame`** (**`5.788 FPS`**) vs. `18.343,9 µs` NumPy (**`106.2×` Speedup**), **`4.384 B` Flash** (`.text = 1.808 B`, `.rodata = 2.576 B`).
+- **ROS2 Offline-Loopback & Interaktive Webcam-GUI:** `ValidLocks = 20/20`, `DeadManStops = 10/10` (`Twist = 0.0`); Laptop-Webcam via `cv2.CAP_DSHOW` (`480×640×3`) + virtueller 6-Bein Hexapod unter `src/webcam_servo_gui.py`.
+- Laufzeit: `26.94 s`. Grafik & Demo-GIF: [exp29_camera_servo.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp29_camera_servo.png) · [exp29_camera_servo_demo.gif](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp29_camera_servo_demo.gif) · Wiki: [16_Kamera_Frontend_C99_und_ROS2_Bridge.md](file:///C:/Users/thomas/Projekte/ProveNet/wiki/16_Kamera_Frontend_C99_und_ROS2_Bridge.md).
+
 
 
 

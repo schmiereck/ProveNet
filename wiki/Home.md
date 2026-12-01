@@ -37,6 +37,7 @@ flowchart LR
 | **13** | [3D-FCC Topologie (`12` Nachbarn) & `14-Bit` ISA](13_3D_FCC_Topologie_und_14Bit_ISA.md) | Exp. 26 | **`FCCGrid3D` + `14-Bit` ISA**; **`45.5 B` 3D-Welle (`100 %` `4^3..8^3`)**; **`428.75 B` 3D Latent `100 %` OOD/`8^3` (`8/8 PROVED`)** vs. 3D-MLP (`1.9 %`); **`0/60` C99-Fehler** |
 | **14** | [3D-FCC Visual Servoing (3D-Kamera $\to$ 4-Achs Motor)](14_3D_FCC_Visual_Servoing.md) | Exp. 27 | **`437.75 B` Hybrid (`14+12 Bit`, `12/12 PROVED`)**; **`100 %` 3D-Capture (`ID, Noise-4, OOD-Oktanten, 8^3`)** vs. 3D-MLP (`0 %`); **`5328 B` C99** (`0/60` Fehler) |
 | **15** | [Modulares & Hierarchisches CEGIS (Motor, Filter & Gate)](15_Modulares_CEGIS_Synthese.md) | Exp. 28 | **Unrestringierte Synthese aus Zufall**: **`6.0 B` Motor-Servo (`@g5`, $2^{30}$ `PROVED`, `464 B .text`)**, **`4.5 B`/`7.0 B` 2D/3D-Filter**, **`9.0 B` Gate (`@g74`)** $\to$ **`100 %` 2D & 3D Capture** (`5/5` + `8/8` `PROVED`) |
+| **16** | [Real-Pixel Kamera-Frontend, C99 Live-DLL & ROS2-Bridge](16_Kamera_Frontend_C99_und_ROS2_Bridge.md) | Exp. 29 | **Laptop-Webcam + Real-Pixel**: **`100 %` Capture** über alle `5` Stör-Regimes (`Blur, Noise, Gradient, Clutter, OOD Dark`) vs. CNN (`0–3.3 %`); **`172.8 µs` C99-DLL (`5788 FPS`, `106.2×`, `4384 B` Flash, `0/64` Fehler)**; **`20/20` ROS2 + `10/10` Dead-Man** |
 
 ---
 
@@ -46,4 +47,4 @@ flowchart LR
 - [DECISIONS.md](DECISIONS.md) — Verbindliche Implementierungsentscheidungen & Randfälle
 - [LAB_LOG.md](LAB_LOG.md) — Frühe Labor-Messreihen, horizontale Übernahme & CPU/RAM-Skalierungsbenchmark
 - [RESEARCH_ROADMAP.md](RESEARCH_ROADMAP.md) — Entflechtung der Forschungsrichtungen (Zell-Gehirn, Universen-Suche, Ökosystem)
-- [RESEARCH_LOG.md](RESEARCH_LOG.md) — Vollständiges, reproduzierbares Forschungs-Logbuch (**Experimente 1–28**)
+- [RESEARCH_LOG.md](RESEARCH_LOG.md) — Vollständiges, reproduzierbares Forschungs-Logbuch (**Experimente 1–29**)
