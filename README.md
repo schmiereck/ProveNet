@@ -34,6 +34,7 @@ Durch die **Single-Top-ROM-Invariante** (nur die oberste Ebene $L_{K-1}$ trägt 
 | **11. Track D: MDL-Kompression & Latent Space** | [11 — Kompression & Latent](wiki/11_Track_D_Kompression_und_Latent_Space.md) | Exp. 24 | **`7.5 B` ARX = `67.0×` MDL** (`> LZMA`); **`133.5 B` `L2_mod` Kamera-Latent `100 %` OOD / `99 %` `12×12`** vs. CNN (`0 %`), **`PROVED`** |
 | **12. End-to-End Visual Servoing (2D)** | [12 — Visual Servoing](wiki/12_End_to_End_Visual_Servoing.md) | Exp. 25 | **`142.5 B` ROM (`9/9 PROVED`, inkl. Lyapunov)**; **`100 %` Capture (ID, Noise, OOD, `12×12`)** vs. CNN/MLP (`0–2 %`); **`2960 B` C99** (`0/100` Fehler) |
 | **13. 3D-FCC Topologie & `14-Bit` ISA** | [13 — 3D-FCC & 14-Bit](wiki/13_3D_FCC_Topologie_und_14Bit_ISA.md) | Exp. 26 | **`FCCGrid3D` (`12` Nachbarn) + `14-Bit` ISA**; **`45.5 B` 3D-Welle `100 %` (`4^3..8^3`)**; **`428.75 B` 3D Latent `100 %` OOD/`8^3` (`8/8 PROVED`)**; **`0/60` C99-Fehler** |
+| **14. End-to-End 3D Visual Servoing** | [14 — 3D Visual Servoing](wiki/14_3D_FCC_Visual_Servoing.md) | Exp. 27 | **`437.75 B` (`14+12 Bit`, `12/12 PROVED`)**; **`100 %` 3D-Capture (ID, Noise, OOD, `8^3`)** vs. 3D-MLP (`0 %`); **`5328 B` C99** (`0/60` Fehler) |
 
 Weitere Basis-Dokumente: [SPEC.md](wiki/SPEC.md) · [DECISIONS.md](wiki/DECISIONS.md) · [LAB_LOG.md](wiki/LAB_LOG.md) · [RESEARCH_ROADMAP.md](wiki/RESEARCH_ROADMAP.md)
 
@@ -60,6 +61,7 @@ ProveNet/
 │   ├── 11_Track_D_Kompression_und_Latent_Space.md
 │   ├── 12_End_to_End_Visual_Servoing.md
 │   ├── 13_3D_FCC_Topologie_und_14Bit_ISA.md
+│   ├── 14_3D_FCC_Visual_Servoing.md
 │   ├── images/                # Publikations-Plots, Kymographen & Duell-GIFs
 │   ├── SPEC.md / DECISIONS.md / LAB_LOG.md / RESEARCH_ROADMAP.md / RESEARCH_LOG.md
 ├── src/
@@ -83,14 +85,15 @@ ProveNet/
 │   ├── compression_tasks.py   # Track D: MDL-Kompression & Visueller Kamera-Latent-Encoder
 │   ├── visual_servo.py        # End-to-End 2D Visual Servoing (Kamera -> Latent -> Motor)
 │   ├── fcc_tasks.py           # 3D-FCC Topologie (12 Nachbarn), 14-Bit ISA & 3D Latent Encoder
+│   ├── visual_servo_3d.py     # End-to-End 3D Visual Servoing (3D Voxel -> Latent -> 4-Achs Motor)
 │   ├── gui.py                 # Observer-GUI für Ökosystem & Physik-Genome
 │   ├── control_gui.py         # Interaktive Track-B CartPole-Duell-GUI
 │   ├── vision_gui.py          # Interaktive Track-A Vision- & Topologie-Wellen-GUI
 │   └── graph_gui.py           # Interaktive Track-C NP-Graphen-Relaxations-GUI
 ├── exports/                   # Generierte C99-, Verilog-2001- & Testbench-Kernels (Exp. 23)
-├── tests/                     # Automatisierte Pytest-Suite (20 Testmodule, 79 Tests)
+├── tests/                     # Automatisierte Pytest-Suite (23 Testmodule, 90 Tests)
 └── experiments/               # Reproduzierbare Evolutions-, Sezier-, Beweis- & Plot-Skripte
-    ├── brains/                # Gespeicherte & geprunte JSON-Gehirne (Exp. 4–24)
+    ├── brains/                # Gespeicherte & geprunte JSON-Gehirne (Exp. 4–27)
     └── genomes/               # Physik-Genome (Exp. 1–3)
 ```
 
@@ -129,5 +132,7 @@ python -m venv --system-site-packages .venv
 .\.venv\Scripts\python.exe experiments/plot_visual_servo.py         # Exp. 25: Visual-Servo Plot & Duell-GIF
 .\.venv\Scripts\python.exe experiments/run_fcc3d.py                 # Exp. 26: 3D-FCC Topologie & 14-Bit ISA
 .\.venv\Scripts\python.exe experiments/plot_fcc3d.py                # Exp. 26: 3D-FCC Plot & 3D-Wellen-GIF
+.\.venv\Scripts\python.exe experiments/run_visual_servo_3d.py       # Exp. 27: 3D-FCC End-to-End Visual Servoing
+.\.venv\Scripts\python.exe experiments/plot_visual_servo_3d.py      # Exp. 27: 3D-Servo Plot & 3D-Duell-GIF
 .\.venv\Scripts\python.exe experiments/generate_wiki_visuals.py     # Wiki-Übersichtsgrafiken
 ```

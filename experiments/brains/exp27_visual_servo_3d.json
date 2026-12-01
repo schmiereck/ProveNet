@@ -1,0 +1,236 @@
+{
+  "provenet_3d": {
+    "vision_words_14bit": 245,
+    "vision_bytes_14bit": 428.75,
+    "motor_words_12bit": 6,
+    "motor_bytes_12bit": 9.0,
+    "total_rom_bytes": 437.75,
+    "regimes": {
+      "id_clean_6": {
+        "capture_rate": 1.0,
+        "mean_final_l1": 0.0,
+        "ori_lock_acc": 1.0,
+        "action_acc": 1.0,
+        "latent_exact_acc": 1.0
+      },
+      "id_noisy4_6": {
+        "capture_rate": 1.0,
+        "mean_final_l1": 0.0,
+        "ori_lock_acc": 1.0,
+        "action_acc": 1.0,
+        "latent_exact_acc": 1.0
+      },
+      "ood_octants_6": {
+        "capture_rate": 1.0,
+        "mean_final_l1": 0.0,
+        "ori_lock_acc": 1.0,
+        "action_acc": 1.0,
+        "latent_exact_acc": 1.0
+      },
+      "zs_8x8x8": {
+        "capture_rate": 1.0,
+        "mean_final_l1": 0.0,
+        "ori_lock_acc": 1.0,
+        "action_acc": 1.0,
+        "latent_exact_acc": 1.0
+      }
+    }
+  },
+  "mlp_3d": {
+    "num_params": 12012,
+    "size_bytes": 48048,
+    "final_train_loss": 0.07408608262358903,
+    "regimes": {
+      "id_clean_6": {
+        "capture_rate": 0.08,
+        "mean_final_l1": 1.0366666666666666,
+        "ori_lock_acc": 0.41333333333333333,
+        "action_acc": 0.2041666666666667
+      },
+      "id_noisy4_6": {
+        "capture_rate": 0.0,
+        "mean_final_l1": 1.5666666666666667,
+        "ori_lock_acc": 0.14333333333333334,
+        "action_acc": 0.06916666666666667
+      },
+      "ood_octants_6": {
+        "capture_rate": 0.0,
+        "mean_final_l1": 2.4366666666666665,
+        "ori_lock_acc": 0.15333333333333332,
+        "action_acc": 0.034999999999999996
+      },
+      "zs_8x8x8": {
+        "capture_rate": 0.0,
+        "mean_final_l1": 2.546666666666667,
+        "ori_lock_acc": 0.26666666666666666,
+        "action_acc": 0.03937500000000001
+      }
+    }
+  },
+  "formal_proof": {
+    "vision_3d": {
+      "thm1_noise_rejection": {
+        "status": "PROVED",
+        "tier": "tier1_aig_const",
+        "vars": 0,
+        "gates": 0,
+        "time_sec": 0.0
+      },
+      "thm2_classes": {
+        "Axis_XY+": {
+          "status": "PROVED",
+          "tier": "tier1_aig_const",
+          "vars": 0,
+          "gates": 0,
+          "time_sec": 0.0
+        },
+        "Axis_XY-": {
+          "status": "PROVED",
+          "tier": "tier1_aig_const",
+          "vars": 0,
+          "gates": 0,
+          "time_sec": 0.0
+        },
+        "Axis_XZ+": {
+          "status": "PROVED",
+          "tier": "tier1_aig_const",
+          "vars": 0,
+          "gates": 0,
+          "time_sec": 0.0
+        },
+        "Axis_XZ-": {
+          "status": "PROVED",
+          "tier": "tier1_aig_const",
+          "vars": 0,
+          "gates": 0,
+          "time_sec": 0.0
+        },
+        "Axis_YZ+": {
+          "status": "PROVED",
+          "tier": "tier1_aig_const",
+          "vars": 0,
+          "gates": 0,
+          "time_sec": 0.0
+        },
+        "Axis_YZ-": {
+          "status": "PROVED",
+          "tier": "tier1_aig_const",
+          "vars": 0,
+          "gates": 0,
+          "time_sec": 0.0
+        },
+        "FCC_Cluster13": {
+          "status": "PROVED",
+          "tier": "tier1_aig_const",
+          "vars": 0,
+          "gates": 0,
+          "time_sec": 0.0
+        }
+      },
+      "all_proved": true
+    },
+    "motor_4axis": {
+      "thm2_gt_pos1": {
+        "status": "PROVED",
+        "tier": "tier2_5_robdd",
+        "vars": 32,
+        "gates": 97,
+        "time_sec": 0.0032
+      },
+      "thm3_lt_neg1": {
+        "status": "PROVED",
+        "tier": "tier2_5_robdd",
+        "vars": 32,
+        "gates": 97,
+        "time_sec": 0.0052
+      },
+      "thm4_eq_zero": {
+        "status": "PROVED",
+        "tier": "tier1_aig_const",
+        "vars": 0,
+        "gates": 0,
+        "time_sec": 0.0
+      },
+      "thm5_lyapunov_contraction": {
+        "status": "PROVED",
+        "tier": "tier2_bitparallel",
+        "vars": 8,
+        "gates": 434,
+        "time_sec": 0.0023
+      }
+    },
+    "proved_count": 12,
+    "all_proved": true
+  },
+  "hardware_export": {
+    "vision_hw": {
+      "isa_bits": 14,
+      "num_layers": 2,
+      "num_cells": 108,
+      "coupling_mode": "modulative",
+      "is_heterogeneous": false,
+      "num_mods": 2,
+      "mod_len": 128,
+      "active_words": 245,
+      "rom_bits_active": 3430,
+      "rom_bytes_active": 428.75,
+      "flip_flops": 5292,
+      "active_opcodes": [
+        "AND",
+        "OR",
+        "XOR",
+        "ADD",
+        "SHR",
+        "COND_NZ",
+        "SELECT"
+      ],
+      "uses_multiplier": false,
+      "uses_fpu": false,
+      "est_lut4_total": 56592
+    },
+    "motor_hw": {
+      "isa_bits": 12,
+      "num_layers": 1,
+      "num_cells": 8,
+      "coupling_mode": "opcode",
+      "is_heterogeneous": false,
+      "num_mods": 1,
+      "mod_len": 8,
+      "active_words": 6,
+      "rom_bits_active": 72,
+      "rom_bytes_active": 9.0,
+      "flip_flops": 160,
+      "active_opcodes": [
+        "OR",
+        "XOR",
+        "SHR",
+        "COND_LT",
+        "SELECT"
+      ],
+      "uses_multiplier": false,
+      "uses_fpu": false,
+      "est_lut4_total": 1568
+    },
+    "motor_c99": {
+      "mismatches": 0,
+      "vectors_checked": 48,
+      "ns_per_step": 687.104,
+      "text_bytes": 480,
+      "rodata_bytes": 240,
+      "data_bytes": 0,
+      "bss_bytes": 0,
+      "flash_total_bytes": 720
+    },
+    "e2e_c99": {
+      "mismatches": 0,
+      "frames_checked": 60,
+      "us_per_frame": 419.028,
+      "text_bytes": 1408,
+      "rodata_bytes": 3920,
+      "data_bytes": 0,
+      "bss_bytes": 0,
+      "flash_total_bytes": 5328
+    }
+  },
+  "elapsed_sec": 67.51
+}

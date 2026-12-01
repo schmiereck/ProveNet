@@ -851,6 +851,19 @@ Test in [experiments/evolve_hierarchy.py](file:///C:/Users/thomas/Projekte/Prove
 - **Bare-Metal `14-Bit` C99 (`exports/fcc3d_latent_cert.*`):** **`0/60` Bit-Abweichungen** (`gcc -Werror`), `4688 B` Flash (`-Os`), `415.1 µs/Frame`.
 - Laufzeit: `22.11 s`. Grafik & GIF: [exp26_fcc3d_benchmark.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp26_fcc3d_benchmark.png) · [exp26_fcc3d_wave_demo.gif](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp26_fcc3d_wave_demo.gif) · Wiki: [13_3D_FCC_Topologie_und_14Bit_ISA.md](file:///C:/Users/thomas/Projekte/ProveNet/wiki/13_3D_FCC_Topologie_und_14Bit_ISA.md).
 
+---
+
+## 30. Experiment 27 — Rückkehr zu Option 1 in 3D-FCC: End-to-End 3D Visual-Servoing (`run_visual_servo_3d.py`)
+
+**Motivation:** Kombination aus Option 1 (Closed-Loop Robotik-Servo) und 3D-FCC/`14-Bit` (Exp. 26): Eine 3D-Voxelkamera speist den zertifizierten `14-Bit` 3D-Latent-Encoder (`428.75 B`), der direkt den 4-fach gekachelten `12-Bit` `9.0 B` Motor-Servo (`u_x, u_y, u_z, u_ori`) aus Exp. 25 ansteuert.
+
+- **Closed-Loop Benchmark (`50` Episoden/Regime, Train clean `6^3` Oktanten `(0,3,5,6)`):**
+  - **`ProveNet 3D E2E` (`251W = 437.75 B`):** `id_clean_6 = 1.000 (L1=0.00)`, `id_noisy4_6 = 1.000 (L1=0.00)`, **`ood_octants_6 = 1.000 (L1=0.00)`**, **`zs_8x8x8 = 1.000 (L1=0.00)`**.
+  - **`VisionServo3DMLP` (`48.048 B`):** `id_clean_6 = 0.080 (L1=1.04)`, `id_noisy4_6 = 0.000 (1.57)`, `ood_octants_6 = 0.000 (2.44)`, `zs_8x8x8 = 0.000 (2.55)`.
+- **Formale Verifikation (`12/12 PROVED`):** `8/8` 3D-FCC Latent (`tier1_aig_const`) + `4/4` Motor-Servo & Lyapunov (`tier2_5_robdd` `0.0052 s` / `tier2_bitparallel` `0.0023 s`).
+- **Kombiniertes `14+12 Bit` Bare-Metal C99 (`fcc3d_latent_cert.c + visual_servo_3d_motor.c`):** **`5328 B` Flash**, **`419.0 µs/3D-Frame`**, **`0/60` Bit-Abweichungen** (`gcc -Werror`).
+- Laufzeit: `67.51 s`. Grafik & GIF: [exp27_visual_servo_3d_benchmark.png](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp27_visual_servo_3d_benchmark.png) · [exp27_visual_servo_3d_duel.gif](file:///C:/Users/thomas/Projekte/ProveNet/wiki/images/exp27_visual_servo_3d_duel.gif) · Wiki: [14_3D_FCC_Visual_Servoing.md](file:///C:/Users/thomas/Projekte/ProveNet/wiki/14_3D_FCC_Visual_Servoing.md).
+
 
 
 
