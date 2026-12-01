@@ -22,7 +22,7 @@ from src.raspclaws_client import (
     CMD_TURN_STOP,
     RaspClaws,
 )
-from src.room_map import RoomMap, ShapeColorLatentEncoder, capture_360_room_scan
+from src.room_map import RoomMap, ShapeColorLatentEncoder, capture_360_room_scan, estimate_yaw_step_deg
 from src.topology import HexGrid2D
 from tests.test_raspclaws_client import _MockRaspClawsServer
 from tests.test_room_map import _make_object_frame, _make_pano_view
@@ -223,3 +223,126 @@ def test_capture_360_room_scan_keeps_legs_stiff_between_sectors_and_relocalizes(
             assert err_h < 5.0
     finally:
         srv.close()
+
+
+def test_visual_yaw_phase_correlate_and_360_scan_stops_at_target_angle() -> None:
+    """Visuelles Yaw-Feedback via Phasenkorrelation stoppt jeden Sektor präzise bei ~90° und reagiert auf Stop-Signal."""
+    rng = np.random.default_rng(19)
+    hfov = 58.0
+    view_w = 160
+    px_per_deg = float(view_w) / hfov
+    pano_w = int(round(360.0 * px_per_deg))
+    pano_h = 120
+    # Texturierter 360°-Streifen für eindeutige Phasenkorrelation
+    pano = rng.integers(30, 220, size=(pano_h, pano_w, 3), dtype=np.uint8)
+    pano = cv2.GaussianBlur(pano, (7, 7), 1.4)
+    cv2.rectangle(pano, (90, 20), (140, 100), (20, 20, 230), -1)
+    cv2.circle(pano, (310, 60), 28, (230, 40, 20), -1)
+    cv2.rectangle(pano, (540, 30), (600, 95), (25, 220, 40), -1)
+
+    def _render_yaw(yaw_deg: float) -> np.ndarray:
+        x0 = int(round((yaw_deg % 360.0) * px_per_deg)) % pano_w
+        if x0 + view_w <= pano_w:
+            return pano[:, x0 : x0 + view_w].copy()
+        part1 = pano[:, x0:]
+        part2 = pano[:, : view_w - part1.shape[1]]
+        return np.concatenate([part1, part2], axis=1)
+
+    # 1) Direktprüfung estimate_yaw_step_deg bei exakter +15°-Drehung
+    f0 = _render_yaw(10.0)
+    f1 = _render_yaw(25.0)
+    dyaw, resp = estimate_yaw_step_deg(f0, f1, hfov_deg=hfov)
+    assert resp > 0.35
+    assert abs(dyaw - 15.0) <= 2.5
+
+    # 2) Mock-Roboter dreht pro capture_bgr während right() um +18° weiter -> stoppt bei ~90° deutlich vor turn_sec=6.0!
+    class _RotatingYawRobot:
+        def __init__(self) -> None:
+            self._awake = False
+            self.head_pan_steps = 0
+            self.yaw_deg = 0.0
+            self.turning = False
+            self.cmds: list[str] = []
+
+        def is_connected(self) -> bool:
+            return True
+
+        def wakeup(self, wait_timeout: float = 1.5) -> str:
+            self._awake = True
+            self.cmds.append("servo_wakeup")
+            return "servoWakeup"
+
+        def standby(self, wait_timeout: float = 1.2, retries: int = 3) -> str:
+            self._awake = False
+            self.cmds.append("servo_standby")
+            return "servoStandby"
+
+        def look_left(self) -> None:
+            self.head_pan_steps -= 1
+
+        def look_right(self) -> None:
+            self.head_pan_steps += 1
+
+        def right(self) -> None:
+            self.turning = True
+            self.cmds.append("right")
+
+        def stop_turn(self) -> None:
+            self.turning = False
+            self.cmds.append("TS")
+
+        def capture_bgr(self, timeout_ms: int = 600) -> np.ndarray:
+            if self.turning:
+                self.yaw_deg += 9.0
+            return _render_yaw(self.yaw_deg + self.head_pan_steps * 7.0)
+
+    r_yaw = _RotatingYawRobot()
+    progress_msgs: list[str] = []
+    angles = capture_360_room_scan(
+        r_yaw,
+        n_sectors=4,
+        turn_sec=6.0,
+        wakeup_settle_sec=0.0,
+        stop_settle_sec=0.0,
+        head_pans=(0,),
+        step_delay_sec=0.01,
+        sector_turn_deg=90.0,
+        standby_after=True,
+        use_visual_yaw=True,
+        hfov_deg=hfov,
+        max_sector_turn_sec=10.0,
+        flow_sample_sec=0.01,
+        progress_cb=progress_msgs.append,
+    )
+    assert len(angles) == 4
+    assert r_yaw.cmds.count("right") == 3
+    assert r_yaw.cmds.count("TS") == 3
+    assert r_yaw.cmds[-1] == "servo_standby"
+    # Jede Drehung liefert ~90° (mit Fensterdämpfung <= 1 Schritt Überlauf) -> ~270..297° statt nur 30°!
+    assert 250.0 <= r_yaw.yaw_deg <= 305.0
+    assert any("90°" in m for m in progress_msgs)
+
+    # 3) Sofortiger Abbruch über stop_check (z. B. NOT-AUS)
+    r_abort = _RotatingYawRobot()
+    abort_flag = [False]
+
+    def _progress_abort(msg: str) -> None:
+        if "Sektor 1/4" in msg:
+            abort_flag[0] = True
+
+    _ = capture_360_room_scan(
+        r_abort,
+        n_sectors=4,
+        turn_sec=6.0,
+        wakeup_settle_sec=0.0,
+        stop_settle_sec=0.0,
+        head_pans=(0,),
+        step_delay_sec=0.01,
+        flow_sample_sec=0.01,
+        standby_after=True,
+        progress_cb=_progress_abort,
+        stop_check=lambda: abort_flag[0],
+    )
+    assert r_abort.cmds.count("right") == 1
+    assert "TS" in r_abort.cmds
+    assert r_abort.cmds[-1] == "servo_standby"

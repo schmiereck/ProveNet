@@ -265,6 +265,7 @@ class WebcamServoApp:
         self._last_loc: LocalizationResult | None = None
         self._map_file = ROOT / "experiments" / "brains" / "room_map.json"
         self._last_rc_target_fill = 0.25
+        self._scan_abort = False
 
         if not self.demo_sim and not raspclaws_host:
             cap = cv2.VideoCapture(int(camera_index), cv2.CAP_DSHOW)
@@ -636,15 +637,24 @@ class WebcamServoApp:
             f"Auto-Erkannt: {len(found)} | Obj={len(self.room_map.landmarks)} Kls={len(self.room_map.class_memory.classes)} Orte={len(self.room_map.places)}"
         )
 
+    def _on_scan_progress(self, msg: str) -> None:
+        self.map_status_var.set(msg)
+        self.root.update()
+
     def _gather_scan_angles(self) -> tuple[dict[int, np.ndarray], bool]:
         """Liefert 360°-Körper+Kopf-Winkel (wenn ARMED+Körper drehen aktiv), sonst sicheren reinen Kopfscan."""
         if self._rc_robot is not None and self._rc_robot.is_connected():
             if self.armed_var.get() and self.body_turn_var.get():
+                self._scan_abort = False
                 angles = capture_360_room_scan(
                     self._rc_robot,
                     n_sectors=4,
-                    turn_sec=float(self.turn_sec_var.get()),
+                    turn_sec=max(8.0, float(self.turn_sec_var.get()) * 4.5),
+                    use_visual_yaw=True,
+                    max_sector_turn_sec=22.0,
                     standby_after=True,
+                    progress_cb=self._on_scan_progress,
+                    stop_check=lambda: self._scan_abort,
                 )
                 return angles, True
             pan_frames = capture_head_panorama(self._rc_robot, pan_steps_seq=(-6, -3, 0, 3, 6), step_delay_sec=0.14)
@@ -724,6 +734,7 @@ class WebcamServoApp:
         self.map_status_var.set(f"Geladen: {len(self.room_map.landmarks)} Obj, {len(self.room_map.places)} Orte")
 
     def _rc_legs_off(self) -> None:
+        self._scan_abort = True
         self.body_turn_var.set(False)
         self.align_body_var.set(False)
         self.approach_var.set(False)
@@ -740,6 +751,7 @@ class WebcamServoApp:
             self.rc_status_var.set("Nicht mit RaspClaws verbunden")
 
     def _rc_emergency_stop(self) -> None:
+        self._scan_abort = True
         self.armed_var.set(False)
         self.search_var.set(False)
         self.body_turn_var.set(False)

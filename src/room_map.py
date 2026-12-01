@@ -7,7 +7,7 @@ import json
 import math
 from pathlib import Path
 import time
-from typing import Any, Protocol, Sequence
+from typing import Any, Callable, Protocol, Sequence
 
 import cv2
 import numpy as np
@@ -1134,6 +1134,25 @@ def capture_head_panorama(
     return frames
 
 
+def estimate_yaw_step_deg(
+    prev_bgr: np.ndarray,
+    cur_bgr: np.ndarray,
+    hfov_deg: float = 58.0,
+) -> tuple[float, float]:
+    """Schätzt horizontale Rechtsdrehung (`+deg`) zweier Kamerabilder via OpenCV-Phasenkorrelation."""
+    w_px, h_px = 160, 120
+    p0 = cv2.cvtColor(prev_bgr, cv2.COLOR_BGR2GRAY) if prev_bgr.ndim == 3 else prev_bgr
+    p1 = cv2.cvtColor(cur_bgr, cv2.COLOR_BGR2GRAY) if cur_bgr.ndim == 3 else cur_bgr
+    g0 = cv2.resize(p0, (w_px, h_px), interpolation=cv2.INTER_AREA).astype(np.float32)
+    g1 = cv2.resize(p1, (w_px, h_px), interpolation=cv2.INTER_AREA).astype(np.float32)
+    if float(np.std(g0)) < 1.0 or float(np.std(g1)) < 1.0:
+        return 0.0, 0.0
+    win = cv2.createHanningWindow((w_px, h_px), cv2.CV_32F)
+    (dx, _dy), resp = cv2.phaseCorrelate(g0 * win, g1 * win)
+    dyaw_deg = float((-dx / float(w_px)) * float(hfov_deg))
+    return dyaw_deg, float(resp)
+
+
 def capture_360_room_scan(
     robot: Any,
     n_sectors: int = 4,
@@ -1145,8 +1164,14 @@ def capture_360_room_scan(
     step_delay_sec: float = 0.14,
     sector_turn_deg: float = 90.0,
     standby_after: bool = True,
+    use_visual_yaw: bool = True,
+    hfov_deg: float = 58.0,
+    max_sector_turn_sec: float | None = None,
+    flow_sample_sec: float = 0.12,
+    progress_cb: Callable[[str], None] | None = None,
+    stop_check: Callable[[], bool] | None = None,
 ) -> dict[int, np.ndarray]:
-    """Führt einen vollständigen 360°-Körper+Kopf-Raumscan aus (Beine bleiben zwischen Drehungen steif)."""
+    """Führt einen vollständigen 360°-Körper+Kopf-Raumscan aus (visuelles Yaw-Feedback + steife Beine)."""
     angle_frames: dict[int, np.ndarray] = {}
     if robot is None or not robot.is_connected():
         return angle_frames
@@ -1157,22 +1182,75 @@ def capture_360_room_scan(
             time.sleep(float(wakeup_settle_sec))
 
     sectors = max(1, int(n_sectors))
+    eff_turn_sec = max(0.05, float(turn_sec))
+    eff_max_turn_sec = max(18.0, eff_turn_sec * 6.0) if max_sector_turn_sec is None else max(eff_turn_sec, float(max_sector_turn_sec))
+    sample_dt = max(0.03, float(flow_sample_sec))
+    cum_yaw_deg = 0.0
+
     for k in range(sectors):
+        if stop_check is not None and stop_check():
+            break
         for target_pan in head_pans:
+            if stop_check is not None and stop_check():
+                break
             _move_head_pan_to(robot, int(target_pan))
             time.sleep(max(0.04, float(step_delay_sec)))
             fr = robot.capture_bgr(timeout_ms=600)
             if fr is not None:
-                ang = int(round(wrap_angle_deg(k * float(sector_turn_deg) + int(target_pan) * float(pan_deg_per_step))))
+                ang = int(round(wrap_angle_deg(cum_yaw_deg + int(target_pan) * float(pan_deg_per_step))))
                 angle_frames[ang] = fr
         _move_head_pan_to(robot, 0)
+        if stop_check is not None and stop_check():
+            break
 
         if k + 1 < sectors:
+            # Warten bis SmoothCam-Zentrierung fertig ist, dann sauberen Start-Frame holen
+            time.sleep(0.12)
+            prev_fr = robot.capture_bgr(timeout_ms=400) if use_visual_yaw else None
             robot.right()
-            time.sleep(max(0.05, float(turn_sec)))
+            t0 = time.monotonic()
+            turned_deg = 0.0
+            visual_hits = 0
+            aborted = False
+
+            while True:
+                if stop_check is not None and stop_check():
+                    aborted = True
+                    break
+                elapsed = time.monotonic() - t0
+                rem_fallback = eff_turn_sec - elapsed
+                sleep_dt = min(sample_dt, max(0.01, rem_fallback)) if (not use_visual_yaw or visual_hits == 0) else sample_dt
+                time.sleep(sleep_dt)
+                elapsed = time.monotonic() - t0
+
+                if use_visual_yaw:
+                    cur_fr = robot.capture_bgr(timeout_ms=250)
+                    if prev_fr is not None and cur_fr is not None:
+                        dyaw, resp = estimate_yaw_step_deg(prev_fr, cur_fr, hfov_deg=hfov_deg)
+                        if resp >= 0.12 and 0.15 < dyaw <= 25.0:
+                            turned_deg += dyaw
+                            visual_hits += 1
+                    if cur_fr is not None:
+                        prev_fr = cur_fr
+
+                if progress_cb is not None:
+                    progress_cb(
+                        f"360°-Scan: Sektor {k + 1}/{sectors} | {turned_deg:.0f}°/{float(sector_turn_deg):.0f}° ({elapsed:.1f}s)"
+                    )
+
+                if use_visual_yaw and visual_hits >= 3 and turned_deg >= float(sector_turn_deg):
+                    break
+                if (not use_visual_yaw or visual_hits == 0) and elapsed >= eff_turn_sec:
+                    break
+                if elapsed >= eff_max_turn_sec:
+                    break
+
             robot.stop_turn()
             if stop_settle_sec > 0.0:
                 time.sleep(float(stop_settle_sec))
+            cum_yaw_deg += turned_deg if (use_visual_yaw and visual_hits >= 3) else float(sector_turn_deg)
+            if aborted:
+                break
 
     if standby_after:
         if stop_settle_sec > 0.0:

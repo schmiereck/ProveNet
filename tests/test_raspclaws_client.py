@@ -596,7 +596,7 @@ def test_raspclaws_approach_steers_with_forward_arcs_and_hard_align() -> None:
             ) as ctrl,
         ):
             _ = ctrl.step_from_frame(bgr_c)
-            time.sleep(0.06)
+            time.sleep(0.075)
             st_walk = ctrl.step_from_frame(bgr_c)
             assert st_walk["state"] == "APPROACH_WALK"
             assert st_walk["approach_gait"] == "forward"
