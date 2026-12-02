@@ -1,0 +1,1173 @@
+{
+  "experiment": 39,
+  "task": "NetResearch x ProveNet K2.1 (K2.0 free-code tree/ROBDD synthesis)",
+  "datasets": {
+    "b16": {
+      "path": "C:\\Users\\thomas\\Projekte\\NetResearch\\results\\provenet\\k2_k20_b16_tuples.csv",
+      "total_rows": 288000,
+      "unique_codes": 1792,
+      "lut_ceiling_overall": 0.9402152777777778,
+      "lut_ceiling_side0": 0.9401455209428429,
+      "lut_ceiling_side1": 0.9418544653316226
+    },
+    "b8": {
+      "path": "C:\\Users\\thomas\\Projekte\\NetResearch\\results\\provenet\\k2_k20_b8_tuples.csv",
+      "total_rows": 288000,
+      "unique_codes": 137,
+      "lut_ceiling_overall": 0.91815625,
+      "lut_ceiling_side0": 0.9053353068112654,
+      "lut_ceiling_side1": 0.9317230992357896
+    }
+  },
+  "models": {
+    "k2_T_tiny_b16": {
+      "n_bits": 16,
+      "max_nodes": 16,
+      "synthesis": {
+        "criterion": "misclass_greedy",
+        "correct_train": 266379,
+        "total_train": 288000,
+        "train_acc": 0.9249270833333333,
+        "internal_nodes": 16,
+        "leaves": 17,
+        "depth": 6,
+        "support_bits": [
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          7,
+          9,
+          11,
+          12,
+          13,
+          14
+        ],
+        "robdd_nodes": 94,
+        "tree_rom_bytes": 49,
+        "synthesis_time_sec": 2.8240410001017153
+      },
+      "compile": {
+        "ticks": 558,
+        "default_act": 7,
+        "total_leaf_rules": 17,
+        "emitted_leaf_rules": 14,
+        "active_words": 586,
+        "provenet_rom_bytes": 879.0,
+        "compile_mismatches_65536": 0
+      },
+      "formal_verification": {
+        "all_proved": true,
+        "support_bits": [
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          7,
+          9,
+          11,
+          12,
+          13,
+          14
+        ],
+        "unused_bits_proved_zero_effect": [
+          3,
+          8,
+          10,
+          15
+        ],
+        "b8_upper_byte_invariant": null,
+        "prototypes_checked": {
+          "0": 40460,
+          "1": 9212,
+          "2": 29638,
+          "3": 29301,
+          "4": 58413,
+          "5": 54535,
+          "6": 56371,
+          "7": 36274,
+          "8": 4088
+        },
+        "theorems": {
+          "valid_action_range": {
+            "status": "PROVED",
+            "tier": "tier2_bitparallel",
+            "vars": 12,
+            "gates": 90,
+            "time_sec": 0.0059
+          },
+          "exact_tree_spec_65536": {
+            "status": "PROVED",
+            "tier": "tier2_bitparallel",
+            "vars": 12,
+            "gates": 141,
+            "time_sec": 0.0004
+          },
+          "bit_support_invariance": {
+            "status": "PROVED",
+            "tier": "tier2_5_robdd",
+            "vars": 24,
+            "gates": 237,
+            "time_sec": 0.0078
+          },
+          "prototype_consistency": {
+            "status": "PROVED",
+            "tier": "tier2_bitparallel",
+            "vars": 16,
+            "gates": 252,
+            "time_sec": 0.0017
+          }
+        }
+      },
+      "agreement": {
+        "overall_acc": 0.9249270833333333,
+        "side0_acc": 0.9241271509987273,
+        "side1_acc": 0.9257335304289619,
+        "overall_gap_to_lut": 0.015288194444444514,
+        "side0_gap_to_lut": 0.01601836994411554,
+        "side1_gap_to_lut": 0.016120934902660755,
+        "lut_ceiling_overall": 0.9402152777777778,
+        "lut_ceiling_side0": 0.9401455209428429,
+        "lut_ceiling_side1": 0.9418544653316226,
+        "per_source_acc": {
+          "r6": 0.9281953125,
+          "reachseq": 0.9223125
+        }
+      },
+      "cv_2fold": {
+        "seed0_to_seed1_acc": 0.9237455357142857,
+        "seed1_to_seed0_acc": 0.926578125,
+        "mean_cv_acc": 0.925161830357143
+      },
+      "hamming1_stability_pct": 77.685546875,
+      "c99": {
+        "mismatches": 0,
+        "vectors_checked": 65536,
+        "sample_l0_vectors_checked": 16,
+        "exhaustive_range_checked": 65536,
+        "ns_per_call": 18554.69,
+        "obj_size": {
+          "text_bytes": 480,
+          "rodata_bytes": 4688,
+          "data_bytes": 0,
+          "bss_bytes": 0,
+          "flash_total_bytes": 5168
+        }
+      },
+      "csv_path": "experiments\\brains\\k2_T_tiny_b16.csv",
+      "c_path": "experiments\\brains\\k2_T_tiny_b16.c",
+      "genome_path": "experiments\\genomes\\exp39_k2_T_tiny_b16_genome.npy",
+      "tree": {
+        "bit": 6,
+        "lo": {
+          "bit": 12,
+          "lo": {
+            "bit": 14,
+            "lo": {
+              "bit": 4,
+              "lo": {
+                "action": 0
+              },
+              "hi": {
+                "action": 7
+              }
+            },
+            "hi": {
+              "action": 4
+            }
+          },
+          "hi": {
+            "bit": 11,
+            "lo": {
+              "bit": 1,
+              "lo": {
+                "action": 4
+              },
+              "hi": {
+                "bit": 4,
+                "lo": {
+                  "action": 5
+                },
+                "hi": {
+                  "bit": 2,
+                  "lo": {
+                    "action": 6
+                  },
+                  "hi": {
+                    "action": 5
+                  }
+                }
+              }
+            },
+            "hi": {
+              "bit": 9,
+              "lo": {
+                "bit": 7,
+                "lo": {
+                  "action": 6
+                },
+                "hi": {
+                  "action": 7
+                }
+              },
+              "hi": {
+                "action": 0
+              }
+            }
+          }
+        },
+        "hi": {
+          "bit": 13,
+          "lo": {
+            "bit": 9,
+            "lo": {
+              "action": 7
+            },
+            "hi": {
+              "bit": 4,
+              "lo": {
+                "action": 0
+              },
+              "hi": {
+                "action": 8
+              }
+            }
+          },
+          "hi": {
+            "bit": 5,
+            "lo": {
+              "bit": 7,
+              "lo": {
+                "action": 3
+              },
+              "hi": {
+                "action": 2
+              }
+            },
+            "hi": {
+              "bit": 0,
+              "lo": {
+                "action": 1
+              },
+              "hi": {
+                "action": 3
+              }
+            }
+          }
+        }
+      }
+    },
+    "k2_T_small_b16": {
+      "n_bits": 16,
+      "max_nodes": 32,
+      "synthesis": {
+        "criterion": "entropy_greedy",
+        "correct_train": 268349,
+        "total_train": 288000,
+        "train_acc": 0.9317673611111111,
+        "internal_nodes": 32,
+        "leaves": 33,
+        "depth": 7,
+        "support_bits": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          9,
+          11,
+          12,
+          13,
+          15
+        ],
+        "robdd_nodes": 255,
+        "tree_rom_bytes": 97,
+        "synthesis_time_sec": 3.950104899937287
+      },
+      "compile": {
+        "ticks": 1072,
+        "default_act": 0,
+        "total_leaf_rules": 33,
+        "emitted_leaf_rules": 26,
+        "active_words": 1124,
+        "provenet_rom_bytes": 1686.0,
+        "compile_mismatches_65536": 0
+      },
+      "formal_verification": {
+        "all_proved": true,
+        "support_bits": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          9,
+          11,
+          12,
+          13,
+          15
+        ],
+        "unused_bits_proved_zero_effect": [
+          8,
+          10,
+          14
+        ],
+        "b8_upper_byte_invariant": null,
+        "prototypes_checked": {
+          "0": 40460,
+          "1": 9212,
+          "2": 29638,
+          "3": 29301,
+          "4": 58413,
+          "5": 54535,
+          "6": 56371,
+          "7": 36274,
+          "8": 4088
+        },
+        "theorems": {
+          "valid_action_range": {
+            "status": "PROVED",
+            "tier": "tier2_bitparallel",
+            "vars": 13,
+            "gates": 205,
+            "time_sec": 0.0007
+          },
+          "exact_tree_spec_65536": {
+            "status": "PROVED",
+            "tier": "tier2_bitparallel",
+            "vars": 13,
+            "gates": 294,
+            "time_sec": 0.0008
+          },
+          "bit_support_invariance": {
+            "status": "PROVED",
+            "tier": "tier2_5_robdd",
+            "vars": 26,
+            "gates": 471,
+            "time_sec": 0.1951
+          },
+          "prototype_consistency": {
+            "status": "PROVED",
+            "tier": "tier2_bitparallel",
+            "vars": 16,
+            "gates": 367,
+            "time_sec": 0.0014
+          }
+        }
+      },
+      "agreement": {
+        "overall_acc": 0.9317673611111111,
+        "side0_acc": 0.9311057931721353,
+        "side1_acc": 0.9324343169520835,
+        "overall_gap_to_lut": 0.008447916666666666,
+        "side0_gap_to_lut": 0.009039727770707606,
+        "side1_gap_to_lut": 0.009420148379539195,
+        "lut_ceiling_overall": 0.9402152777777778,
+        "lut_ceiling_side0": 0.9401455209428429,
+        "lut_ceiling_side1": 0.9418544653316226,
+        "per_source_acc": {
+          "r6": 0.9358125,
+          "reachseq": 0.92853125
+        }
+      },
+      "cv_2fold": {
+        "seed0_to_seed1_acc": 0.9304375,
+        "seed1_to_seed0_acc": 0.9331875,
+        "mean_cv_acc": 0.9318124999999999
+      },
+      "hamming1_stability_pct": 74.91455078125,
+      "c99": {
+        "mismatches": 0,
+        "vectors_checked": 65536,
+        "sample_l0_vectors_checked": 16,
+        "exhaustive_range_checked": 65536,
+        "ns_per_call": 34667.97,
+        "obj_size": {
+          "text_bytes": 480,
+          "rodata_bytes": 8784,
+          "data_bytes": 0,
+          "bss_bytes": 0,
+          "flash_total_bytes": 9264
+        }
+      },
+      "csv_path": "experiments\\brains\\k2_T_small_b16.csv",
+      "c_path": "experiments\\brains\\k2_T_small_b16.c",
+      "genome_path": "experiments\\genomes\\exp39_k2_T_small_b16_genome.npy",
+      "tree": {
+        "bit": 7,
+        "lo": {
+          "bit": 13,
+          "lo": {
+            "bit": 4,
+            "lo": {
+              "bit": 9,
+              "lo": {
+                "bit": 11,
+                "lo": {
+                  "action": 5
+                },
+                "hi": {
+                  "bit": 2,
+                  "lo": {
+                    "action": 6
+                  },
+                  "hi": {
+                    "action": 5
+                  }
+                }
+              },
+              "hi": {
+                "action": 0
+              }
+            },
+            "hi": {
+              "bit": 12,
+              "lo": {
+                "bit": 6,
+                "lo": {
+                  "bit": 0,
+                  "lo": {
+                    "action": 7
+                  },
+                  "hi": {
+                    "action": 6
+                  }
+                },
+                "hi": {
+                  "action": 8
+                }
+              },
+              "hi": {
+                "bit": 2,
+                "lo": {
+                  "bit": 3,
+                  "lo": {
+                    "action": 6
+                  },
+                  "hi": {
+                    "bit": 1,
+                    "lo": {
+                      "action": 0
+                    },
+                    "hi": {
+                      "action": 6
+                    }
+                  }
+                },
+                "hi": {
+                  "bit": 1,
+                  "lo": {
+                    "action": 0
+                  },
+                  "hi": {
+                    "action": 5
+                  }
+                }
+              }
+            }
+          },
+          "hi": {
+            "bit": 6,
+            "lo": {
+              "bit": 1,
+              "lo": {
+                "bit": 11,
+                "lo": {
+                  "action": 4
+                },
+                "hi": {
+                  "action": 0
+                }
+              },
+              "hi": {
+                "bit": 5,
+                "lo": {
+                  "action": 5
+                },
+                "hi": {
+                  "action": 4
+                }
+              }
+            },
+            "hi": {
+              "bit": 15,
+              "lo": {
+                "action": 3
+              },
+              "hi": {
+                "bit": 0,
+                "lo": {
+                  "action": 0
+                },
+                "hi": {
+                  "bit": 3,
+                  "lo": {
+                    "action": 3
+                  },
+                  "hi": {
+                    "bit": 9,
+                    "lo": {
+                      "action": 4
+                    },
+                    "hi": {
+                      "action": 3
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "hi": {
+          "bit": 13,
+          "lo": {
+            "bit": 9,
+            "lo": {
+              "bit": 6,
+              "lo": {
+                "action": 7
+              },
+              "hi": {
+                "bit": 3,
+                "lo": {
+                  "action": 7
+                },
+                "hi": {
+                  "action": 8
+                }
+              }
+            },
+            "hi": {
+              "bit": 4,
+              "lo": {
+                "bit": 15,
+                "lo": {
+                  "action": 2
+                },
+                "hi": {
+                  "action": 0
+                }
+              },
+              "hi": {
+                "action": 8
+              }
+            }
+          },
+          "hi": {
+            "bit": 12,
+            "lo": {
+              "bit": 5,
+              "lo": {
+                "bit": 1,
+                "lo": {
+                  "action": 1
+                },
+                "hi": {
+                  "action": 2
+                }
+              },
+              "hi": {
+                "action": 1
+              }
+            },
+            "hi": {
+              "bit": 11,
+              "lo": {
+                "action": 2
+              },
+              "hi": {
+                "bit": 1,
+                "lo": {
+                  "action": 0
+                },
+                "hi": {
+                  "action": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "k2_T_tiny_b8": {
+      "n_bits": 8,
+      "max_nodes": 16,
+      "synthesis": {
+        "criterion": "gini_la1",
+        "correct_train": 264135,
+        "total_train": 288000,
+        "train_acc": 0.9171354166666666,
+        "internal_nodes": 16,
+        "leaves": 17,
+        "depth": 5,
+        "support_bits": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "robdd_nodes": 49,
+        "tree_rom_bytes": 49,
+        "synthesis_time_sec": 0.43702600011602044
+      },
+      "compile": {
+        "ticks": 339,
+        "default_act": 2,
+        "total_leaf_rules": 17,
+        "emitted_leaf_rules": 13,
+        "active_words": 365,
+        "provenet_rom_bytes": 547.5,
+        "compile_mismatches_65536": 0
+      },
+      "formal_verification": {
+        "all_proved": true,
+        "support_bits": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "unused_bits_proved_zero_effect": [
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "b8_upper_byte_invariant": true,
+        "prototypes_checked": {
+          "0": 104,
+          "1": 117,
+          "2": 181,
+          "3": 33,
+          "4": 9,
+          "5": 136,
+          "6": 142,
+          "7": 214,
+          "8": 118
+        },
+        "theorems": {
+          "valid_action_range": {
+            "status": "PROVED",
+            "tier": "tier2_bitparallel",
+            "vars": 8,
+            "gates": 77,
+            "time_sec": 0.0003
+          },
+          "exact_tree_spec_65536": {
+            "status": "PROVED",
+            "tier": "tier2_bitparallel",
+            "vars": 8,
+            "gates": 119,
+            "time_sec": 0.0004
+          },
+          "bit_support_invariance": {
+            "status": "PROVED",
+            "tier": "tier2_bitparallel",
+            "vars": 16,
+            "gates": 195,
+            "time_sec": 0.0013
+          },
+          "prototype_consistency": {
+            "status": "PROVED",
+            "tier": "tier2_bitparallel",
+            "vars": 16,
+            "gates": 227,
+            "time_sec": 0.0012
+          }
+        }
+      },
+      "agreement": {
+        "overall_acc": 0.9171354166666666,
+        "side0_acc": 0.9039243623084159,
+        "side1_acc": 0.9304540637027947,
+        "overall_gap_to_lut": 0.0010208333333333597,
+        "side0_gap_to_lut": 0.0014109445028495093,
+        "side1_gap_to_lut": 0.0012690355329948444,
+        "lut_ceiling_overall": 0.91815625,
+        "lut_ceiling_side0": 0.9053353068112654,
+        "lut_ceiling_side1": 0.9317230992357896,
+        "per_source_acc": {
+          "r6": 0.9207421875,
+          "reachseq": 0.91425
+        }
+      },
+      "cv_2fold": {
+        "seed0_to_seed1_acc": 0.9157232142857142,
+        "seed1_to_seed0_acc": 0.918890625,
+        "mean_cv_acc": 0.9173069196428572
+      },
+      "hamming1_stability_pct": 57.71484375,
+      "c99": {
+        "mismatches": 0,
+        "vectors_checked": 65536,
+        "sample_l0_vectors_checked": 16,
+        "exhaustive_range_checked": 65536,
+        "ns_per_call": 11718.75,
+        "obj_size": {
+          "text_bytes": 480,
+          "rodata_bytes": 2928,
+          "data_bytes": 0,
+          "bss_bytes": 0,
+          "flash_total_bytes": 3408
+        }
+      },
+      "csv_path": "experiments\\brains\\k2_T_tiny_b8.csv",
+      "c_path": "experiments\\brains\\k2_T_tiny_b8.c",
+      "genome_path": "experiments\\genomes\\exp39_k2_T_tiny_b8_genome.npy",
+      "tree": {
+        "bit": 5,
+        "lo": {
+          "bit": 4,
+          "lo": {
+            "bit": 1,
+            "lo": {
+              "bit": 7,
+              "lo": {
+                "bit": 0,
+                "lo": {
+                  "action": 0
+                },
+                "hi": {
+                  "action": 4
+                }
+              },
+              "hi": {
+                "action": 5
+              }
+            },
+            "hi": {
+              "bit": 3,
+              "lo": {
+                "action": 7
+              },
+              "hi": {
+                "bit": 7,
+                "lo": {
+                  "action": 0
+                },
+                "hi": {
+                  "action": 6
+                }
+              }
+            }
+          },
+          "hi": {
+            "bit": 1,
+            "lo": {
+              "action": 2
+            },
+            "hi": {
+              "action": 7
+            }
+          }
+        },
+        "hi": {
+          "bit": 6,
+          "lo": {
+            "bit": 4,
+            "lo": {
+              "bit": 2,
+              "lo": {
+                "action": 3
+              },
+              "hi": {
+                "bit": 0,
+                "lo": {
+                  "action": 6
+                },
+                "hi": {
+                  "action": 2
+                }
+              }
+            },
+            "hi": {
+              "action": 2
+            }
+          },
+          "hi": {
+            "bit": 2,
+            "lo": {
+              "bit": 3,
+              "lo": {
+                "bit": 0,
+                "lo": {
+                  "action": 0
+                },
+                "hi": {
+                  "action": 2
+                }
+              },
+              "hi": {
+                "action": 0
+              }
+            },
+            "hi": {
+              "bit": 1,
+              "lo": {
+                "action": 1
+              },
+              "hi": {
+                "action": 8
+              }
+            }
+          }
+        }
+      }
+    },
+    "k2_T_small_b8": {
+      "n_bits": 8,
+      "max_nodes": 32,
+      "synthesis": {
+        "criterion": "misclass_greedy",
+        "correct_train": 264350,
+        "total_train": 288000,
+        "train_acc": 0.9178819444444445,
+        "internal_nodes": 32,
+        "leaves": 33,
+        "depth": 7,
+        "support_bits": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "robdd_nodes": 60,
+        "tree_rom_bytes": 97,
+        "synthesis_time_sec": 0.3866173999849707
+      },
+      "compile": {
+        "ticks": 666,
+        "default_act": 0,
+        "total_leaf_rules": 33,
+        "emitted_leaf_rules": 24,
+        "active_words": 714,
+        "provenet_rom_bytes": 1071.0,
+        "compile_mismatches_65536": 0
+      },
+      "formal_verification": {
+        "all_proved": true,
+        "support_bits": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "unused_bits_proved_zero_effect": [
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "b8_upper_byte_invariant": true,
+        "prototypes_checked": {
+          "0": 104,
+          "1": 117,
+          "2": 181,
+          "3": 33,
+          "4": 9,
+          "5": 136,
+          "6": 142,
+          "7": 214,
+          "8": 118
+        },
+        "theorems": {
+          "valid_action_range": {
+            "status": "PROVED",
+            "tier": "tier2_bitparallel",
+            "vars": 8,
+            "gates": 151,
+            "time_sec": 0.0006
+          },
+          "exact_tree_spec_65536": {
+            "status": "PROVED",
+            "tier": "tier2_bitparallel",
+            "vars": 8,
+            "gates": 236,
+            "time_sec": 0.0006
+          },
+          "bit_support_invariance": {
+            "status": "PROVED",
+            "tier": "tier2_bitparallel",
+            "vars": 16,
+            "gates": 343,
+            "time_sec": 0.0022
+          },
+          "prototype_consistency": {
+            "status": "PROVED",
+            "tier": "tier2_bitparallel",
+            "vars": 16,
+            "gates": 297,
+            "time_sec": 0.0012
+          }
+        }
+      },
+      "agreement": {
+        "overall_acc": 0.9178819444444445,
+        "side0_acc": 0.904726664084546,
+        "side1_acc": 0.9311443632509623,
+        "overall_gap_to_lut": 0.0002743055555555207,
+        "side0_gap_to_lut": 0.0006086427267193439,
+        "side1_gap_to_lut": 0.0005787359848272722,
+        "lut_ceiling_overall": 0.91815625,
+        "lut_ceiling_side0": 0.9053353068112654,
+        "lut_ceiling_side1": 0.9317230992357896,
+        "per_source_acc": {
+          "r6": 0.9215078125,
+          "reachseq": 0.91498125
+        }
+      },
+      "cv_2fold": {
+        "seed0_to_seed1_acc": 0.9166651785714286,
+        "seed1_to_seed0_acc": 0.919578125,
+        "mean_cv_acc": 0.9181216517857143
+      },
+      "hamming1_stability_pct": 53.41796875,
+      "c99": {
+        "mismatches": 0,
+        "vectors_checked": 65536,
+        "sample_l0_vectors_checked": 16,
+        "exhaustive_range_checked": 65536,
+        "ns_per_call": 21972.66,
+        "obj_size": {
+          "text_bytes": 480,
+          "rodata_bytes": 5552,
+          "data_bytes": 0,
+          "bss_bytes": 0,
+          "flash_total_bytes": 6032
+        }
+      },
+      "csv_path": "experiments\\brains\\k2_T_small_b8.csv",
+      "c_path": "experiments\\brains\\k2_T_small_b8.c",
+      "genome_path": "experiments\\genomes\\exp39_k2_T_small_b8_genome.npy",
+      "tree": {
+        "bit": 5,
+        "lo": {
+          "bit": 4,
+          "lo": {
+            "bit": 1,
+            "lo": {
+              "bit": 7,
+              "lo": {
+                "bit": 0,
+                "lo": {
+                  "bit": 6,
+                  "lo": {
+                    "action": 4
+                  },
+                  "hi": {
+                    "action": 0
+                  }
+                },
+                "hi": {
+                  "action": 4
+                }
+              },
+              "hi": {
+                "action": 5
+              }
+            },
+            "hi": {
+              "bit": 3,
+              "lo": {
+                "bit": 6,
+                "lo": {
+                  "action": 6
+                },
+                "hi": {
+                  "action": 7
+                }
+              },
+              "hi": {
+                "bit": 7,
+                "lo": {
+                  "bit": 6,
+                  "lo": {
+                    "action": 6
+                  },
+                  "hi": {
+                    "bit": 2,
+                    "lo": {
+                      "action": 0
+                    },
+                    "hi": {
+                      "action": 7
+                    }
+                  }
+                },
+                "hi": {
+                  "action": 6
+                }
+              }
+            }
+          },
+          "hi": {
+            "bit": 1,
+            "lo": {
+              "bit": 6,
+              "lo": {
+                "action": 2
+              },
+              "hi": {
+                "bit": 2,
+                "lo": {
+                  "action": 0
+                },
+                "hi": {
+                  "action": 1
+                }
+              }
+            },
+            "hi": {
+              "bit": 2,
+              "lo": {
+                "bit": 3,
+                "lo": {
+                  "action": 7
+                },
+                "hi": {
+                  "action": 0
+                }
+              },
+              "hi": {
+                "action": 7
+              }
+            }
+          }
+        },
+        "hi": {
+          "bit": 1,
+          "lo": {
+            "bit": 6,
+            "lo": {
+              "bit": 4,
+              "lo": {
+                "bit": 2,
+                "lo": {
+                  "action": 3
+                },
+                "hi": {
+                  "action": 2
+                }
+              },
+              "hi": {
+                "action": 2
+              }
+            },
+            "hi": {
+              "bit": 2,
+              "lo": {
+                "bit": 3,
+                "lo": {
+                  "bit": 0,
+                  "lo": {
+                    "action": 0
+                  },
+                  "hi": {
+                    "action": 2
+                  }
+                },
+                "hi": {
+                  "action": 0
+                }
+              },
+              "hi": {
+                "action": 1
+              }
+            }
+          },
+          "hi": {
+            "bit": 6,
+            "lo": {
+              "bit": 4,
+              "lo": {
+                "bit": 0,
+                "lo": {
+                  "bit": 2,
+                  "lo": {
+                    "action": 0
+                  },
+                  "hi": {
+                    "action": 6
+                  }
+                },
+                "hi": {
+                  "bit": 2,
+                  "lo": {
+                    "action": 3
+                  },
+                  "hi": {
+                    "action": 2
+                  }
+                }
+              },
+              "hi": {
+                "bit": 0,
+                "lo": {
+                  "action": 8
+                },
+                "hi": {
+                  "action": 2
+                }
+              }
+            },
+            "hi": {
+              "bit": 2,
+              "lo": {
+                "bit": 3,
+                "lo": {
+                  "action": 8
+                },
+                "hi": {
+                  "action": 0
+                }
+              },
+              "hi": {
+                "bit": 4,
+                "lo": {
+                  "action": 0
+                },
+                "hi": {
+                  "action": 8
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

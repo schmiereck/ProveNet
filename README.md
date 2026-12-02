@@ -40,6 +40,7 @@ Durch die **Single-Top-ROM-Invariante** (nur die oberste Ebene $L_{K-1}$ trägt 
 | **17. NetResearch × ProveNet (`K-A`)** | [17 — NetResearch Kopplung K-A](wiki/17_NetResearch_Kopplung_KA_Arm.md) | Exp. 30 | **Blind `side=0 -> side=1`**: **`80.41 %` geübt** (`99.5 %` Ceiling), **`66.35 %` (`92.76 % ±45°`) blind `side=1`** vs. LUT (`20.90 %`); **`4/4 PROVED`** (`65.536` Codes); **`544 B .text` C99 (`0/65.536` Fehler)** |
 | **18. NetResearch × ProveNet (`K-B`)** | — | Exp. 31/33–36 | **Capture-Go 5×5 (`OrthGrid2D`, `10.5 B` ROM = `7` Befehle)**: **`100.00 %` bit-exakt** auf `1.747` Train, `554` Test, `4.688` v0, `11.486` v1, `3.980` `uncertain`, `1.370` Ref, **`3.556` `kb_pess_v2` (`|U|≤6`)**, **`14.192` `kb_queries_v2`**, **`10.848` `kb_queries_v3`**, **`11.453` `kb_queries_v4`**, **`4.068` `kb_uncertain_v4`** & **`4.352` `kb_queries_k1`** (`0` Fehler, K1-Schreibkopf `1.000` -> `0.91/0.85` & `-0.26/-0.46` exakt wie wahres Brett); **`4.126` `kb_prob_v3`** (`49.263` Knoten = `313.86×`) & **`4.177` `kb_prob_v4`** (`44.203` Knoten = `265.94×`) via **ROTDD-WMC** (**`0` Fehler @ `1e-8`**, `max_abs_err = 5.000e-10`); **`6/6 PROVED`**; C99 **`496 B .text`** |
 | **19. NetResearch × ProveNet (`K-A v1–v3`)** | — | Exp. 32/37/38 | **Selbstlernende Arm-Synthese (`0` Expertenetiketten, `128.000` `R6`-Übergänge)**: `v1a/v1b` **`96.35/98.27 %`** & **`98.22/99.33 %`** ($\hat{M}$ `H=10`; Live **`0.97/0.96`** wahr, **`0.98/0.91`** Netz); **`K-A v2`** auf geschriebenen Codes: `enc` (`26` Patches, Live **`0.98/0.91`**) & `long` (`24` Patches, Live **`0.99/0.91`**); **`K-A v3`** Zeitkontext (`6.105` Codes, `26 cur` + **`16` Konsens-Motion-Patches**, `M_motion` `H=8`: **`93.66/96.48 %`** vs. `cur_only` `93.42/96.36 %`); jeweils **`4/4 PROVED`** & **`544 B .text`** (`0/65.536` C99-Fehler) |
+| **20. NetResearch × ProveNet (`K2.1`)** | — | Exp. 39 | **Größenbeschränkte Bit-Entscheidungsbaum-Synthese (`288.000` `K2.0`-Tupel, `b16` & `b8`)**: **`T_tiny_b16`** (`16` innere Knoten, `49 B` Tree-ROM, `94` ROBDD-Knoten): **`92.49 %`** (CV `92.52 %`, LUT `94.02 %`); **`T_small_b16`** (`32` Knoten, `97 B`, `255` ROBDD): **`93.18 %`** (CV `93.18 %`); **`T_tiny_b8`** (`16` Knoten, `49 B`, `49` ROBDD): **`91.71 %`** (`0.10 %-Pkt` unter LUT `91.82 %`); **`T_small_b8`** (`32` Knoten, `97 B`, `60` ROBDD): **`91.79 %`** (`0.03 %-Pkt` unter LUT); jeweils **`4/4 PROVED`** über alle `65.536` Codes (inkl. `0 %` Bit-Träger-Invarianz für ungenutzte Bits / `b8`-Oberbyte `8..15`) & **`480 B .text`** (`0/65.536` C99-Fehler) |
 
 Weitere Basis-Dokumente: [SPEC.md](wiki/SPEC.md) · [DECISIONS.md](wiki/DECISIONS.md) · [LAB_LOG.md](wiki/LAB_LOG.md) · [RESEARCH_ROADMAP.md](wiki/RESEARCH_ROADMAP.md)
 
@@ -110,9 +111,9 @@ ProveNet/
 │   ├── graph_gui.py           # Interaktive Track-C NP-Graphen-Relaxations-GUI
 │   └── webcam_servo_gui.py    # Interaktive Laptop-Webcam Hexapod-Servo Live-GUI
 ├── exports/                   # Generierte C99-, Verilog-2001- & Testbench-Kernels (Exp. 23–32)
-├── tests/                     # Automatisierte Pytest-Suite (31 Testmodule, 142 Tests)
+├── tests/                     # Automatisierte Pytest-Suite (32 Testmodule, 144 Tests)
 └── experiments/               # Reproduzierbare Evolutions-, Sezier-, Beweis- & Plot-Skripte
-    ├── brains/                # Gespeicherte & geprunte JSON-Gehirne + Wahrheitstabellen (Exp. 4–38)
+    ├── brains/                # Gespeicherte & geprunte JSON-Gehirne + Wahrheitstabellen (Exp. 4–39)
     └── genomes/               # Physik-Genome (Exp. 1–3)
 ```
 
