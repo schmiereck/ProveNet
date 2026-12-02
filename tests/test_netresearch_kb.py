@@ -18,6 +18,7 @@ from src.netresearch_kb import (
     evaluate_kb_queries_csv,
     evaluate_kb_uncertain_csv,
     evaluate_kb_uncertain_provenet,
+    evaluate_kb_uncertain_tactics_batch_provenet,
     evaluate_kb_uncertain_tactics_provenet,
     export_kb_c99_and_verify,
     load_cg_csv,
@@ -264,11 +265,11 @@ def test_kb_uncertain_pessimistic_tactics_exact_vs_bruteforce() -> None:
 
     rng = np.random.default_rng(20261202)
     tested = 0
-    while tested < 12:
+    while tested < 16:
         cells = rng.permutation(CG_CELLS).tolist()
-        me_cert = sum(1 << p for p in cells[:4])
-        op_cert = sum(1 << p for p in cells[4:8])
-        u_pts = cells[8 : 8 + int(rng.integers(1, 4))]
+        me_cert = sum(1 << p for p in cells[:5])
+        op_cert = sum(1 << p for p in cells[5:10])
+        u_pts = cells[10 : 10 + int(rng.integers(1, 5))]
         unc = sum(1 << p for p in u_pts)
         # Belege U exemplarisch fuer (me, op) Ausgangslage
         me = me_cert | (1 << u_pts[0])
@@ -281,9 +282,7 @@ def test_kb_uncertain_pessimistic_tactics_exact_vs_bruteforce() -> None:
             continue
 
         tac = evaluate_kb_uncertain_tactics_provenet(me, op, unc)
-        # Erschoepfende Brute-Force-Pruefung ueber alle 3^|U| Belegungen
-        bf_cap_certain = tac["safe_legal"]  # Schnittmenge aller Belegungen auf ~unc
-        # Erst echte Schnittmenge von cap ueber alle gueltigen Belegungen
+        # Erschoepfende Brute-Force-Pruefung ueber alle 3^|U| Belegungen (vollstaendige reply_cap_any-Semantik)
         bf_cap_certain = CG_FULL ^ unc
         bf_rep = [0] * CG_CELLS
 
@@ -299,25 +298,38 @@ def test_kb_uncertain_pessimistic_tactics_exact_vs_bruteforce() -> None:
                     m_s |= 1 << up
                 elif st == 2:
                     o_s |= 1 << up
-            _, cap_s, rep_s = eval_cg_reference(m_s, o_s)
+            leg_s, cap_s, rep_s = eval_cg_reference(m_s, o_s)
             bf_cap_certain &= cap_s & (CG_FULL ^ unc)
-
-            # Nach Zug a in safe_legal (und nicht cap_certain): welche Punkte fangen eine sichere (me_cert|{a})-Gruppe?
             for a in range(CG_CELLS):
                 bit_a = 1 << a
-                if not (tac["safe_legal"] & bit_a) or (tac["cap_certain"] & bit_a):
-                    continue
-                em2 = CG_FULL ^ (m_s | bit_a | o_s)
-                # Prüfe nur Gruppen von (m_s | bit_a), die mindestens einen sicheren Stein in (me_cert | bit_a) enthalten
-                safe_s = me_cert | bit_a
-                for grp, libs in _groups_with_liberties(m_s | bit_a, em2):
-                    if (grp & safe_s) and libs and (libs & (libs - 1)) == 0:
-                        bf_rep[a] |= libs
-                # Fallback Falls rep_s auf sichere Gruppen identisch
-                _ = rep_s
+                if (tac["safe_legal"] & bit_a) and not (tac["cap_certain"] & bit_a):
+                    if (leg_s & bit_a) and not (cap_s & bit_a):
+                        bf_rep[a] |= rep_s[a]
 
         assert tac["cap_certain"] == bf_cap_certain
         for a in range(CG_CELLS):
             if (tac["safe_legal"] & (1 << a)) and not (tac["cap_certain"] & (1 << a)):
                 assert tac["reply_cap_pess"][a] == bf_rep[a], f"board={tested} a={a}"
         tested += 1
+
+
+def test_kb_v2_reference_small_exact_if_present() -> None:
+    import csv
+
+    v2_csv = Path(r"C:\Users\thomas\Projekte\NetResearch\results\provenet\kb_v2_reference_small.csv")
+    if not v2_csv.exists():
+        return
+    with v2_csv.open("r", encoding="utf-8", newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    sub = rows[:150]
+    me = np.asarray([int(r["me"]) for r in sub], dtype=np.uint32)
+    op = np.asarray([int(r["op"]) for r in sub], dtype=np.uint32)
+    unc = np.asarray([int(r["uncertain"]) for r in sub], dtype=np.uint32)
+    exp_sl = np.asarray([int(r["safe_legal"]) for r in sub], dtype=np.uint32)
+    exp_cc = np.asarray([int(r["cap_certain"]) for r in sub], dtype=np.uint32)
+    exp_rep = np.asarray([[int(r[f"reply_cap_any_{a}"]) for a in range(CG_CELLS)] for r in sub], dtype=np.uint32)
+
+    got_sl, got_cc, got_rep = evaluate_kb_uncertain_tactics_batch_provenet(me, op, unc)
+    assert np.array_equal(got_sl, exp_sl)
+    assert np.array_equal(got_cc, exp_cc)
+    assert np.array_equal(got_rep, exp_rep)
