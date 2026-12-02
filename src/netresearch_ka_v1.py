@@ -263,3 +263,221 @@ def save_ka_v1_summary_json(summary: dict[str, Any], out_path: Path) -> None:
     """Speichert Experiment-32-Bericht als JSON."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+
+
+# ---------------------------------------------------------------------------
+# Experiment 37: K-A v2 — Synthese direkt auf geschriebenen Codes (enc & long)
+# ---------------------------------------------------------------------------
+
+
+def load_ka_v2_transitions_csv(path: Path, writer: str = "enc") -> tuple[np.ndarray, np.ndarray]:
+    """Lädt `ka_v2_transitions.csv` für Schreiber `'enc'` oder `'long'` -> `(arr[N, 8], seeds[N])`."""
+    if writer not in ("enc", "long"):
+        raise ValueError(f"Unsupported writer '{writer}'; expected 'enc' or 'long'")
+    code_col = f"code_{writer}"
+    next_col = f"next_code_{writer}"
+    rows: list[tuple[int, int, int, int, int, int, int, int]] = []
+    seeds: list[int] = []
+    with path.open("r", encoding="utf-8", newline="") as fh:
+        reader = csv.DictReader(fh)
+        for row in reader:
+            seeds.append(int(row["seed"]))
+            rows.append(
+                (
+                    int(row["day"]),
+                    int(row["t"]),
+                    int(row["side"]),
+                    int(row[code_col]),
+                    int(row["action"]),
+                    int(row[next_col]),
+                    int(row["near_next"]),
+                    int(row["success_end"]),
+                )
+            )
+    return np.asarray(rows, dtype=np.int64), np.asarray(seeds, dtype=np.int64)
+
+
+def _warp_scalar(v: int, params: KAParams) -> int:
+    u = 2 * int(v) - 15
+    a = abs(u)
+    w = a + params.s1 * max(0, a - params.t1) + params.s2 * max(0, a - params.t2)
+    return w if u >= 0 else -w
+
+
+def _respects_contraction(state: int, action: int, params: KAParams) -> bool:
+    """True gdw. `(state, action)` Theorem 3 (`strict_metric_contraction`) strikt erfüllt."""
+    if action == 0:
+        return True
+    hr, hc = int(state) >> 4, int(state) & 0xF
+    ux = _warp_scalar(hr, params) - (_warp_scalar(7, params) + params.r_off)
+    uy = _warp_scalar(hc, params) - (_warp_scalar(7, params) + params.c_off)
+    if action in (8, 1, 2) and not (ux > 0):
+        return False
+    if action in (4, 5, 6) and not (ux < 0):
+        return False
+    if action in (2, 3, 4) and not (uy > 0):
+        return False
+    if action in (6, 7, 8) and not (uy < 0):
+        return False
+    return True
+
+
+def fit_contraction_preserving_patches(
+    arr: np.ndarray,
+    mdp: dict[str, Any],
+    params: KAParams,
+    min_n: int = 60,
+    margin: float = 0.025,
+    gamma: float = 0.88,
+    stay_near_thresh: float = 0.98,
+) -> tuple[np.ndarray, dict[int, int]]:
+    """Bestimmt kontraktions-erhaltende Residual-Patches `code -> action` aus dem Erfahrungs-MDP."""
+    cnt_sa = np.zeros((_NUM_STATES, 9), dtype=np.int64)
+    near_sa = np.zeros((_NUM_STATES, 9), dtype=np.int64)
+    for row in arr:
+        s = _code_to_state(int(row[3]))
+        a = int(row[4])
+        cnt_sa[s, a] += 1
+        near_sa[s, a] += int(row[6])
+
+    pi_base = eval_ka_integer_spec(_CODES_257, params)
+    p_mat, r_mat = mdp["P"], mdp["R"]
+    pi = pi_base.copy()
+    idx = np.arange(_NUM_STATES)
+
+    for _ in range(10):
+        p_pi = p_mat[idx, pi]
+        r_pi = r_mat[idx, pi]
+        v_vec = np.zeros(_NUM_STATES, dtype=np.float64)
+        for _sw in range(150):
+            v_vec = r_pi + gamma * (p_pi @ v_vec)
+        q_mat = r_mat + gamma * np.einsum("san,n->sa", p_mat, v_vec)
+
+        new_pi = pi.copy()
+        for s in range(256):
+            a0 = int(pi_base[s])
+            cands = [a0]
+            if a0 != 0:
+                prev_a = 8 if a0 == 1 else a0 - 1
+                next_a = 1 if a0 == 8 else a0 + 1
+                for cand_a in (prev_a, next_a):
+                    if _respects_contraction(s, cand_a, params):
+                        cands.append(cand_a)
+                c0 = int(cnt_sa[s, 0])
+                if c0 >= 20 and (float(near_sa[s, 0]) / float(c0)) >= stay_near_thresh:
+                    cands.append(0)
+            else:
+                for cand_a in range(1, 9):
+                    if _respects_contraction(s, cand_a, params):
+                        cands.append(cand_a)
+
+            best_a = a0
+            best_q = float(q_mat[s, a0])
+            for cand_a in cands:
+                if cand_a != a0 and int(cnt_sa[s, cand_a]) >= min_n and float(q_mat[s, cand_a]) > best_q + margin:
+                    best_q = float(q_mat[s, cand_a])
+                    best_a = cand_a
+            new_pi[s] = best_a
+
+        if np.array_equal(new_pi, pi):
+            break
+        pi = new_pi
+
+    patches = {int(_CODES_257[s]): int(pi[s]) for s in range(256) if int(pi[s]) != int(pi_base[s])}
+    return pi, patches
+
+
+def synthesize_ka_v2_params(
+    arr: np.ndarray,
+    label: str = "v2",
+    min_n: int = 60,
+    margin: float = 0.025,
+    gamma: float = 0.88,
+) -> dict[str, Any]:
+    """Synthetisiert ein kontraktions-bewiesenes `KAParams` + Residual-Patches Programm für geschriebene Codes."""
+    mdp = build_empirical_transition_model(arr, alpha=1.0)
+
+    warp_cands = [
+        (7, 0, 11, 0),
+        (7, 1, 11, 2),
+        (7, 1, 11, 3),
+        (5, 1, 11, 2),
+        (7, 1, 9, 2),
+        (9, 1, 13, 2),
+    ]
+    candidates: list[tuple[float, KAParams]] = []
+    for t1, s1, t2, s2 in warp_cands:
+        for r_off in range(-7, -2):
+            for c_off in range(-1, 3):
+                for kx, ky in ((1, 1), (4, 5), (5, 4), (4, 3), (3, 4)):
+                    step_dead = max(1, kx // 2)
+                    for dead in range(0, 6 * kx + 1, step_dead):
+                        cand = KAParams(
+                            t1=t1, s1=s1, t2=t2, s2=s2,
+                            r_off=r_off, c_off=c_off, kx=kx, ky=ky, dead_l1=dead,
+                            oov_action=5,
+                        )
+                        pi_c = eval_ka_integer_spec(_CODES_257, cand)
+                        m8 = evaluate_policy_in_mdp(pi_c, mdp, horizon=8)
+                        m10 = evaluate_policy_in_mdp(pi_c, mdp, horizon=10)
+                        candidates.append((0.5 * m8["objective"] + 0.5 * m10["objective"], cand))
+
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    best_obj = -1.0
+    best_params = candidates[0][1]
+    for _base_obj, base_cand in candidates[:20]:
+        for oov_a in range(1, 9):
+            cand = KAParams(
+                t1=base_cand.t1,
+                s1=base_cand.s1,
+                t2=base_cand.t2,
+                s2=base_cand.s2,
+                r_off=base_cand.r_off,
+                c_off=base_cand.c_off,
+                kx=base_cand.kx,
+                ky=base_cand.ky,
+                dead_l1=base_cand.dead_l1,
+                oov_action=oov_a,
+            )
+            pi_c = eval_ka_integer_spec(_CODES_257, cand)
+            obj = 0.5 * evaluate_policy_in_mdp(pi_c, mdp, horizon=8)["objective"] + (
+                0.5 * evaluate_policy_in_mdp(pi_c, mdp, horizon=10)["objective"]
+            )
+            if obj > best_obj:
+                best_obj = obj
+                best_params = cand
+
+    pi_base = eval_ka_integer_spec(_CODES_257, best_params)
+    pi_res, patches = fit_contraction_preserving_patches(
+        arr, mdp, best_params, min_n=min_n, margin=margin, gamma=gamma
+    )
+    v1b_ref = KAParams(t1=7, s1=0, t2=11, s2=0, r_off=-6, c_off=1, kx=1, ky=1, dead_l1=1, oov_action=5)
+    pi_v1b = eval_ka_integer_spec(_CODES_257, v1b_ref)
+
+    genome, ticks = compile_ka_to_provenet_genome(best_params, residual_patches=patches)
+    all_codes = np.arange(65536, dtype=np.uint16)
+    spec_table = eval_ka_integer_spec(all_codes, best_params, residual_patches=patches)
+    net_table = evaluate_ka_provenet_all_65536(genome, ticks)
+    compiler_mismatches = int(np.count_nonzero(net_table != spec_table))
+    proofs = verify_ka_provenet_formal(genome, ticks, best_params, residual_patches=patches)
+
+    return {
+        "label": label,
+        "transitions": mdp["transitions"],
+        "med_dr": {str(k): v for k, v in mdp["med_dr"].items()},
+        "med_dc": {str(k): v for k, v in mdp["med_dc"].items()},
+        "params": best_params,
+        "residual_patches": patches,
+        "num_patches": len(patches),
+        "mdp_metrics_h8": evaluate_policy_in_mdp(pi_res, mdp, horizon=8),
+        "mdp_metrics_h10": evaluate_policy_in_mdp(pi_res, mdp, horizon=10),
+        "base_mdp_metrics_h8": evaluate_policy_in_mdp(pi_base, mdp, horizon=8),
+        "base_mdp_metrics_h10": evaluate_policy_in_mdp(pi_base, mdp, horizon=10),
+        "v1b_mdp_metrics_h8": evaluate_policy_in_mdp(pi_v1b, mdp, horizon=8),
+        "v1b_mdp_metrics_h10": evaluate_policy_in_mdp(pi_v1b, mdp, horizon=10),
+        "genome": genome,
+        "ticks": int(ticks),
+        "table": net_table,
+        "compiler_mismatches": compiler_mismatches,
+        "formal_verification": proofs,
+    }

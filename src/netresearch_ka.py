@@ -54,7 +54,11 @@ def load_ka_csv(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     )
 
 
-def eval_ka_integer_spec(codes: np.ndarray, params: KAParams) -> np.ndarray:
+def eval_ka_integer_spec(
+    codes: np.ndarray,
+    params: KAParams,
+    residual_patches: dict[int, int] | None = None,
+) -> np.ndarray:
     """Exakte reine Integer-Referenzspezifikation der Fovea-Oktanten-Steuerung (0 Fließkommazahlen)."""
     c_u16 = np.asarray(codes, dtype=np.uint16)
     hc = (c_u16 & np.uint16(0xF)).astype(np.int32)
@@ -89,6 +93,10 @@ def eval_ka_integer_spec(codes: np.ndarray, params: KAParams) -> np.ndarray:
         ),
     )
     act = np.where((ax + ay) <= params.dead_l1, 0, act)
+    if residual_patches:
+        for p_code, p_act in sorted(residual_patches.items()):
+            if int(p_code) != 0xFFFF:
+                act = np.where(c_u16 == np.uint16(int(p_code) & 0xFFFF), int(p_act), act)
     act = np.where(c_u16 == np.uint16(0xFFFF), params.oov_action, act)
     return act.astype(np.int32)
 
@@ -376,8 +384,11 @@ def _emit_hinge_signed_c0(b: _Ring4Builder, thr: int, slope: int) -> None:
     pass
 
 
-def compile_ka_to_provenet_genome(params: KAParams) -> tuple[np.ndarray, int]:
-    """Kompiliert `KAParams` in ein reines 12-Bit `Ring1D(4)` (`L1_het`) ProveNet-Genom."""
+def compile_ka_to_provenet_genome(
+    params: KAParams,
+    residual_patches: dict[int, int] | None = None,
+) -> tuple[np.ndarray, int]:
+    """Kompiliert `KAParams` (+ optionale Residual-Patches) in ein 12-Bit `Ring1D(4)` ProveNet-Genom."""
     b = _Ring4Builder()
 
     def _warp_cell0_into_c0() -> None:
@@ -1440,6 +1451,16 @@ def compile_ka_to_provenet_genome(params: KAParams) -> tuple[np.ndarray, int]:
     _update_act_if_all_bits(9, 8, 3)                                # is_y & sy -> 3
     _update_act_if_flag(16, 0)                                      # is_dead -> 0
 
+    if residual_patches:
+        for p_code, p_act in sorted(residual_patches.items()):
+            if int(p_code) == 0xFFFF:
+                continue
+            b.emit_build_const_c1_using_c2_one(int(p_code) & 0xFFFF)
+            b.tick(w1=encode_instruction(Op.COND_EQ, Src.DOWN, 0, Src.O, 0))
+            b.emit_build_const_c1_using_c2_one(int(p_act))
+            b.tick(w1=encode_instruction(Op.SELECT, Src.O, 0, Src.N1, 0))
+            b.tick(w0=encode_instruction(Op.OR, Src.N0, 0, Src.N0, 0))
+
     # OOV-Schutz: code == 0xFFFF -> action = params.oov_action
     b.emit_build_const_c1_using_c2_one(0xFFFF)                      # c1 = 0xFFFF
     b.tick(w1=encode_instruction(Op.COND_EQ, Src.DOWN, 0, Src.O, 0))  # c1.cond = (code == 0xFFFF)!
@@ -1509,6 +1530,7 @@ def verify_ka_provenet_formal(
     genome: np.ndarray,
     ticks: int,
     params: KAParams,
+    residual_patches: dict[int, int] | None = None,
 ) -> dict[str, Any]:
     """Beweist formal 4 Sicherheits- & Geometrie-Theoreme über alle 2^16 = 65.536 Codes."""
     topo = Ring1D(4)
@@ -1617,6 +1639,14 @@ def verify_ka_provenet_formal(
     exp_y = mgr.bv_mux(uy_raw[15], mgr.bv_const(7), mgr.bv_const(3))
     exp_xy = mgr.bv_mux(is_x, exp_x, mgr.bv_mux(is_y, exp_y, exp_d))
     exp_dead = mgr.bv_mux(is_dead, mgr.bv_const(0), exp_xy)
+    if residual_patches:
+        for p_code, p_act in sorted(residual_patches.items()):
+            if int(p_code) != 0xFFFF:
+                exp_dead = mgr.bv_mux(
+                    _bv_eq_const(mgr, code_bv, int(p_code) & 0xFFFF),
+                    mgr.bv_const(int(p_act)),
+                    exp_dead,
+                )
     exp_tot = mgr.bv_mux(is_oov, mgr.bv_const(params.oov_action), exp_dead)
     r_exact = prove_always_true(mgr, mgr.bv_eq(o0, exp_tot))
 

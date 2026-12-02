@@ -11,7 +11,9 @@ from src.netresearch_ka_v1 import (
     build_empirical_transition_model,
     evaluate_policy_in_mdp,
     load_ka_v1_transitions_csv,
+    load_ka_v2_transitions_csv,
     synthesize_ka_v1_params,
+    synthesize_ka_v2_params,
 )
 
 
@@ -83,3 +85,55 @@ def test_ka_v1_truth_table_csv_schema_and_real_if_present(tmp_path: Path) -> Non
         assert rep_a["mdp_metrics"]["terminal_side0"] > 0.90
         assert rep_a["mdp_metrics"]["terminal_side1"] > 0.90
         assert evaluate_policy_in_mdp(np.zeros(257, dtype=np.int32), build_empirical_transition_model(real_arr))["terminal_bal"] < 0.5
+
+
+def test_ka_v2_residual_synthesis_contraction_proved_and_c99(tmp_path: Path) -> None:
+    from src.netresearch_ka import (
+        KAParams,
+        compile_ka_to_provenet_genome,
+        eval_ka_integer_spec,
+        evaluate_ka_provenet_all_65536,
+        export_ka_c99_and_verify,
+        verify_ka_provenet_formal,
+    )
+
+    # 1) Explizite kontraktions-erhaltende Patches -> Bit-exakt, 4/4 PROVED, C99 0/65536
+    base_p = KAParams(t1=7, s1=0, t2=11, s2=0, r_off=-5, c_off=1, kx=1, ky=1, dead_l1=2, oov_action=5)
+    c1 = (7 << 12) | (7 << 8) | (9 << 4) | 6
+    c2 = (7 << 12) | (7 << 8) | (2 << 4) | 7
+    patches = {c1: 8, c2: 6}
+    genome, ticks = compile_ka_to_provenet_genome(base_p, residual_patches=patches)
+    all_codes = np.arange(65536, dtype=np.uint16)
+    spec_tbl = eval_ka_integer_spec(all_codes, base_p, residual_patches=patches)
+    net_tbl = evaluate_ka_provenet_all_65536(genome, ticks)
+    assert int(np.count_nonzero(net_tbl != spec_tbl)) == 0
+    assert int(net_tbl[c1]) == 8
+    assert int(net_tbl[c2]) == 6
+
+    proofs = verify_ka_provenet_formal(genome, ticks, base_p, residual_patches=patches)
+    assert proofs["all_proved"] is True
+    for name, info in proofs["theorems"].items():
+        assert info["status"] == "PROVED", f"{name}: {info}"
+
+    c99_rep = export_ka_c99_and_verify(genome, ticks, net_tbl, tmp_path / "ka_v2_test.c")
+    assert c99_rep["mismatches"] == 0
+    assert not list(Path(".").glob("*.o"))
+    assert not list(Path(".").glob("*.exe"))
+
+    # 2) Residual-Synthese auf synthetischem Datensatz mit lokalisiertem Ziel
+    arr = _make_synthetic_transitions(800)
+    res_v2 = synthesize_ka_v2_params(arr, label="syn_v2", min_n=10, margin=0.01)
+    assert res_v2["compiler_mismatches"] == 0
+    assert res_v2["formal_verification"]["all_proved"] is True
+    assert res_v2["mdp_metrics_h10"]["terminal_side0"] > 0.85
+    assert res_v2["mdp_metrics_h10"]["terminal_side1"] > 0.85
+
+    # 3) Wenn ka_v2_transitions.csv vorhanden, pruefe beide Schreiber-Loader (128.000 Zeilen)
+    v2_csv = Path(r"C:\Users\thomas\Projekte\NetResearch\results\provenet\ka_v2_transitions.csv")
+    if v2_csv.exists():
+        arr_enc, seeds_enc = load_ka_v2_transitions_csv(v2_csv, writer="enc")
+        arr_long, seeds_long = load_ka_v2_transitions_csv(v2_csv, writer="long")
+        assert arr_enc.shape == (128000, 8)
+        assert arr_long.shape == (128000, 8)
+        assert set(np.unique(seeds_enc).tolist()) == {0, 1}
+        assert set(np.unique(seeds_long).tolist()) == {0, 1}
