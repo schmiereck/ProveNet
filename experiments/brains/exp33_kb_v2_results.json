@@ -1,0 +1,23 @@
+{
+  "kb_pess_v2": {
+    "rows": 3556,
+    "masks": 96012,
+    "moves_mismatches": 0,
+    "cap_certain_mismatches": 0,
+    "reply_cap_any_mismatches": 0,
+    "reply_cap_any_fp": 0,
+    "reply_cap_any_fn": 0,
+    "total_mismatches": 0,
+    "time_sec": 14.842,
+    "in_csv": "C:\\Users\\thomas\\Projekte\\NetResearch\\results\\provenet\\kb_pess_v2_expected.csv",
+    "out_csv": "C:\\Users\\thomas\\Projekte\\ProveNet\\experiments\\brains\\exp33_kb_pess_v2_predictions.csv"
+  },
+  "kb_queries_v2": {
+    "boards": 14192,
+    "masks": 383184,
+    "ref_mismatches": 0,
+    "time_sec": 58.284,
+    "queries_csv": "C:\\Users\\thomas\\Projekte\\NetResearch\\results\\provenet\\kb_queries_v2.csv",
+    "out_csv": "C:\\Users\\thomas\\Projekte\\ProveNet\\experiments\\brains\\exp33_kb_queries_v2_predictions.csv"
+  }
+}

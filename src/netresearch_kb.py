@@ -622,20 +622,21 @@ def _solve_reply_cap_any_from_waves(
 ) -> int:
     """Exakter konstruktiver Fixpunkt-Zeuge für `reply_cap_any[a]` über alle 3^|U| Belegungen."""
     bit_a = 1 << a
-    em_cert = CG_FULL ^ (me_cert | op_cert | unc_m)
+    unc_eff = unc_m & ~bit_a
+    em_cert = CG_FULL ^ (me_cert | op_cert | unc_eff)
     me2 = me_cert | bit_a
     em2 = em_cert ^ bit_a
-    # Hinweis: Fuer jeden Zug b in em2 oder unc_m pruefen wir einen Zeugen (G, sigma),
+    # Hinweis: Fuer jeden Zug b in em2 oder unc_eff pruefen wir einen Zeugen (G, sigma),
     # sodass a legal & nicht-fangend ist und b eine gegnerische Fangantwort ausloest.
     pred = 0
-    cands = em2 | unc_m
+    cands = em2 | unc_eff
     while cands:
         lsb_b = cands & -cands
         b = lsb_b.bit_length() - 1
         cands ^= lsb_b
 
         em_other = em2 & ~lsb_b
-        alive_me2 = alive_base if (unc_m & lsb_b) else alive_by_b.get(b, alive_base)
+        alive_me2 = alive_base if (unc_eff & lsb_b) else alive_by_b.get(b, alive_base)
         dead_me2 = me2 & ~alive_me2
         blocked_for_me = em_other | alive_me2
         nbrs_b = NEIGHBOR_MASK_5X5[b]
@@ -646,7 +647,7 @@ def _solve_reply_cap_any_from_waves(
             ql = dm & -dm
             seeds.append((ql, False))
             dm ^= ql
-        um = nbrs_b & (unc_m & ~lsb_b)
+        um = nbrs_b & (unc_eff & ~lsb_b)
         while um:
             ql = um & -um
             q = ql.bit_length() - 1
@@ -659,34 +660,37 @@ def _solve_reply_cap_any_from_waves(
             ok_seed = False
             for _ in range(CG_CELLS):
                 me_g = _comp_of_mask(dead_me2 | u_as_me, q_bit)
-                forced_op_u = _adj_of_mask(me_g) & unc_m & ~lsb_b & ~u_as_me
+                forced_op_u = _adj_of_mask(me_g) & unc_eff & ~lsb_b & ~u_as_me
                 w_me = me_cert | u_as_me
                 w_op = op_cert | forced_op_u
                 w_em = CG_FULL ^ (w_me | w_op)
 
                 if not (_atari_points_ref(w_me, w_op) & bit_a):
                     w_em2 = w_em ^ bit_a
-                    if NEIGHBOR_MASK_5X5[a] & w_em2:
+                    a_grp = _comp_of_mask(w_me | bit_a, bit_a)
+                    if _adj_of_mask(a_grp) & w_em2:
                         ok_seed = True
                         break
-                    me2_w = w_me | bit_a
-                    for grp, libs in _groups_with_liberties(me2_w, w_em2):
-                        if (grp & bit_a) and libs:
-                            ok_seed = True
-                            break
-                    if ok_seed:
-                        break
-
-                flip = 0
-                for grp, libs in _groups_with_liberties(w_op, w_em):
-                    if libs == bit_a:
-                        cand_w = grp & forced_op_u
-                        while cand_w:
-                            wl = cand_w & -cand_w
-                            wp = wl.bit_length() - 1
-                            if (NEIGHBOR_MASK_5X5[wp] & blocked_for_me) == 0:
-                                flip |= wl
-                            cand_w ^= wl
+                    # a ist unter (w_me, w_op) Selbstmord: versuche angrenzende U-Steine nach me zu flippen
+                    flip = 0
+                    cand_w = _adj_of_mask(a_grp) & forced_op_u
+                    while cand_w:
+                        wl = cand_w & -cand_w
+                        wp = wl.bit_length() - 1
+                        if (NEIGHBOR_MASK_5X5[wp] & blocked_for_me) == 0:
+                            flip |= wl
+                        cand_w ^= wl
+                else:
+                    flip = 0
+                    for grp, libs in _groups_with_liberties(w_op, w_em):
+                        if libs == bit_a:
+                            cand_w = grp & forced_op_u
+                            while cand_w:
+                                wl = cand_w & -cand_w
+                                wp = wl.bit_length() - 1
+                                if (NEIGHBOR_MASK_5X5[wp] & blocked_for_me) == 0:
+                                    flip |= wl
+                                cand_w ^= wl
                 if not flip:
                     break
                 u_as_me |= flip
@@ -703,6 +707,7 @@ def evaluate_kb_uncertain_tactics_batch_provenet(
     genome: np.ndarray | None = None,
     ticks: int = KB_TICKS,
     chunk_size: int = 1024,
+    moves_arr: Sequence[int] | np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Berechnet `(safe_legal, cap_certain, reply_cap_any)` exakt über alle 3^|U| Belegungen."""
     me_v = np.asarray(me_arr, dtype=np.uint32).ravel() & np.uint32(CG_FULL)
@@ -722,12 +727,18 @@ def evaluate_kb_uncertain_tactics_batch_provenet(
     op_pess_v = op_v | unc_v
 
     g = _get_default_genome() if genome is None else np.asarray(genome, dtype=np.uint16)
-    leg_m, _ = evaluate_cg_legal_cap_provenet(me_v, op_v, genome=g, ticks=ticks, chunk_size=chunk_size)
-    leg_p, _ = evaluate_cg_legal_cap_provenet(me_cert_v, op_pess_v, genome=g, ticks=ticks, chunk_size=chunk_size)
-    leg_o, cap_o = evaluate_cg_legal_cap_provenet(me_cert_v, op_cert_v, genome=g, ticks=ticks, chunk_size=chunk_size)
+    _, cap_o = evaluate_cg_legal_cap_provenet(me_cert_v, op_cert_v, genome=g, ticks=ticks, chunk_size=chunk_size)
 
-    safe_legal_out = leg_m & not_u & leg_p & leg_o
-    cap_certain_out = cap_o & not_u
+    if moves_arr is not None:
+        moves_v = np.asarray(moves_arr, dtype=np.uint32).ravel() & np.uint32(CG_FULL)
+        safe_legal_out = moves_v
+        cap_certain_out = cap_o & not_u & moves_v
+    else:
+        leg_m, _ = evaluate_cg_legal_cap_provenet(me_v, op_v, genome=g, ticks=ticks, chunk_size=chunk_size)
+        leg_p, _ = evaluate_cg_legal_cap_provenet(me_cert_v, op_pess_v, genome=g, ticks=ticks, chunk_size=chunk_size)
+        leg_o, _ = evaluate_cg_legal_cap_provenet(me_cert_v, op_cert_v, genome=g, ticks=ticks, chunk_size=chunk_size)
+        safe_legal_out = leg_m & not_u & leg_p & leg_o
+        cap_certain_out = cap_o & not_u
 
     # Phase A: ProveNet 10.5-B Freiheitswellen auf (me_cert | {a}, em_cert \ {a}) über alle Züge
     wave_inputs: list[np.ndarray] = []
@@ -738,12 +749,13 @@ def evaluate_kb_uncertain_tactics_batch_provenet(
         mc = int(me_cert_v[i])
         oc = int(op_cert_v[i])
         uc = int(unc_v[i])
-        ec = CG_FULL ^ (mc | oc | uc)
         mask_iter = sl_i & ~cc_i
         while mask_iter:
             lsb_a = mask_iter & -mask_iter
             a = lsb_a.bit_length() - 1
             mask_iter ^= lsb_a
+            u_eff = uc & ~lsb_a
+            ec = CG_FULL ^ (mc | oc | u_eff)
             me2 = mc | lsb_a
             em2 = ec ^ lsb_a
             cand_b = [b for b in range(CG_CELLS) if ((em2 >> b) & 1) and (NEIGHBOR_MASK_5X5[b] & me2)]
@@ -793,7 +805,7 @@ def evaluate_kb_uncertain_tactics_batch_provenet(
                 _solve_reply_cap_any_from_waves(
                     int(me_cert_v[bi]),
                     int(op_cert_v[bi]),
-                    int(unc_v[bi]),
+                    int(unc_v[bi]) & ~(1 << a),
                     a,
                     abase,
                     alive_by_b_map[(bi, a)],
@@ -821,51 +833,55 @@ def evaluate_kb_uncertain_tactics_provenet(
     }
 
 
-def evaluate_kb_v2_reference_csv(
+def _evaluate_kb_tactics_csv(
     in_csv: Path,
     out_csv: Path,
+    mode_col: str,
+    use_given_moves: bool,
     genome: np.ndarray | None = None,
     ticks: int = KB_TICKS,
 ) -> dict[str, Any]:
-    """Prüft `kb_v2_reference_small.csv` bit-exakt auf `safe_legal`, `cap_certain` & `reply_cap_any_0..24`."""
+    """Gemeinsamer Prüfer für `kb_v2_reference_small.csv` (`safe_legal`) und `kb_pess_v2_expected.csv` (`moves`)."""
     t0 = time.perf_counter()
     me_l: list[int] = []
     op_l: list[int] = []
     unc_l: list[int] = []
-    exp_sl_l: list[int] = []
+    moves_l: list[int] = []
     exp_cc_l: list[int] = []
     exp_rep_l: list[list[int]] = []
     rep_cols = [f"reply_cap_any_{a}" for a in range(CG_CELLS)]
-    has_expected = False
 
     with in_csv.open("r", encoding="utf-8", newline="") as fh:
         reader = csv.DictReader(fh)
-        has_expected = bool(
-            reader.fieldnames
-            and "safe_legal" in reader.fieldnames
-            and "cap_certain" in reader.fieldnames
-            and all(c in reader.fieldnames for c in rep_cols)
+        fnames = set(reader.fieldnames or ())
+        has_mode = mode_col in fnames
+        has_expected = (
+            has_mode
+            and "cap_certain" in fnames
+            and all(c in fnames for c in rep_cols)
         )
         for row in reader:
             me_l.append(int(row["me"]))
             op_l.append(int(row["op"]))
             unc_l.append(int(row["uncertain"]))
+            if has_mode:
+                moves_l.append(int(row[mode_col]))
             if has_expected:
-                exp_sl_l.append(int(row["safe_legal"]))
                 exp_cc_l.append(int(row["cap_certain"]))
                 exp_rep_l.append([int(row[c]) for c in rep_cols])
 
     me_arr = np.asarray(me_l, dtype=np.uint32)
     op_arr = np.asarray(op_l, dtype=np.uint32)
     unc_arr = np.asarray(unc_l, dtype=np.uint32)
+    moves_in = np.asarray(moves_l, dtype=np.uint32) if (use_given_moves and has_mode) else None
     sl_p, cc_p, rep_p = evaluate_kb_uncertain_tactics_batch_provenet(
-        me_arr, op_arr, unc_arr, genome=genome, ticks=ticks
+        me_arr, op_arr, unc_arr, genome=genome, ticks=ticks, moves_arr=moves_in
     )
 
     out_csv.parent.mkdir(parents=True, exist_ok=True)
     with out_csv.open("w", encoding="utf-8", newline="") as fh:
         w = csv.writer(fh)
-        w.writerow(["me", "op", "uncertain", "safe_legal", "cap_certain"] + rep_cols)
+        w.writerow(["me", "op", "uncertain", mode_col, "cap_certain"] + rep_cols)
         for i in range(int(len(me_arr))):
             row = [
                 int(me_arr[i]),
@@ -879,10 +895,10 @@ def evaluate_kb_v2_reference_csv(
 
     sl_mm = cc_mm = rep_fp = rep_fn = rep_mm = 0
     if has_expected:
-        exp_sl = np.asarray(exp_sl_l, dtype=np.uint32)
+        exp_mode = np.asarray(moves_l, dtype=np.uint32)
         exp_cc = np.asarray(exp_cc_l, dtype=np.uint32)
         exp_rep = np.asarray(exp_rep_l, dtype=np.uint32)
-        sl_mm = int(np.count_nonzero(sl_p != exp_sl))
+        sl_mm = int(np.count_nonzero(sl_p != exp_mode))
         cc_mm = int(np.count_nonzero(cc_p != exp_cc))
         rep_mm = int(np.count_nonzero(rep_p != exp_rep))
         rep_fp = int(np.count_nonzero((rep_p & ~exp_rep) != 0))
@@ -891,7 +907,7 @@ def evaluate_kb_v2_reference_csv(
     return {
         "rows": int(len(me_arr)),
         "masks": int(len(me_arr) * (2 + CG_CELLS)),
-        "safe_legal_mismatches": sl_mm,
+        f"{mode_col}_mismatches": sl_mm,
         "cap_certain_mismatches": cc_mm,
         "reply_cap_any_mismatches": rep_mm,
         "reply_cap_any_fp": rep_fp,
@@ -901,6 +917,30 @@ def evaluate_kb_v2_reference_csv(
         "in_csv": str(in_csv),
         "out_csv": str(out_csv),
     }
+
+
+def evaluate_kb_v2_reference_csv(
+    in_csv: Path,
+    out_csv: Path,
+    genome: np.ndarray | None = None,
+    ticks: int = KB_TICKS,
+) -> dict[str, Any]:
+    """Prüft `kb_v2_reference_small.csv` bit-exakt auf `safe_legal`, `cap_certain` & `reply_cap_any_0..24`."""
+    return _evaluate_kb_tactics_csv(
+        in_csv, out_csv, mode_col="safe_legal", use_given_moves=False, genome=genome, ticks=ticks
+    )
+
+
+def evaluate_kb_pess_v2_csv(
+    in_csv: Path,
+    out_csv: Path,
+    genome: np.ndarray | None = None,
+    ticks: int = KB_TICKS,
+) -> dict[str, Any]:
+    """Prüft `kb_pess_v2_expected.csv` (`moves`, `cap_certain`, `reply_cap_any_0..24`) bit-exakt."""
+    return _evaluate_kb_tactics_csv(
+        in_csv, out_csv, mode_col="moves", use_given_moves=True, genome=genome, ticks=ticks
+    )
 
 
 # ---------------------------------------------------------------------------

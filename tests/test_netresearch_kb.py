@@ -333,3 +333,59 @@ def test_kb_v2_reference_small_exact_if_present() -> None:
     assert np.array_equal(got_sl, exp_sl)
     assert np.array_equal(got_cc, exp_cc)
     assert np.array_equal(got_rep, exp_rep)
+
+
+def test_kb_pess_v2_moves_and_suicide_flip() -> None:
+    import csv
+
+    # Selbstmord-Flip-Zeuge analog Zeile 2385: a=10 benoetigt Flip von u=5 nach me,
+    # um ueberhaupt legal (mit Freiheit auf b=9) zu sein und dort von op auf 9 gefangen zu werden!
+    me_c = sum(1 << p for p in (0, 1, 2, 3, 4, 16))
+    op_c = sum(1 << p for p in (6, 7, 8, 11, 13, 14, 15, 19, 24))
+    u_pts = [5, 12, 17, 21, 22, 23]
+    unc = sum(1 << p for p in u_pts)
+    moves_with_u = (1 << 10) | (1 << 5)
+    got_mv, got_cc, got_rep = evaluate_kb_uncertain_tactics_batch_provenet(
+        [me_c | (1 << 5)], [op_c], [unc], moves_arr=[moves_with_u]
+    )
+    assert int(got_mv[0]) == moves_with_u
+    assert int(got_cc[0]) == 0
+
+    bf_rep_10 = 0
+    bf_rep_5 = 0
+    for assign in range(3 ** len(u_pts)):
+        tmp = assign
+        ms = me_c
+        os = op_c
+        for up in u_pts:
+            st = tmp % 3
+            tmp //= 3
+            if st == 1:
+                ms |= 1 << up
+            elif st == 2:
+                os |= 1 << up
+        ls, cs, rs = eval_cg_reference(ms, os)
+        if ((ls >> 10) & 1) and not ((cs >> 10) & 1):
+            bf_rep_10 |= rs[10]
+        if ((ls >> 5) & 1) and not ((cs >> 5) & 1):
+            bf_rep_5 |= rs[5]
+    assert bool(int(got_rep[0, 10]) & (1 << 9))
+    assert int(got_rep[0, 10]) == bf_rep_10
+    assert int(got_rep[0, 5]) == bf_rep_5
+
+    pess_csv = Path(r"C:\Users\thomas\Projekte\NetResearch\results\provenet\kb_pess_v2_expected.csv")
+    if pess_csv.exists():
+        with pess_csv.open("r", encoding="utf-8", newline="") as fh:
+            rows = list(csv.DictReader(fh))
+        pick = [2385, 2418, 2857] + [i for i, r in enumerate(rows) if bin(int(r["uncertain"])).count("1") == 6][:30]
+        sub = [rows[i] for i in pick if i < len(rows)]
+        me_a = np.asarray([int(r["me"]) for r in sub], dtype=np.uint32)
+        op_a = np.asarray([int(r["op"]) for r in sub], dtype=np.uint32)
+        unc_a = np.asarray([int(r["uncertain"]) for r in sub], dtype=np.uint32)
+        mv_a = np.asarray([int(r["moves"]) for r in sub], dtype=np.uint32)
+        exp_cc = np.asarray([int(r["cap_certain"]) for r in sub], dtype=np.uint32)
+        exp_rep = np.asarray([[int(r[f"reply_cap_any_{a}"]) for a in range(CG_CELLS)] for r in sub], dtype=np.uint32)
+        gm, gc, gr = evaluate_kb_uncertain_tactics_batch_provenet(me_a, op_a, unc_a, moves_arr=mv_a)
+        assert np.array_equal(gm, mv_a)
+        assert np.array_equal(gc, exp_cc)
+        assert np.array_equal(gr, exp_rep)
