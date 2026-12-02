@@ -1,0 +1,237 @@
+{
+  "experiment": "Exp. 32: NetResearch x ProveNet K-A v1 (Self-Experience MDP Synthesis)",
+  "source_csv": "C:\\Users\\thomas\\Projekte\\NetResearch\\results\\provenet\\ka_v1_transitions.csv",
+  "total_transitions": 128000,
+  "v1a_day1": {
+    "label": "v1a_day1",
+    "transitions": 32000,
+    "synth_time_sec": 19.557,
+    "params": {
+      "t1": 7,
+      "s1": 0,
+      "t2": 11,
+      "s2": 0,
+      "r_off": -6,
+      "c_off": 1,
+      "kx": 5,
+      "ky": 4,
+      "dead_l1": 4,
+      "oov_action": 6
+    },
+    "med_dr": {
+      "0": 0,
+      "1": -2,
+      "2": -1,
+      "3": 0,
+      "4": 1,
+      "5": 1,
+      "6": 1,
+      "7": 0,
+      "8": -1
+    },
+    "med_dc": {
+      "0": 0,
+      "1": 0,
+      "2": -1,
+      "3": -2,
+      "4": -1,
+      "5": 0,
+      "6": 1,
+      "7": 2,
+      "8": 1
+    },
+    "mdp_metrics": {
+      "objective": 0.7447870768121677,
+      "terminal_bal": 0.9730995519883118,
+      "terminal_side0": 0.9635194116616238,
+      "terminal_side1": 0.9826796923149997,
+      "disc_bal": 0.46573849604132483,
+      "disc_side0": 0.47284610836591856,
+      "disc_side1": 0.4586308837167313
+    },
+    "v0_mdp_metrics": {
+      "objective": 0.7143924536024722,
+      "terminal_bal": 0.9311364413362229,
+      "terminal_side0": 0.9439472271500835,
+      "terminal_side1": 0.9183256555223624,
+      "disc_bal": 0.449483135261221,
+      "disc_side0": 0.46620268535606574,
+      "disc_side1": 0.4327635851663762
+    },
+    "genome_shape": [
+      4,
+      1,
+      616
+    ],
+    "ticks": 610,
+    "compiler_mismatches": 0,
+    "formal_verification": {
+      "all_proved": true,
+      "theorems": {
+        "valid_action_range": {
+          "status": "PROVED",
+          "tier": "tier2_bitparallel",
+          "vars": 16,
+          "gates": 755,
+          "time_sec": 0.0047
+        },
+        "oov_safe_recovery": {
+          "status": "PROVED",
+          "tier": "tier2_bitparallel",
+          "vars": 16,
+          "gates": 756,
+          "time_sec": 0.0041
+        },
+        "strict_metric_contraction": {
+          "status": "PROVED",
+          "tier": "tier2_bitparallel",
+          "vars": 16,
+          "gates": 916,
+          "time_sec": 0.0057
+        },
+        "exact_geometry_65536": {
+          "status": "PROVED",
+          "tier": "tier2_bitparallel",
+          "vars": 16,
+          "gates": 3741,
+          "time_sec": 0.0229
+        }
+      }
+    },
+    "c99_export": {
+      "mismatches": 0,
+      "vectors_checked": 65536,
+      "sample_l0_vectors_checked": 16,
+      "exhaustive_range_checked": 65536,
+      "ns_per_call": 20996.09,
+      "obj_size": {
+        "text_bytes": 544,
+        "rodata_bytes": 5136,
+        "data_bytes": 0,
+        "bss_bytes": 0,
+        "flash_total_bytes": 5680
+      }
+    },
+    "outputs": {
+      "truth_table_csv": "C:\\Users\\thomas\\Projekte\\ProveNet\\experiments\\brains\\ka_truth_table_v1a.csv",
+      "genome_npy": "C:\\Users\\thomas\\Projekte\\ProveNet\\experiments\\brains\\exp32_ka_v1a_genome.npy",
+      "c99_kernel": "C:\\Users\\thomas\\Projekte\\ProveNet\\experiments\\brains\\exp32_ka_v1a_c99.c"
+    }
+  },
+  "v1b_all_days": {
+    "label": "v1b_all_days",
+    "transitions": 128000,
+    "synth_time_sec": 18.438,
+    "params": {
+      "t1": 7,
+      "s1": 0,
+      "t2": 11,
+      "s2": 0,
+      "r_off": -6,
+      "c_off": 1,
+      "kx": 1,
+      "ky": 1,
+      "dead_l1": 1,
+      "oov_action": 5
+    },
+    "med_dr": {
+      "0": 0,
+      "1": -2,
+      "2": -1,
+      "3": 0,
+      "4": 1,
+      "5": 1,
+      "6": 1,
+      "7": 0,
+      "8": -1
+    },
+    "med_dc": {
+      "0": 0,
+      "1": 0,
+      "2": -1,
+      "3": -2,
+      "4": -1,
+      "5": 0,
+      "6": 1,
+      "7": 2,
+      "8": 1
+    },
+    "mdp_metrics": {
+      "objective": 0.7669557520525709,
+      "terminal_bal": 0.9877570015205988,
+      "terminal_side0": 0.9822350544719882,
+      "terminal_side1": 0.9932789485692093,
+      "disc_bal": 0.49708755825831474,
+      "disc_side0": 0.4956241893902161,
+      "disc_side1": 0.4985509271264137
+    },
+    "v0_mdp_metrics": {
+      "objective": 0.7099694391408526,
+      "terminal_bal": 0.9148422809792323,
+      "terminal_side0": 0.9541076946642411,
+      "terminal_side1": 0.8755768672942235,
+      "disc_bal": 0.4595692991161664,
+      "disc_side0": 0.4667444998864662,
+      "disc_side1": 0.4523940983458665
+    },
+    "genome_shape": [
+      4,
+      1,
+      608
+    ],
+    "ticks": 602,
+    "compiler_mismatches": 0,
+    "formal_verification": {
+      "all_proved": true,
+      "theorems": {
+        "valid_action_range": {
+          "status": "PROVED",
+          "tier": "tier2_bitparallel",
+          "vars": 16,
+          "gates": 681,
+          "time_sec": 0.004
+        },
+        "oov_safe_recovery": {
+          "status": "PROVED",
+          "tier": "tier2_bitparallel",
+          "vars": 16,
+          "gates": 682,
+          "time_sec": 0.0024
+        },
+        "strict_metric_contraction": {
+          "status": "PROVED",
+          "tier": "tier2_bitparallel",
+          "vars": 16,
+          "gates": 842,
+          "time_sec": 0.0031
+        },
+        "exact_geometry_65536": {
+          "status": "PROVED",
+          "tier": "tier2_bitparallel",
+          "vars": 16,
+          "gates": 3262,
+          "time_sec": 0.0202
+        }
+      }
+    },
+    "c99_export": {
+      "mismatches": 0,
+      "vectors_checked": 65536,
+      "sample_l0_vectors_checked": 16,
+      "exhaustive_range_checked": 65536,
+      "ns_per_call": 20751.95,
+      "obj_size": {
+        "text_bytes": 544,
+        "rodata_bytes": 5072,
+        "data_bytes": 0,
+        "bss_bytes": 0,
+        "flash_total_bytes": 5616
+      }
+    },
+    "outputs": {
+      "truth_table_csv": "C:\\Users\\thomas\\Projekte\\ProveNet\\experiments\\brains\\ka_truth_table_v1b.csv",
+      "genome_npy": "C:\\Users\\thomas\\Projekte\\ProveNet\\experiments\\brains\\exp32_ka_v1b_genome.npy",
+      "c99_kernel": "C:\\Users\\thomas\\Projekte\\ProveNet\\experiments\\brains\\exp32_ka_v1b_c99.c"
+    }
+  }
+}

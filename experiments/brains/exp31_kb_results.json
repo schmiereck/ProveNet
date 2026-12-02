@@ -25,7 +25,7 @@
   "train": {
     "boards": 1747,
     "masks": 47169,
-    "time_sec": 8.668,
+    "time_sec": 8.35,
     "legal_mismatches": 0,
     "cap_mismatches": 0,
     "reply_cap_mismatches": 0,
@@ -36,13 +36,21 @@
   "test": {
     "boards": 554,
     "masks": 14958,
-    "time_sec": 2.903,
+    "time_sec": 2.771,
     "legal_mismatches": 0,
     "cap_mismatches": 0,
     "reply_cap_mismatches": 0,
     "total_mismatches": 0,
     "boards_with_any_error": 0,
     "accuracy": 1.0
+  },
+  "kb_queries_v0": {
+    "boards": 4688,
+    "masks": 126576,
+    "ref_mismatches": 0,
+    "time_sec": 20.747,
+    "queries_csv": "C:\\Users\\thomas\\Projekte\\NetResearch\\results\\provenet\\kb_queries_v0.csv",
+    "out_csv": "C:\\Users\\thomas\\Projekte\\ProveNet\\experiments\\brains\\exp31_kb_queries_v0_predictions.csv"
   },
   "formal_proofs": {
     "all_proved": true,
@@ -59,21 +67,21 @@
         "tier": "per_cell(tier2_5_robdd+tier3_dpll)",
         "vars": 72,
         "gates": 41905,
-        "time_sec": 1.9847
+        "time_sec": 2.2964
       },
       "channel_isolation_13ch": {
         "status": "PROVED",
         "tier": "per_cell(tier1_aig_const+tier2_5_robdd+tier2_bitparallel)",
         "vars": 50,
         "gates": 11647,
-        "time_sec": 0.0811
+        "time_sec": 0.087
       },
       "inductive_soundness_closed_group": {
         "status": "PROVED",
         "tier": "per_cell(tier1_aig_const+tier3_dpll)",
         "vars": 37,
         "gates": 2792,
-        "time_sec": 2.2204
+        "time_sec": 2.4194
       },
       "inductive_completeness_1hop_progress": {
         "status": "PROVED",
@@ -87,7 +95,7 @@
         "tier": "per_cell(tier1_aig_const+tier2_5_robdd)",
         "vars": 27,
         "gates": 29941,
-        "time_sec": 0.3117
+        "time_sec": 0.316
       }
     }
   },
@@ -98,7 +106,7 @@
     "core_wave_mismatches": 0,
     "total_mismatches": 0,
     "wave_ns_per_call": 0.0,
-    "board_us_per_call": 270.0,
+    "board_us_per_call": 295.0,
     "core_obj_size": {
       "text_bytes": 496,
       "rodata_bytes": 432,

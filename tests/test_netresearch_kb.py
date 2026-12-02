@@ -15,8 +15,10 @@ from src.netresearch_kb import (
     eval_cg_reference,
     evaluate_cg_board_provenet,
     evaluate_cg_boards_provenet,
+    evaluate_kb_queries_csv,
     export_kb_c99_and_verify,
     load_cg_csv,
+    load_cg_queries_csv,
     verify_kb_provenet_formal,
 )
 from src.topology import OrthGrid2D
@@ -199,3 +201,26 @@ def test_kb_c99_export_and_verify(tmp_path: Path) -> None:
     assert c_out.exists()
     assert not list(Path(".").glob("*.o"))
     assert not list(Path(".").glob("*.exe"))
+
+
+def test_kb_queries_v0_loader_and_roundtrip(tmp_path: Path) -> None:
+    q_csv = tmp_path / "queries.csv"
+    out_csv = tmp_path / "preds.csv"
+    # Enthält leeres Brett, normale Stellung sowie ein "fehlgelesenes" 0-Freiheiten-Brett
+    zero_lib_me = _mask_from_coords([(0, 0)])
+    zero_lib_op = _mask_from_coords([(0, 1), (1, 0)])
+    q_csv.write_text(
+        f"me,op\n0,0\n8,16\n{zero_lib_me},{zero_lib_op}\n",
+        encoding="utf-8",
+    )
+    me_q, op_q = load_cg_queries_csv(q_csv)
+    assert me_q.tolist() == [0, 8, zero_lib_me]
+    assert op_q.tolist() == [0, 16, zero_lib_op]
+
+    rep = evaluate_kb_queries_csv(q_csv, out_csv)
+    assert rep["boards"] == 3
+    assert rep["masks"] == 81
+    assert rep["ref_mismatches"] == 0
+    me_out, op_out, leg_out, cap_out, rep_out = load_cg_csv(out_csv)
+    assert me_out.tolist() == [0, 8, zero_lib_me]
+    assert leg_out.shape == (3,) and cap_out.shape == (3,) and rep_out.shape == (3, 25)

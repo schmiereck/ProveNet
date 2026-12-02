@@ -16,6 +16,7 @@ from src.netresearch_kb import (
     OrthGrid2D,
     build_kb_liberty_wave_genome,
     evaluate_cg_boards_provenet,
+    evaluate_kb_queries_csv,
     export_kb_c99_and_verify,
     export_kb_predictions_csv,
     load_cg_csv,
@@ -115,6 +116,21 @@ def main() -> None:
         f"board_us={c99_report['board_us_per_call']:.1f} us, wave_ns={c99_report['wave_ns_per_call']:.1f} ns"
     )
 
+    # 5) Optional: NetResearch Live-Lookahead-Abfragen (kb_queries_v0.csv)
+    queries_csv = nr_dir / "kb_queries_v0.csv"
+    queries_report = None
+    if queries_csv.exists():
+        q_out_csv = brains_dir / "exp31_kb_queries_v0_predictions.csv"
+        queries_report = evaluate_kb_queries_csv(
+            queries_csv, q_out_csv, genome=genome, ticks=KB_TICKS
+        )
+        print(
+            f"Queries v0 ({queries_report['boards']} Bretter, {queries_report['masks']} Masken) "
+            f"in {queries_report['time_sec']:.2f} s: ref_mismatches={queries_report['ref_mismatches']} "
+            f"-> {q_out_csv}"
+        )
+        assert queries_report["ref_mismatches"] == 0, f"Queries mismatch: {queries_report}"
+
     summary = {
         "experiment": "Exp. 31: NetResearch x ProveNet K-B (Capture-Go 5x5)",
         "ticks": KB_TICKS,
@@ -133,6 +149,7 @@ def main() -> None:
             **te_err,
             "accuracy": 1.0 - te_err["total_mismatches"] / float(max(1, len(te_me) * 27)),
         },
+        "kb_queries_v0": queries_report,
         "formal_proofs": proofs,
         "c99": c99_report,
         "outputs": {

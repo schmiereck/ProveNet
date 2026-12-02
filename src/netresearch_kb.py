@@ -396,6 +396,18 @@ def load_cg_csv(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndar
     )
 
 
+def load_cg_queries_csv(path: Path) -> tuple[np.ndarray, np.ndarray]:
+    """Lädt eine 2-spaltige Abfrage-CSV `(me, op)` -> `(me_u32, op_u32)`."""
+    me_l: list[int] = []
+    op_l: list[int] = []
+    with path.open("r", encoding="utf-8", newline="") as fh:
+        reader = csv.DictReader(fh)
+        for row in reader:
+            me_l.append(int(row["me"]))
+            op_l.append(int(row["op"]))
+    return np.asarray(me_l, dtype=np.uint32), np.asarray(op_l, dtype=np.uint32)
+
+
 def export_kb_predictions_csv(
     me_arr: np.ndarray,
     op_arr: np.ndarray,
@@ -415,6 +427,39 @@ def export_kb_predictions_csv(
             row = [int(me_arr[i]), int(op_arr[i]), int(legal_arr[i]), int(cap_arr[i])]
             row.extend(int(v) for v in reply_arr[i].tolist())
             w.writerow(row)
+
+
+def evaluate_kb_queries_csv(
+    queries_csv: Path,
+    out_csv: Path,
+    genome: np.ndarray | None = None,
+    ticks: int = KB_TICKS,
+) -> dict[str, Any]:
+    """Wertet alle `(me, op)` Bretter aus `queries_csv` via ProveNet-`LayerStack` aus & prüft gegen BFS-Referenz."""
+    t0 = time.perf_counter()
+    me_arr, op_arr = load_cg_queries_csv(queries_csv)
+    leg_p, cap_p, rep_p = evaluate_cg_boards_provenet(
+        me_arr, op_arr, genome=genome, ticks=ticks
+    )
+    ref_mismatches = 0
+    for i in range(int(len(me_arr))):
+        l_ref, c_ref, r_ref = eval_cg_reference(int(me_arr[i]), int(op_arr[i]))
+        if int(leg_p[i]) != l_ref:
+            ref_mismatches += 1
+        if int(cap_p[i]) != c_ref:
+            ref_mismatches += 1
+        if rep_p[i].tolist() != r_ref:
+            ref_mismatches += 1
+    export_kb_predictions_csv(me_arr, op_arr, leg_p, cap_p, rep_p, out_csv)
+    elapsed = time.perf_counter() - t0
+    return {
+        "boards": int(len(me_arr)),
+        "masks": int(len(me_arr) * (2 + CG_CELLS)),
+        "ref_mismatches": ref_mismatches,
+        "time_sec": round(elapsed, 3),
+        "queries_csv": str(queries_csv),
+        "out_csv": str(out_csv),
+    }
 
 
 # ---------------------------------------------------------------------------
