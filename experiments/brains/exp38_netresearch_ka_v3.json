@@ -1,0 +1,283 @@
+{
+  "experiment": "Exp. 38: NetResearch x ProveNet K-A v3 (Temporal-Context MDP Synthesis)",
+  "source_csv": "C:\\Users\\thomas\\Projekte\\NetResearch\\results\\provenet\\ka_v3_transitions.csv",
+  "transitions": 128000,
+  "synth_time_sec": 47.045,
+  "params": {
+    "t1": 7,
+    "s1": 0,
+    "t2": 11,
+    "s2": 0,
+    "r_off": -5,
+    "c_off": 1,
+    "kx": 1,
+    "ky": 1,
+    "dead_l1": 2,
+    "oov_action": 5
+  },
+  "num_cur_patches": 26,
+  "cur_patches": {
+    "32": 6,
+    "33": 6,
+    "34": 7,
+    "39": 6,
+    "45": 3,
+    "46": 4,
+    "50": 6,
+    "52": 7,
+    "58": 3,
+    "62": 4,
+    "86": 8,
+    "89": 2,
+    "107": 3,
+    "118": 1,
+    "119": 8,
+    "121": 1,
+    "123": 3,
+    "150": 8,
+    "153": 2,
+    "166": 8,
+    "169": 2,
+    "228": 8,
+    "229": 8,
+    "230": 8,
+    "236": 1,
+    "237": 1
+  },
+  "num_motion_patches": 16,
+  "motion_patches": {
+    "71": 6,
+    "88": 2,
+    "125": 3,
+    "290": 6,
+    "583": 6,
+    "615": 8,
+    "807": 5,
+    "813": 4,
+    "1035": 5,
+    "1305": 5,
+    "1314": 6,
+    "1351": 6,
+    "1936": 7,
+    "2086": 5,
+    "2089": 5,
+    "2119": 6
+  },
+  "motion_patches_human": {
+    "cur=(4,7),dir=(-1,-1)": 6,
+    "cur=(5,8),dir=(-1,-1)": 2,
+    "cur=(7,13),dir=(-1,-1)": 3,
+    "cur=(2,2),dir=(-1,+0)": 6,
+    "cur=(4,7),dir=(-1,+1)": 6,
+    "cur=(6,7),dir=(-1,+1)": 8,
+    "cur=(2,7),dir=(+0,-1)": 5,
+    "cur=(2,13),dir=(+0,-1)": 4,
+    "cur=(0,11),dir=(+0,+0)": 5,
+    "cur=(1,9),dir=(+0,+1)": 5,
+    "cur=(2,2),dir=(+0,+1)": 6,
+    "cur=(4,7),dir=(+0,+1)": 6,
+    "cur=(9,0),dir=(+1,+0)": 7,
+    "cur=(2,6),dir=(+1,+1)": 5,
+    "cur=(2,9),dir=(+1,+1)": 5,
+    "cur=(4,7),dir=(+1,+1)": 6
+  },
+  "base_motion_metrics_h8": {
+    "objective": 0.7079012541351167,
+    "terminal_bal": 0.9431828059678349,
+    "terminal_side0": 0.9263333314111907,
+    "terminal_side1": 0.9600322805244794,
+    "disc_bal": 0.420334913006239,
+    "disc_side0": 0.40997272589568357,
+    "disc_side1": 0.4306971001167944
+  },
+  "base_motion_metrics_h10": {
+    "objective": 0.755851228251427,
+    "terminal_bal": 0.9795378809974723,
+    "terminal_side0": 0.9724682590882281,
+    "terminal_side1": 0.9866075029067165,
+    "disc_bal": 0.4824564304507049,
+    "disc_side0": 0.4722170608096078,
+    "disc_side1": 0.4926958000918021
+  },
+  "cur_motion_metrics_h8": {
+    "objective": 0.7156240715997837,
+    "terminal_bal": 0.9489162411042722,
+    "terminal_side0": 0.9342267034956484,
+    "terminal_side1": 0.9636057787128962,
+    "disc_bal": 0.4304891977609643,
+    "disc_side0": 0.419496237914814,
+    "disc_side1": 0.4414821576071147
+  },
+  "cur_motion_metrics_h10": {
+    "objective": 0.7611685247847209,
+    "terminal_bal": 0.9815816732524776,
+    "terminal_side0": 0.9757265999528542,
+    "terminal_side1": 0.987436746552102,
+    "disc_bal": 0.4917746766574624,
+    "disc_side0": 0.481141960839319,
+    "disc_side1": 0.502407392475606
+  },
+  "ctx_motion_metrics_h8": {
+    "objective": 0.7173780547075768,
+    "terminal_bal": 0.9507365795013172,
+    "terminal_side0": 0.9366472769727434,
+    "terminal_side1": 0.964825882029891,
+    "disc_bal": 0.4321620799596717,
+    "disc_side0": 0.42192439590919056,
+    "disc_side1": 0.44239976401015285
+  },
+  "ctx_motion_metrics_h10": {
+    "objective": 0.7627611904775488,
+    "terminal_bal": 0.983116599163513,
+    "terminal_side0": 0.9775356499891654,
+    "terminal_side1": 0.9886975483378608,
+    "disc_bal": 0.4934379131947033,
+    "disc_side0": 0.4835149796668852,
+    "disc_side1": 0.5033608467225213
+  },
+  "seed_cv_2fold": [
+    {
+      "train_seed": 0,
+      "test_seed": 1,
+      "num_cur_patches": 24,
+      "num_motion_patches": 7,
+      "cur_only_h8": {
+        "objective": 0.7121720142017707,
+        "terminal_bal": 0.9453598384871394,
+        "terminal_side0": 0.9320651084801024,
+        "terminal_side1": 0.9586545684941763,
+        "disc_bal": 0.42716467340854214,
+        "disc_side0": 0.41685570287462,
+        "disc_side1": 0.43747364394246413
+      },
+      "ctx_h8": {
+        "objective": 0.7136804086922071,
+        "terminal_bal": 0.9469146370387366,
+        "terminal_side0": 0.934659268541258,
+        "terminal_side1": 0.9591700055362151,
+        "disc_bal": 0.4286163518242265,
+        "disc_side0": 0.4192710390996141,
+        "disc_side1": 0.43796166454883906
+      },
+      "cur_only_h10": {
+        "objective": 0.758199061635475,
+        "terminal_bal": 0.9788629844733641,
+        "terminal_side0": 0.9737584586157748,
+        "terminal_side1": 0.9839675103309533,
+        "disc_bal": 0.48849871150027707,
+        "disc_side0": 0.4785758172517607,
+        "disc_side1": 0.4984216057487933
+      },
+      "ctx_h10": {
+        "objective": 0.7592403945796522,
+        "terminal_bal": 0.9796162301943748,
+        "terminal_side0": 0.9750065111714763,
+        "terminal_side1": 0.9842259492172738,
+        "disc_bal": 0.4898921510505467,
+        "disc_side0": 0.48089398826174373,
+        "disc_side1": 0.49889031383934973
+      }
+    },
+    {
+      "train_seed": 1,
+      "test_seed": 0,
+      "num_cur_patches": 27,
+      "num_motion_patches": 8,
+      "cur_only_h8": {
+        "objective": 0.7112624937319242,
+        "terminal_bal": 0.9443128517372341,
+        "terminal_side0": 0.9318542623005865,
+        "terminal_side1": 0.9567714411738814,
+        "disc_bal": 0.42642316728098983,
+        "disc_side0": 0.41954043965435006,
+        "disc_side1": 0.4333058949076298
+      },
+      "ctx_h8": {
+        "objective": 0.7115069556542544,
+        "terminal_bal": 0.9442795954884664,
+        "terminal_side0": 0.9307927692452964,
+        "terminal_side1": 0.9577664217316362,
+        "disc_bal": 0.42700706252355064,
+        "disc_side0": 0.41910094936161657,
+        "disc_side1": 0.4349131756854845
+      },
+      "cur_only_h10": {
+        "objective": 0.7582489533203252,
+        "terminal_bal": 0.979468557564808,
+        "terminal_side0": 0.9739888288628278,
+        "terminal_side1": 0.9849482862667887,
+        "disc_bal": 0.4878694370215127,
+        "disc_side0": 0.4809646136399271,
+        "disc_side1": 0.49477426040309835
+      },
+      "ctx_h10": {
+        "objective": 0.7583708842619048,
+        "terminal_bal": 0.9792821258355326,
+        "terminal_side0": 0.9734399512432208,
+        "terminal_side1": 0.985124300427844,
+        "disc_bal": 0.48836825567191494,
+        "disc_side0": 0.48049852518011926,
+        "disc_side1": 0.4962379861637106
+      }
+    }
+  ],
+  "genome_shape": [
+    4,
+    1,
+    1536
+  ],
+  "ticks": 1536,
+  "compiler_mismatches": 0,
+  "formal_verification": {
+    "all_proved": true,
+    "theorems": {
+      "valid_action_range": {
+        "status": "PROVED",
+        "tier": "tier2_bitparallel",
+        "vars": 16,
+        "gates": 824,
+        "time_sec": 0.005
+      },
+      "oov_safe_recovery": {
+        "status": "PROVED",
+        "tier": "tier2_bitparallel",
+        "vars": 16,
+        "gates": 825,
+        "time_sec": 0.0032
+      },
+      "strict_metric_contraction": {
+        "status": "PROVED",
+        "tier": "tier2_bitparallel",
+        "vars": 16,
+        "gates": 864,
+        "time_sec": 0.0031
+      },
+      "exact_context_spec_65536": {
+        "status": "PROVED",
+        "tier": "tier2_bitparallel",
+        "vars": 16,
+        "gates": 1922,
+        "time_sec": 0.01
+      }
+    }
+  },
+  "c99_export": {
+    "mismatches": 0,
+    "vectors_checked": 65536,
+    "sample_l0_vectors_checked": 16,
+    "exhaustive_range_checked": 65536,
+    "ns_per_call": 55908.2,
+    "obj_size": {
+      "text_bytes": 544,
+      "rodata_bytes": 12496,
+      "data_bytes": 0,
+      "bss_bytes": 0,
+      "flash_total_bytes": 13040
+    }
+  },
+  "outputs": {
+    "truth_table_csv": "C:\\Users\\thomas\\Projekte\\ProveNet\\experiments\\brains\\ka_truth_table_v3.csv",
+    "genome_npy": "C:\\Users\\thomas\\Projekte\\ProveNet\\experiments\\brains\\exp38_ka_v3_genome.npy",
+    "c99_kernel": "C:\\Users\\thomas\\Projekte\\ProveNet\\experiments\\brains\\exp38_ka_v3_c99.c"
+  }
+}

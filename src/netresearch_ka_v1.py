@@ -12,9 +12,12 @@ import numpy as np
 
 from src.netresearch_ka import (
     KAParams,
+    compile_ka_ctx_to_provenet_genome,
     compile_ka_to_provenet_genome,
+    eval_ka_ctx_integer_spec,
     eval_ka_integer_spec,
     evaluate_ka_provenet_all_65536,
+    verify_ka_ctx_provenet_formal,
     verify_ka_provenet_formal,
 )
 
@@ -475,6 +478,439 @@ def synthesize_ka_v2_params(
         "base_mdp_metrics_h10": evaluate_policy_in_mdp(pi_base, mdp, horizon=10),
         "v1b_mdp_metrics_h8": evaluate_policy_in_mdp(pi_v1b, mdp, horizon=8),
         "v1b_mdp_metrics_h10": evaluate_policy_in_mdp(pi_v1b, mdp, horizon=10),
+        "genome": genome,
+        "ticks": int(ticks),
+        "table": net_table,
+        "compiler_mismatches": compiler_mismatches,
+        "formal_verification": proofs,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Experiment 38: K-A v3 — Zeitkontext-Synthese (cur + Konsens-Bewegungs-Patches)
+# ---------------------------------------------------------------------------
+
+_MOTION_STATES: int = 2305
+_MOTION_OOV: int = 2304
+
+
+def load_ka_v3_transitions_csv(path: Path) -> tuple[np.ndarray, np.ndarray]:
+    """Lädt `ka_v3_transitions.csv` (`code = col | row<<4 | prev_col<<8 | prev_row<<12`) -> `(arr, seeds)`."""
+    rows: list[tuple[int, int, int, int, int, int, int, int]] = []
+    seeds: list[int] = []
+    with path.open("r", encoding="utf-8", newline="") as fh:
+        reader = csv.DictReader(fh)
+        for row in reader:
+            seeds.append(int(row["seed"]))
+            rows.append(
+                (
+                    int(row["day"]),
+                    int(row["t"]),
+                    int(row["side"]),
+                    int(row["code"]),
+                    int(row["action"]),
+                    int(row["next_code"]),
+                    int(row["near_next"]),
+                    int(row["success_end"]),
+                )
+            )
+    return np.asarray(rows, dtype=np.int64), np.asarray(seeds, dtype=np.int64)
+
+
+def _code_to_motion_key(code: int) -> int:
+    """Bildet einen 16-Bit Kontext-Code auf den Motion-State `(dr_sgn*3 + dc_sgn)<<8 | cur` (`0..2304`) ab."""
+    c = int(code)
+    if c == 0xFFFF:
+        return _MOTION_OOV
+    hc = c & 0xF
+    hr = (c >> 4) & 0xF
+    pc = (c >> 8) & 0xF
+    pr = (c >> 12) & 0xF
+    dr = 2 if hr > pr else (0 if hr < pr else 1)
+    dc = 2 if hc > pc else (0 if hc < pc else 1)
+    return ((dr * 3 + dc) << 8) | (c & 0xFF)
+
+
+def build_motion_context_mdp(
+    arr: np.ndarray,
+    alpha_m: float = 3.0,
+    alpha_cur: float = 1.0,
+) -> dict[str, Any]:
+    """Erstellt ein hierarchisches `2305`-Zustands-MDP `(cur, dr_sgn, dc_sgn)` mit `cur`-Backoff."""
+    data = np.asarray(arr, dtype=np.int64)
+    cur_cnt: dict[tuple[int, int], dict[int, int]] = defaultdict(lambda: defaultdict(int))
+    cur_tot: dict[tuple[int, int], int] = defaultdict(int)
+    cur_near: dict[tuple[int, int], int] = defaultdict(int)
+    near_s_sum = np.zeros(_NUM_STATES, dtype=np.float64)
+    near_s_cnt = np.zeros(_NUM_STATES, dtype=np.float64)
+    dr_a: dict[int, list[int]] = defaultdict(list)
+    dc_a: dict[int, list[int]] = defaultdict(list)
+
+    m_cnt: dict[tuple[int, int], dict[int, int]] = defaultdict(lambda: defaultdict(int))
+    m_tot: dict[tuple[int, int], int] = defaultdict(int)
+    m_near: dict[tuple[int, int], int] = defaultdict(int)
+    init_s = [np.zeros(_MOTION_STATES, dtype=np.float64), np.zeros(_MOTION_STATES, dtype=np.float64)]
+
+    for row in data:
+        _d, t, sd, c, a, nc, nn, _se = (int(v) for v in row)
+        mk = _code_to_motion_key(c)
+        nmk = _code_to_motion_key(nc)
+        cs = _OOV_STATE if c == 0xFFFF else (c & 0xFF)
+        ncs = _OOV_STATE if nc == 0xFFFF else (nc & 0xFF)
+        m_cnt[(mk, a)][nmk] += 1
+        m_tot[(mk, a)] += 1
+        m_near[(mk, a)] += nn
+        cur_cnt[(cs, a)][ncs] += 1
+        cur_tot[(cs, a)] += 1
+        cur_near[(cs, a)] += nn
+        near_s_sum[ncs] += float(nn)
+        near_s_cnt[ncs] += 1.0
+        if t == 0 and sd in (0, 1):
+            init_s[sd][mk] += 1.0
+        if cs < 256 and ncs < 256:
+            dr_a[a].append((ncs >> 4) - (cs >> 4))
+            dc_a[a].append((ncs & 0xF) - (cs & 0xF))
+
+    for sd in (0, 1):
+        s_sum = float(init_s[sd].sum())
+        if s_sum > 0.0:
+            init_s[sd] /= s_sum
+        else:
+            init_s[sd][:] = 1.0 / float(_MOTION_STATES)
+    init_bal = 0.5 * init_s[0] + 0.5 * init_s[1]
+
+    med_dr = {a: int(round(float(np.median(dr_a[a])))) if dr_a[a] else 0 for a in range(9)}
+    med_dc = {a: int(round(float(np.median(dc_a[a])))) if dc_a[a] else 0 for a in range(9)}
+    p_near_cur = np.where(near_s_cnt > 0.0, near_s_sum / np.maximum(1.0, near_s_cnt), 0.0)
+
+    trans: dict[tuple[int, int], tuple[np.ndarray, np.ndarray]] = {}
+    rew = np.zeros((_MOTION_STATES, 9), dtype=np.float64)
+
+    for mk in range(_MOTION_STATES):
+        cs = _OOV_STATE if mk == _MOTION_OOV else (mk & 0xFF)
+
+        def _lift(ncs: int) -> int:
+            if ncs == _OOV_STATE:
+                return _MOTION_OOV
+            if cs == _OOV_STATE:
+                return (4 << 8) | ncs
+            dr = 2 if (ncs >> 4) > (cs >> 4) else (0 if (ncs >> 4) < (cs >> 4) else 1)
+            dc = 2 if (ncs & 0xF) > (cs & 0xF) else (0 if (ncs & 0xF) < (cs & 0xF) else 1)
+            return ((dr * 3 + dc) << 8) | ncs
+
+        for a in range(9):
+            n_cur = cur_tot.get((cs, a), 0)
+            if cs < 256:
+                r0, c0 = cs >> 4, cs & 0xF
+                nr = max(0, min(15, r0 + med_dr[a]))
+                nc0 = max(0, min(15, c0 + med_dc[a]))
+                ns_bk = (nr << 4) | nc0
+                r_bk = float(p_near_cur[ns_bk])
+            else:
+                ns_bk = _OOV_STATE
+                r_bk = 0.0
+
+            bk_probs: dict[int, float] = defaultdict(float)
+            if n_cur > 0:
+                r_cur = (float(cur_near[(cs, a)]) + alpha_cur * r_bk) / (float(n_cur) + alpha_cur)
+                denom_c = float(n_cur) + alpha_cur
+                for ncs, cnt_v in cur_cnt[(cs, a)].items():
+                    bk_probs[_lift(ncs)] += float(cnt_v) / denom_c
+                bk_probs[_lift(ns_bk)] += alpha_cur / denom_c
+            else:
+                r_cur = r_bk
+                bk_probs[_lift(ns_bk)] = 1.0
+
+            n_m = m_tot.get((mk, a), 0)
+            if n_m > 0:
+                denom_m = float(n_m) + alpha_m
+                rew[mk, a] = (float(m_near[(mk, a)]) + alpha_m * r_cur) / denom_m
+                dist: dict[int, float] = defaultdict(float)
+                for nmk, cnt_v in m_cnt[(mk, a)].items():
+                    dist[nmk] += float(cnt_v) / denom_m
+                for nmk, pr in bk_probs.items():
+                    dist[nmk] += pr * (alpha_m / denom_m)
+                trans[(mk, a)] = (
+                    np.fromiter(dist.keys(), dtype=np.int32),
+                    np.fromiter(dist.values(), dtype=np.float64),
+                )
+            else:
+                rew[mk, a] = r_cur
+                trans[(mk, a)] = (
+                    np.fromiter(bk_probs.keys(), dtype=np.int32),
+                    np.fromiter(bk_probs.values(), dtype=np.float64),
+                )
+
+    return {
+        "trans": trans,
+        "rew": rew,
+        "init_side0": init_s[0],
+        "init_side1": init_s[1],
+        "init_bal": init_bal,
+        "m_tot": m_tot,
+        "m_near": m_near,
+        "med_dr": med_dr,
+        "med_dc": med_dc,
+        "transitions": int(len(data)),
+    }
+
+
+def evaluate_policy_in_motion_mdp(
+    pi_2305: np.ndarray,
+    mdp: dict[str, Any],
+    horizon: int = 8,
+    gamma: float = 0.88,
+) -> dict[str, float]:
+    """Berechnet geschlossene Zielerreichung einer Policy im 2305-Zustands Motion-MDP."""
+    pi = np.asarray(pi_2305, dtype=np.int32).ravel()
+    trans, rew = mdp["trans"], mdp["rew"]
+    r_pi = rew[np.arange(_MOTION_STATES), pi]
+    src_l, dst_l, val_l = [], [], []
+    for mk in range(_MOTION_STATES):
+        dsts, vals = trans[(mk, int(pi[mk]))]
+        src_l.append(np.full(len(dsts), mk, dtype=np.int32))
+        dst_l.append(dsts)
+        val_l.append(vals)
+    srcs = np.concatenate(src_l)
+    dsts = np.concatenate(dst_l)
+    vals = np.concatenate(val_l)
+
+    def _roll(init_d: np.ndarray) -> tuple[float, float]:
+        dist = init_d.copy()
+        disc = 0.0
+        w_sum = 0.0
+        g = 1.0
+        last_r = 0.0
+        for _ in range(horizon):
+            last_r = float(dist @ r_pi)
+            disc += g * last_r
+            w_sum += g
+            g *= gamma
+            nxt = np.zeros(_MOTION_STATES, dtype=np.float64)
+            np.add.at(nxt, dsts, dist[srcs] * vals)
+            dist = nxt
+        return last_r, disc / max(1e-12, w_sum)
+
+    term_bal, disc_bal = _roll(mdp["init_bal"])
+    term_s0, disc_s0 = _roll(mdp["init_side0"])
+    term_s1, disc_s1 = _roll(mdp["init_side1"])
+    return {
+        "objective": 0.55 * term_bal + 0.45 * disc_bal,
+        "terminal_bal": term_bal,
+        "terminal_side0": term_s0,
+        "terminal_side1": term_s1,
+        "disc_bal": disc_bal,
+        "disc_side0": disc_s0,
+        "disc_side1": disc_s1,
+    }
+
+
+def _lift_cur_policy_to_motion(pi_257: np.ndarray) -> np.ndarray:
+    out = np.empty(_MOTION_STATES, dtype=np.int32)
+    for mk in range(_MOTION_OOV):
+        out[mk] = int(pi_257[mk & 0xFF])
+    out[_MOTION_OOV] = int(pi_257[_OOV_STATE])
+    return out
+
+
+def fit_consensus_motion_patches(
+    arr: np.ndarray,
+    seeds: np.ndarray | None,
+    pi_cur_2305: np.ndarray,
+    params: KAParams,
+    min_n_half: int = 15,
+    margin: float = 0.03,
+    gamma: float = 0.88,
+    stay_near_thresh: float = 0.985,
+) -> tuple[np.ndarray, dict[int, int]]:
+    """Findet kontraktions-erhaltende Motion-Patches `mkey -> action`, auf die sich 2 Hälften einigen."""
+    data = np.asarray(arr, dtype=np.int64)
+    uniq_s = np.unique(seeds) if seeds is not None else np.array([], dtype=np.int64)
+    if len(uniq_s) >= 2:
+        h0 = data[seeds == uniq_s[0]]
+        h1 = data[seeds == uniq_s[1]]
+    else:
+        ep_parity = (np.arange(len(data)) // 8) % 2
+        h0 = data[ep_parity == 0]
+        h1 = data[ep_parity == 1]
+
+    def _fit_half(d_sub: np.ndarray) -> dict[int, int]:
+        mdp = build_motion_context_mdp(d_sub)
+        trans, rew = mdp["trans"], mdp["rew"]
+        m_tot, m_near = mdp["m_tot"], mdp["m_near"]
+        pi = np.asarray(pi_cur_2305, dtype=np.int32).copy()
+        for _ in range(6):
+            r_pi = rew[np.arange(_MOTION_STATES), pi]
+            src_l, dst_l, val_l = [], [], []
+            for mk in range(_MOTION_STATES):
+                dsts, vals = trans[(mk, int(pi[mk]))]
+                src_l.append(np.full(len(dsts), mk, dtype=np.int32))
+                dst_l.append(dsts)
+                val_l.append(vals)
+            srcs = np.concatenate(src_l)
+            dsts = np.concatenate(dst_l)
+            vals = np.concatenate(val_l)
+            v_vec = np.zeros(_MOTION_STATES, dtype=np.float64)
+            for _sw in range(100):
+                pv = np.zeros(_MOTION_STATES, dtype=np.float64)
+                np.add.at(pv, srcs, vals * v_vec[dsts])
+                v_vec = r_pi + gamma * pv
+
+            new_pi = pi.copy()
+            for mk in range(_MOTION_OOV):
+                cur_s = mk & 0xFF
+                a0 = int(pi_cur_2305[mk])
+                cands = [a0]
+                if a0 != 0:
+                    prev_a = 8 if a0 == 1 else a0 - 1
+                    next_a = 1 if a0 == 8 else a0 + 1
+                    for ca in (prev_a, next_a):
+                        if _respects_contraction(cur_s, ca, params):
+                            cands.append(ca)
+                    n0 = m_tot.get((mk, 0), 0)
+                    if n0 >= 15 and (float(m_near.get((mk, 0), 0)) / float(n0)) >= stay_near_thresh:
+                        cands.append(0)
+                else:
+                    for ca in range(1, 9):
+                        if _respects_contraction(cur_s, ca, params):
+                            cands.append(ca)
+
+                d0, v0 = trans[(mk, a0)]
+                q0 = float(rew[mk, a0]) + gamma * float(v0 @ v_vec[d0])
+                best_a, best_q = a0, q0
+                for ca in cands:
+                    if ca == a0 or m_tot.get((mk, ca), 0) < min_n_half:
+                        continue
+                    dc, vc = trans[(mk, ca)]
+                    qc = float(rew[mk, ca]) + gamma * float(vc @ v_vec[dc])
+                    if qc > best_q + margin:
+                        best_q = qc
+                        best_a = ca
+                new_pi[mk] = best_a
+            if np.array_equal(new_pi, pi):
+                break
+            pi = new_pi
+        return {mk: int(pi[mk]) for mk in range(_MOTION_OOV) if int(pi[mk]) != int(pi_cur_2305[mk])}
+
+    p0 = _fit_half(h0)
+    p1 = _fit_half(h1)
+    patches = {mk: p0[mk] for mk in sorted(p0) if mk in p1 and p0[mk] == p1[mk]}
+    pi_out = np.asarray(pi_cur_2305, dtype=np.int32).copy()
+    for mk, act_val in patches.items():
+        pi_out[mk] = act_val
+    return pi_out, patches
+
+
+def synthesize_ka_v3_ctx_params(
+    arr: np.ndarray,
+    seeds: np.ndarray | None = None,
+    label: str = "v3_ctx",
+    cur_min_n: int = 60,
+    cur_margin: float = 0.025,
+    motion_min_n_half: int = 15,
+    motion_margin: float = 0.03,
+    gamma: float = 0.88,
+) -> dict[str, Any]:
+    """Synthetisiert ein bewiesenes Zeitkontext-Programm (`cur_patches` + Konsens-`motion_patches`) auf `ka_v3`."""
+    cur_mdp = build_empirical_transition_model(arr, alpha=1.0)
+    motion_mdp = build_motion_context_mdp(arr)
+
+    warp_cands = [
+        (7, 0, 11, 0),
+        (7, 1, 11, 2),
+        (7, 1, 11, 3),
+        (5, 1, 11, 2),
+        (7, 1, 9, 2),
+        (9, 1, 13, 2),
+    ]
+    candidates: list[tuple[float, KAParams]] = []
+    for t1, s1, t2, s2 in warp_cands:
+        for r_off in range(-7, -2):
+            for c_off in range(-1, 3):
+                for kx, ky in ((1, 1), (4, 5), (5, 4), (4, 3), (3, 4)):
+                    step_dead = max(1, kx // 2)
+                    for dead in range(0, 6 * kx + 1, step_dead):
+                        cand = KAParams(
+                            t1=t1, s1=s1, t2=t2, s2=s2,
+                            r_off=r_off, c_off=c_off, kx=kx, ky=ky, dead_l1=dead,
+                            oov_action=5,
+                        )
+                        pi_c = eval_ka_integer_spec(_CODES_257, cand)
+                        obj = 0.5 * evaluate_policy_in_mdp(pi_c, cur_mdp, horizon=8)["objective"] + (
+                            0.5 * evaluate_policy_in_mdp(pi_c, cur_mdp, horizon=10)["objective"]
+                        )
+                        candidates.append((obj, cand))
+
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    best_obj = -1.0
+    best_params = candidates[0][1]
+    for _base_obj, base_cand in candidates[:20]:
+        for oov_a in range(1, 9):
+            cand = KAParams(
+                t1=base_cand.t1,
+                s1=base_cand.s1,
+                t2=base_cand.t2,
+                s2=base_cand.s2,
+                r_off=base_cand.r_off,
+                c_off=base_cand.c_off,
+                kx=base_cand.kx,
+                ky=base_cand.ky,
+                dead_l1=base_cand.dead_l1,
+                oov_action=oov_a,
+            )
+            pi_c = eval_ka_integer_spec(_CODES_257, cand)
+            obj = 0.5 * evaluate_policy_in_mdp(pi_c, cur_mdp, horizon=8)["objective"] + (
+                0.5 * evaluate_policy_in_mdp(pi_c, cur_mdp, horizon=10)["objective"]
+            )
+            if obj > best_obj:
+                best_obj = obj
+                best_params = cand
+
+    pi_base_257 = eval_ka_integer_spec(_CODES_257, best_params)
+    pi_cur_257, raw_cur_patches = fit_contraction_preserving_patches(
+        arr, cur_mdp, best_params, min_n=cur_min_n, margin=cur_margin, gamma=gamma
+    )
+    cur_patches_u8 = {int(k) & 0xFF: int(v) for k, v in sorted(raw_cur_patches.items())}
+
+    pi_base_m = _lift_cur_policy_to_motion(pi_base_257)
+    pi_cur_m = _lift_cur_policy_to_motion(pi_cur_257)
+    pi_ctx_m, motion_patches = fit_consensus_motion_patches(
+        arr,
+        seeds,
+        pi_cur_m,
+        best_params,
+        min_n_half=motion_min_n_half,
+        margin=motion_margin,
+        gamma=gamma,
+    )
+
+    genome, ticks = compile_ka_ctx_to_provenet_genome(
+        best_params, cur_patches=cur_patches_u8, motion_patches=motion_patches
+    )
+    all_codes = np.arange(65536, dtype=np.uint16)
+    spec_table = eval_ka_ctx_integer_spec(
+        all_codes, best_params, cur_patches=cur_patches_u8, motion_patches=motion_patches
+    )
+    net_table = evaluate_ka_provenet_all_65536(genome, ticks)
+    compiler_mismatches = int(np.count_nonzero(net_table != spec_table))
+    proofs = verify_ka_ctx_provenet_formal(
+        genome, ticks, best_params, cur_patches=cur_patches_u8, motion_patches=motion_patches
+    )
+
+    return {
+        "label": label,
+        "transitions": cur_mdp["transitions"],
+        "params": best_params,
+        "cur_patches": cur_patches_u8,
+        "num_cur_patches": len(cur_patches_u8),
+        "motion_patches": motion_patches,
+        "num_motion_patches": len(motion_patches),
+        "base_motion_metrics_h8": evaluate_policy_in_motion_mdp(pi_base_m, motion_mdp, horizon=8),
+        "base_motion_metrics_h10": evaluate_policy_in_motion_mdp(pi_base_m, motion_mdp, horizon=10),
+        "cur_motion_metrics_h8": evaluate_policy_in_motion_mdp(pi_cur_m, motion_mdp, horizon=8),
+        "cur_motion_metrics_h10": evaluate_policy_in_motion_mdp(pi_cur_m, motion_mdp, horizon=10),
+        "ctx_motion_metrics_h8": evaluate_policy_in_motion_mdp(pi_ctx_m, motion_mdp, horizon=8),
+        "ctx_motion_metrics_h10": evaluate_policy_in_motion_mdp(pi_ctx_m, motion_mdp, horizon=10),
         "genome": genome,
         "ticks": int(ticks),
         "table": net_table,

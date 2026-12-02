@@ -101,6 +101,60 @@ def eval_ka_integer_spec(
     return act.astype(np.int32)
 
 
+def eval_ka_ctx_integer_spec(
+    codes: np.ndarray,
+    params: KAParams,
+    cur_patches: dict[int, int] | None = None,
+    motion_patches: dict[int, int] | None = None,
+) -> np.ndarray:
+    """Exakte reine Integer-Spezifikation für Zeitkontext-Codes `col | row<<4 | prev_col<<8 | prev_row<<12`."""
+    c_u16 = np.asarray(codes, dtype=np.uint16)
+    hc = (c_u16 & np.uint16(0xF)).astype(np.int32)
+    hr = ((c_u16 >> np.uint16(4)) & np.uint16(0xF)).astype(np.int32)
+    pc = ((c_u16 >> np.uint16(8)) & np.uint16(0xF)).astype(np.int32)
+    pr = ((c_u16 >> np.uint16(12)) & np.uint16(0xF)).astype(np.int32)
+    cur_s = (c_u16 & np.uint16(0xFF)).astype(np.int32)
+
+    def _warp(v: np.ndarray | int) -> np.ndarray:
+        u = 2 * v - 15
+        a = np.abs(u)
+        w = a + params.s1 * np.maximum(0, a - params.t1) + params.s2 * np.maximum(0, a - params.t2)
+        return np.where(u >= 0, w, -w)
+
+    ux = params.kx * (_warp(hr) - (int(_warp(7)) + params.r_off))
+    uy = params.ky * (_warp(hc) - (int(_warp(7)) + params.c_off))
+    ax = np.abs(ux)
+    ay = np.abs(uy)
+
+    m_x = (12 * ay) < (5 * ax)
+    m_y = (12 * ax) < (5 * ay)
+    act = np.where(
+        m_x,
+        np.where(ux >= 0, 1, 5),
+        np.where(
+            m_y,
+            np.where(uy >= 0, 3, 7),
+            np.where(
+                ux >= 0,
+                np.where(uy >= 0, 2, 8),
+                np.where(uy >= 0, 4, 6),
+            ),
+        ),
+    )
+    act = np.where((ax + ay) <= params.dead_l1, 0, act)
+    if cur_patches:
+        for cur_k, p_act in sorted(cur_patches.items()):
+            act = np.where(cur_s == (int(cur_k) & 0xFF), int(p_act), act)
+    if motion_patches:
+        dr_sgn = np.where(hr < pr, 0, np.where(hr > pr, 2, 1))
+        dc_sgn = np.where(hc < pc, 0, np.where(hc > pc, 2, 1))
+        mkey = ((dr_sgn * 3 + dc_sgn) << 8) | cur_s
+        for mk, p_act in sorted(motion_patches.items()):
+            act = np.where(mkey == int(mk), int(p_act), act)
+    act = np.where(c_u16 == np.uint16(0xFFFF), params.oov_action, act)
+    return act.astype(np.int32)
+
+
 def synthesize_ka_params_side0(train_csv: Path) -> dict[str, Any]:
     """Synthetisiert `KAParams` (Fovea & lineare No-Warp-Ablation) + LUT strikt NUR auf `side == 0`."""
     codes, actions, sides = load_ka_csv(train_csv)
@@ -387,8 +441,11 @@ def _emit_hinge_signed_c0(b: _Ring4Builder, thr: int, slope: int) -> None:
 def compile_ka_to_provenet_genome(
     params: KAParams,
     residual_patches: dict[int, int] | None = None,
+    fixed_cube: tuple[int, int] | None = None,
+    cur_patches: dict[int, int] | None = None,
+    motion_patches: dict[int, int] | None = None,
 ) -> tuple[np.ndarray, int]:
-    """Kompiliert `KAParams` (+ optionale Residual-Patches) in ein 12-Bit `Ring1D(4)` ProveNet-Genom."""
+    """Kompiliert `KAParams` (+ optionale Residual-/Kontext-Patches) in ein 12-Bit `Ring1D(4)` ProveNet-Genom."""
     b = _Ring4Builder()
 
     def _warp_cell0_into_c0() -> None:
@@ -818,8 +875,12 @@ def compile_ka_to_provenet_genome(
     _warp_cell0_into_c0()                                           # c0 = w(hr)
     b.tick(w3=encode_instruction(Op.OR, Src.N0, 0, Src.N0, 0))      # c3 = w(hr)
 
-    b.emit_build_const_c1_using_c2_one(12)
-    b.tick(w0=encode_instruction(Op.SHR, Src.DOWN, 0, Src.N0, 0))   # c0 = cr
+    if fixed_cube is not None:
+        b.emit_build_const_c1_using_c2_one(int(fixed_cube[0]) & 0xF)
+        b.tick(w0=encode_instruction(Op.OR, Src.N0, 0, Src.N0, 0))   # c0 = cr (fixed)
+    else:
+        b.emit_build_const_c1_using_c2_one(12)
+        b.tick(w0=encode_instruction(Op.SHR, Src.DOWN, 0, Src.N0, 0))   # c0 = cr
     _warp_cell0_into_c0()                                           # c0 = w(cr)
     b.tick(w1=encode_instruction(Op.ADD, Src.N0, 0, Src.N1, 1))     # c1 = 1(c2) + ~w(cr) = -w(cr)
     b.tick(w0=encode_instruction(Op.ADD, Src.N1, 0, Src.N0, 0))     # c0 = w(hr)(c3) - w(cr)
@@ -838,10 +899,14 @@ def compile_ka_to_provenet_genome(
     b.tick(w3=encode_instruction(Op.OR, Src.O, 0, Src.N0, 0))       # c3 = ((dr_w + 128) << 8) | (w(hc) + 128)!
 
     # PHASE 2b: w(cc) in c0, entpacke w(hc) aus c3, bilde uy in c0, und entpacke ux in c3!
-    b.emit_build_const_c1_using_c2_one(4)
-    b.tick(w0=encode_instruction(Op.SHL, Src.DOWN, 0, Src.N0, 0))   # c0 = code << 4
-    b.emit_build_const_c1_using_c2_one(12)
-    b.tick(w0=encode_instruction(Op.SHR, Src.O, 0, Src.N0, 0))      # c0 = cc
+    if fixed_cube is not None:
+        b.emit_build_const_c1_using_c2_one(int(fixed_cube[1]) & 0xF)
+        b.tick(w0=encode_instruction(Op.OR, Src.N0, 0, Src.N0, 0))   # c0 = cc (fixed)
+    else:
+        b.emit_build_const_c1_using_c2_one(4)
+        b.tick(w0=encode_instruction(Op.SHL, Src.DOWN, 0, Src.N0, 0))   # c0 = code << 4
+        b.emit_build_const_c1_using_c2_one(12)
+        b.tick(w0=encode_instruction(Op.SHR, Src.O, 0, Src.N0, 0))      # c0 = cc
     _warp_cell0_into_c0()                                           # c0 = w(cc)
     b.tick(w1=encode_instruction(Op.ADD, Src.N0, 0, Src.N1, 1))     # c1 = -w(cc)
     b.tick(w0=encode_instruction(Op.OR, Src.N0, 0, Src.N0, 0))      # c0 = -w(cc)
@@ -1461,6 +1526,124 @@ def compile_ka_to_provenet_genome(
             b.tick(w1=encode_instruction(Op.SELECT, Src.O, 0, Src.N1, 0))
             b.tick(w0=encode_instruction(Op.OR, Src.N0, 0, Src.N0, 0))
 
+    if cur_patches:
+        b.emit_build_const_c1_using_c2_one(0xFF)
+        b.tick(w1=encode_instruction(Op.AND, Src.DOWN, 0, Src.O, 0))      # c1 = code & 0xFF
+        b.tick(w2=encode_instruction(Op.OR, Src.N1, 0, Src.N1, 0))        # c2 = c1
+        b.tick(w3=encode_instruction(Op.OR, Src.N1, 0, Src.N1, 0))        # c3 = cur_s
+        b.tick(w2=encode_instruction(Op.SET_ONE))
+        for cur_k, p_act in sorted(cur_patches.items()):
+            b.emit_build_const_c1_using_c2_one(int(cur_k) & 0xFF)
+            b.tick(w2=encode_instruction(Op.OR, Src.N0, 0, Src.N0, 0))    # c2 = cur_s
+            b.tick(
+                w1=encode_instruction(Op.COND_EQ, Src.O, 0, Src.N0, 0),   # c1.cond = (cur_k == cur_s)
+                w2=encode_instruction(Op.SET_ONE),                        # c2 = 1
+            )
+            b.emit_build_const_c1_using_c2_one(int(p_act))
+            b.tick(w1=encode_instruction(Op.SELECT, Src.O, 0, Src.N1, 0))
+            b.tick(w0=encode_instruction(Op.OR, Src.N0, 0, Src.N0, 0))
+
+    if motion_patches:
+        def _emit_cmp_012_in_c3(shl_a: int, shl_b: int) -> None:
+            """Setzt `c3 = 0 if a<b else (2 if b<a else 1)` für `a=(DOWN<<shl_a)>>12`, `b=(DOWN<<shl_b)>>12`."""
+            # a in c2 -> c3 (c0 unberührt!)
+            b.set_c1_const(8)
+            if shl_a == 8:
+                b.tick(w1=encode_instruction(Op.SHL, Src.DOWN, 0, Src.O, 0))
+                b.tick(w2=encode_instruction(Op.OR, Src.N1, 0, Src.N1, 0))
+            elif shl_a == 12:
+                b.tick(w1=encode_instruction(Op.SHL, Src.DOWN, 0, Src.O, 0))
+                b.tick(w2=encode_instruction(Op.OR, Src.N1, 0, Src.N1, 0))
+                b.set_c1_const(4)
+                b.tick(w2=encode_instruction(Op.SHL, Src.O, 0, Src.N1, 0))
+            else:
+                raise ValueError(f"Unsupported shl_a={shl_a}")
+            b.set_c1_const(8)
+            b.tick(w2=encode_instruction(Op.SHR, Src.O, 0, Src.N1, 0))
+            b.set_c1_const(4)
+            b.tick(w2=encode_instruction(Op.SHR, Src.O, 0, Src.N1, 0))
+            b.tick(w3=encode_instruction(Op.OR, Src.N1, 0, Src.N1, 0))    # c3 = a
+
+            # b in c2 ohne c3 anzufassen
+            if shl_b == 0:
+                b.set_c1_const(8)
+                b.tick(w2=encode_instruction(Op.SHR, Src.DOWN, 0, Src.N1, 0))
+                b.set_c1_const(4)
+                b.tick(w2=encode_instruction(Op.SHR, Src.O, 0, Src.N1, 0))
+            elif shl_b == 4:
+                b.set_c1_const(4)
+                b.tick(w2=encode_instruction(Op.SHL, Src.DOWN, 0, Src.N1, 0))
+                b.set_c1_const(8)
+                b.tick(w2=encode_instruction(Op.SHR, Src.O, 0, Src.N1, 0))
+                b.set_c1_const(4)
+                b.tick(w2=encode_instruction(Op.SHR, Src.O, 0, Src.N1, 0))
+            else:
+                raise ValueError(f"Unsupported shl_b={shl_b}")
+
+            # Vergleich c3 (=a) vs c2 (=b) -> c3 in {0, 1, 2}, c2 = 1
+            b.tick(
+                w2=encode_instruction(Op.COND_LT, Src.N0, 0, Src.O, 0),   # c2.cond = (a < b)
+                w3=encode_instruction(Op.COND_LT, Src.N1, 0, Src.O, 0),   # c3.cond = (b < a)
+            )
+            b.tick(
+                w1=encode_instruction(Op.SET_ONE),                        # c1 = 1
+                w2=encode_instruction(Op.XOR, Src.O, 0, Src.O, 0),        # c2 = 0 (c2.cond bleibt!)
+            )
+            b.tick(
+                w2=encode_instruction(Op.SELECT, Src.O, 0, Src.N1, 0),    # c2 = 0 if (a < b) else 1
+                w1=encode_instruction(Op.ADD, Src.O, 0, Src.O, 0),        # c1 = 2
+            )
+            b.tick(
+                w3=encode_instruction(Op.OR, Src.N1, 0, Src.N1, 0),       # c3 = 0/1 (c3.cond bleibt!)
+                w2=encode_instruction(Op.OR, Src.N1, 0, Src.N1, 0),       # c2 = 2
+            )
+            b.tick(w3=encode_instruction(Op.SELECT, Src.N1, 0, Src.O, 0)) # c3 = 2 if (b < a) else (0 if a<b else 1)
+            b.tick(w2=encode_instruction(Op.SET_ONE))                     # c2 = 1
+
+        # 1) dr_sgn in c3 -> 3*dr_sgn -> packe in Bits 8..11 von c0
+        _emit_cmp_012_in_c3(8, 0)                                         # c3 = dr_sgn (hr vs pr)
+        b.tick(w2=encode_instruction(Op.ADD, Src.N0, 0, Src.N0, 0))       # c2 = 2*dr_sgn
+        b.tick(w3=encode_instruction(Op.ADD, Src.O, 0, Src.N1, 0))        # c3 = 3*dr_sgn
+        b.tick(w2=encode_instruction(Op.SET_ONE))
+        b.set_c1_const(8)
+        b.tick(w2=encode_instruction(Op.OR, Src.N1, 0, Src.N1, 0))        # c2 = 8
+        b.tick(w3=encode_instruction(Op.SHL, Src.O, 0, Src.N1, 0))        # c3 = (3*dr_sgn) << 8
+        b.tick(w2=encode_instruction(Op.SET_ONE))
+        b.tick(w0=encode_instruction(Op.OR, Src.O, 0, Src.N1, 0))         # c0 = act | ((3*dr_sgn)<<8)
+
+        # 2) dc_sgn in c3 -> addiere (c0>>8) -> c3 = m_bin in 0..8 -> c0 &= 0xF
+        _emit_cmp_012_in_c3(12, 4)                                        # c3 = dc_sgn (hc vs pc)
+        b.set_c1_const(8)
+        b.tick(w1=encode_instruction(Op.SHR, Src.N1, 0, Src.O, 0))        # c1 = 3*dr_sgn
+        b.tick(w2=encode_instruction(Op.OR, Src.N1, 0, Src.N1, 0))        # c2 = 3*dr_sgn
+        b.tick(w3=encode_instruction(Op.ADD, Src.O, 0, Src.N1, 0))        # c3 = 3*dr_sgn + dc_sgn
+        b.tick(w2=encode_instruction(Op.SET_ONE))
+        b.emit_build_const_c1_using_c2_one(0xF)
+        b.tick(w0=encode_instruction(Op.AND, Src.O, 0, Src.N0, 0))        # c0 = act (wiederhergestellt!)
+
+        # 3) mkey = (c3 << 8) | (DOWN & 0xFF) in c3
+        b.set_c1_const(8)
+        b.tick(w2=encode_instruction(Op.OR, Src.N1, 0, Src.N1, 0))
+        b.tick(w3=encode_instruction(Op.SHL, Src.O, 0, Src.N1, 0))        # c3 = m_bin << 8
+        b.tick(w2=encode_instruction(Op.SET_ONE))
+        b.emit_build_const_c1_using_c2_one(0xFF)
+        b.tick(w1=encode_instruction(Op.AND, Src.DOWN, 0, Src.O, 0))      # c1 = DOWN & 0xFF
+        b.tick(w2=encode_instruction(Op.OR, Src.N1, 0, Src.N1, 0))
+        b.tick(w3=encode_instruction(Op.OR, Src.O, 0, Src.N1, 0))         # c3 = mkey
+        b.tick(w2=encode_instruction(Op.SET_ONE))
+
+        # 4) Bedingte Motion-Patches auf c3 == mk
+        for mk, p_act in sorted(motion_patches.items()):
+            b.emit_build_const_c1_using_c2_one(int(mk) & 0xFFFF)
+            b.tick(w2=encode_instruction(Op.OR, Src.N0, 0, Src.N0, 0))    # c2 = mkey
+            b.tick(
+                w1=encode_instruction(Op.COND_EQ, Src.O, 0, Src.N0, 0),   # c1.cond = (mk == mkey)
+                w2=encode_instruction(Op.SET_ONE),                        # c2 = 1
+            )
+            b.emit_build_const_c1_using_c2_one(int(p_act))
+            b.tick(w1=encode_instruction(Op.SELECT, Src.O, 0, Src.N1, 0))
+            b.tick(w0=encode_instruction(Op.OR, Src.N0, 0, Src.N0, 0))
+
     # OOV-Schutz: code == 0xFFFF -> action = params.oov_action
     b.emit_build_const_c1_using_c2_one(0xFFFF)                      # c1 = 0xFFFF
     b.tick(w1=encode_instruction(Op.COND_EQ, Src.DOWN, 0, Src.O, 0))  # c1.cond = (code == 0xFFFF)!
@@ -1474,6 +1657,20 @@ def compile_ka_to_provenet_genome(
     for t_i, row in enumerate(b.rows):
         genome[:, 0, t_i] = np.asarray(row, dtype=np.uint16)
     return genome, ticks
+
+
+def compile_ka_ctx_to_provenet_genome(
+    params: KAParams,
+    cur_patches: dict[int, int] | None = None,
+    motion_patches: dict[int, int] | None = None,
+) -> tuple[np.ndarray, int]:
+    """Kompiliert ein K-A-v3-Zeitkontextprogramm (`cube=(7,7)` + `cur_patches` + `motion_patches`)."""
+    return compile_ka_to_provenet_genome(
+        params,
+        fixed_cube=(7, 7),
+        cur_patches=cur_patches,
+        motion_patches=motion_patches,
+    )
 
 
 def evaluate_ka_provenet_all_65536(
@@ -1664,6 +1861,164 @@ def verify_ka_provenet_formal(
         "oov_safe_recovery": _pack(r_oov),
         "strict_metric_contraction": _pack(r_contract),
         "exact_geometry_65536": _pack(r_exact),
+    }
+    return {
+        "all_proved": all(t["status"] == "PROVED" for t in theorems.values()),
+        "theorems": theorems,
+    }
+
+
+def verify_ka_ctx_provenet_formal(
+    genome: np.ndarray,
+    ticks: int,
+    params: KAParams,
+    cur_patches: dict[int, int] | None = None,
+    motion_patches: dict[int, int] | None = None,
+) -> dict[str, Any]:
+    """Beweist formal 4 Theoreme für Zeitkontext-Codes über alle 65.536 Codes."""
+    topo = Ring1D(4)
+    mgr = AIGManager()
+    code_bv = mgr.new_bv16("code")
+    tr = unroll_stack_symbolic(
+        mgr, topo, genome, num_layers=1, ticks=ticks,
+        i_down_per_tick=[[code_bv] * 4 for _ in range(ticks)],
+        o_init_mode="zero", coupling_mode="opcode", isa_bits=12,
+    )
+    o0 = tr.o_layers[0][0]
+
+    r_range = prove_always_true(mgr, mgr.bv_ult(o0, mgr.bv_const(9)))
+
+    is_oov = _bv_eq_const(mgr, code_bv, 0xFFFF)
+    r_oov = prove_always_true(
+        mgr, mgr.or_(is_oov ^ 1, _bv_eq_const(mgr, o0, params.oov_action))
+    )
+
+    hc_bv: BV16 = (*code_bv[0:4], *([0] * 12))
+    hr_bv: BV16 = (*code_bv[4:8], *([0] * 12))
+    pc_bv: BV16 = (*code_bv[8:12], *([0] * 12))
+    pr_bv: BV16 = (*code_bv[12:16], *([0] * 12))
+    cur_bv: BV16 = (*code_bv[0:8], *([0] * 8))
+    cc_bv = mgr.bv_const(7)
+    cr_bv = mgr.bv_const(7)
+
+    def _warp_bv(m: AIGManager, v_bv: BV16) -> BV16:
+        u = m.bv_add(m.bv_add(v_bv, v_bv), m.bv_const((-15) & 0xFFFF))
+        is_neg = u[15]
+        neg_u = m.bv_add(m.bv_not(u), m.bv_const(1))
+        a = m.bv_mux(is_neg, neg_u, u)
+        gt1 = m.bv_ult(m.bv_const(params.t1), a)
+        ex1 = m.bv_add(a, m.bv_const((-params.t1) & 0xFFFF))
+        w1 = a
+        for _ in range(params.s1):
+            w1 = m.bv_mux(gt1, m.bv_add(w1, ex1), w1)
+        gt2 = m.bv_ult(m.bv_const(params.t2), a)
+        ex2 = m.bv_add(a, m.bv_const((-params.t2) & 0xFFFF))
+        w2 = w1
+        for _ in range(params.s2):
+            w2 = m.bv_mux(gt2, m.bv_add(w2, ex2), w2)
+        neg_w2 = m.bv_add(m.bv_not(w2), m.bv_const(1))
+        return m.bv_mux(is_neg, neg_w2, w2)
+
+    ux_raw = mgr.bv_add(
+        _warp_bv(mgr, hr_bv),
+        mgr.bv_add(mgr.bv_not(_warp_bv(mgr, cr_bv)), mgr.bv_const((1 - params.r_off) & 0xFFFF)),
+    )
+    uy_raw = mgr.bv_add(
+        _warp_bv(mgr, hc_bv),
+        mgr.bv_add(mgr.bv_not(_warp_bv(mgr, cc_bv)), mgr.bv_const((1 - params.c_off) & 0xFFFF)),
+    )
+    ux_pos = mgr.and_(ux_raw[15] ^ 1, mgr.bv_nz(ux_raw))
+    ux_neg = ux_raw[15]
+    uy_pos = mgr.and_(uy_raw[15] ^ 1, mgr.bv_nz(uy_raw))
+    uy_neg = uy_raw[15]
+
+    e1, e2, e3, e4, e5, e6, e7, e8 = (_bv_eq_const(mgr, o0, k) for k in range(1, 9))
+    e0 = _bv_eq_const(mgr, o0, 0)
+    ok_contract = mgr.and_(
+        mgr.or_(mgr.or_(e8, mgr.or_(e1, e2)) ^ 1, ux_pos),
+        mgr.and_(
+            mgr.or_(mgr.or_(e4, mgr.or_(e5, e6)) ^ 1, ux_neg),
+            mgr.and_(
+                mgr.or_(mgr.or_(e2, mgr.or_(e3, e4)) ^ 1, uy_pos),
+                mgr.or_(mgr.or_(e6, mgr.or_(e7, e8)) ^ 1, uy_neg),
+            ),
+        ),
+    )
+    r_contract = prove_always_true(mgr, mgr.or_(is_oov, mgr.or_(e0, ok_contract)))
+
+    ax_s = mgr.bv_mux(ux_raw[15], mgr.bv_add(mgr.bv_not(ux_raw), mgr.bv_const(1)), ux_raw)
+    ay_s = mgr.bv_mux(uy_raw[15], mgr.bv_add(mgr.bv_not(uy_raw), mgr.bv_const(1)), uy_raw)
+    ax_k = mgr.bv_const(0)
+    for _ in range(params.kx):
+        ax_k = mgr.bv_add(ax_k, ax_s)
+    ay_k = mgr.bv_const(0)
+    for _ in range(params.ky):
+        ay_k = mgr.bv_add(ay_k, ay_s)
+
+    ax5 = mgr.bv_add(mgr.bv_add(ax_k, ax_k), mgr.bv_add(mgr.bv_add(ax_k, ax_k), ax_k))
+    ay5 = mgr.bv_add(mgr.bv_add(ay_k, ay_k), mgr.bv_add(mgr.bv_add(ay_k, ay_k), ay_k))
+    ax12 = mgr.bv_const(0)
+    ay12 = mgr.bv_const(0)
+    for _ in range(12):
+        ax12 = mgr.bv_add(ax12, ax_k)
+        ay12 = mgr.bv_add(ay12, ay_k)
+
+    is_x = mgr.bv_ult(ay12, ax5)
+    is_y = mgr.bv_ult(ax12, ay5)
+    is_dead = mgr.bv_ult(mgr.bv_add(ax_k, ay_k), mgr.bv_const(params.dead_l1 + 1))
+
+    exp_d = mgr.bv_mux(
+        ux_raw[15],
+        mgr.bv_mux(uy_raw[15], mgr.bv_const(6), mgr.bv_const(4)),
+        mgr.bv_mux(uy_raw[15], mgr.bv_const(8), mgr.bv_const(2)),
+    )
+    exp_x = mgr.bv_mux(ux_raw[15], mgr.bv_const(5), mgr.bv_const(1))
+    exp_y = mgr.bv_mux(uy_raw[15], mgr.bv_const(7), mgr.bv_const(3))
+    exp_xy = mgr.bv_mux(is_x, exp_x, mgr.bv_mux(is_y, exp_y, exp_d))
+    exp_dead = mgr.bv_mux(is_dead, mgr.bv_const(0), exp_xy)
+
+    if cur_patches:
+        for cur_k, p_act in sorted(cur_patches.items()):
+            exp_dead = mgr.bv_mux(
+                _bv_eq_const(mgr, cur_bv, int(cur_k) & 0xFF),
+                mgr.bv_const(int(p_act)),
+                exp_dead,
+            )
+
+    if motion_patches:
+        dr_lt = mgr.bv_ult(hr_bv, pr_bv)
+        dr_gt = mgr.bv_ult(pr_bv, hr_bv)
+        dc_lt = mgr.bv_ult(hc_bv, pc_bv)
+        dc_gt = mgr.bv_ult(pc_bv, hc_bv)
+        dr_sgn_bv = mgr.bv_mux(dr_lt, mgr.bv_const(0), mgr.bv_mux(dr_gt, mgr.bv_const(2), mgr.bv_const(1)))
+        dc_sgn_bv = mgr.bv_mux(dc_lt, mgr.bv_const(0), mgr.bv_mux(dc_gt, mgr.bv_const(2), mgr.bv_const(1)))
+        dr3_bv = mgr.bv_add(mgr.bv_add(dr_sgn_bv, dr_sgn_bv), dr_sgn_bv)
+        mbin_bv = mgr.bv_add(dr3_bv, dc_sgn_bv)
+        mkey_bv: BV16 = (*code_bv[0:8], *mbin_bv[0:8])
+        for mk, p_act in sorted(motion_patches.items()):
+            exp_dead = mgr.bv_mux(
+                _bv_eq_const(mgr, mkey_bv, int(mk) & 0xFFFF),
+                mgr.bv_const(int(p_act)),
+                exp_dead,
+            )
+
+    exp_tot = mgr.bv_mux(is_oov, mgr.bv_const(params.oov_action), exp_dead)
+    r_exact = prove_always_true(mgr, mgr.bv_eq(o0, exp_tot))
+
+    def _pack(pr: ProofResult) -> dict[str, Any]:
+        return {
+            "status": pr.status,
+            "tier": pr.tier,
+            "vars": pr.cone_vars,
+            "gates": pr.cone_gates,
+            "time_sec": pr.time_sec,
+        }
+
+    theorems = {
+        "valid_action_range": _pack(r_range),
+        "oov_safe_recovery": _pack(r_oov),
+        "strict_metric_contraction": _pack(r_contract),
+        "exact_context_spec_65536": _pack(r_exact),
     }
     return {
         "all_proved": all(t["status"] == "PROVED" for t in theorems.values()),

@@ -12,6 +12,7 @@ from src.netresearch_ka_v1 import (
     evaluate_policy_in_mdp,
     load_ka_v1_transitions_csv,
     load_ka_v2_transitions_csv,
+    load_ka_v3_transitions_csv,
     synthesize_ka_v1_params,
     synthesize_ka_v2_params,
 )
@@ -137,3 +138,46 @@ def test_ka_v2_residual_synthesis_contraction_proved_and_c99(tmp_path: Path) -> 
         assert arr_long.shape == (128000, 8)
         assert set(np.unique(seeds_enc).tolist()) == {0, 1}
         assert set(np.unique(seeds_long).tolist()) == {0, 1}
+
+
+def test_ka_v3_ctx_compiler_formal_proofs_and_c99(tmp_path: Path) -> None:
+    from src.netresearch_ka import (
+        KAParams,
+        compile_ka_ctx_to_provenet_genome,
+        eval_ka_ctx_integer_spec,
+        evaluate_ka_provenet_all_65536,
+        export_ka_c99_and_verify,
+        verify_ka_ctx_provenet_formal,
+    )
+
+    p = KAParams(t1=7, s1=0, t2=11, s2=0, r_off=-5, c_off=1, kx=1, ky=1, dead_l1=2, oov_action=5)
+    cur_p = {0x96: 8, 0x27: 6}
+    # (4,7)=0x47: bei dir=(0,0) -> mbin=4 (Aktion 0 bleiben); bei dir=(+1,+1) -> mbin=8 (Aktion 6 weiter)
+    mot_p = {(8 << 8) | 0x47: 6, (0 << 8) | 0x58: 2}
+
+    genome, ticks = compile_ka_ctx_to_provenet_genome(p, cur_patches=cur_p, motion_patches=mot_p)
+    all_codes = np.arange(65536, dtype=np.uint16)
+    spec_tbl = eval_ka_ctx_integer_spec(all_codes, p, cur_patches=cur_p, motion_patches=mot_p)
+    net_tbl = evaluate_ka_provenet_all_65536(genome, ticks)
+    assert int(np.count_nonzero(net_tbl != spec_tbl)) == 0
+    assert int(net_tbl[0x4747]) == 0
+    assert int(net_tbl[0x3647]) == 6
+    assert int(net_tbl[0x6958]) == 2
+    assert int(net_tbl[0xFFFF]) == 5
+
+    proofs = verify_ka_ctx_provenet_formal(genome, ticks, p, cur_patches=cur_p, motion_patches=mot_p)
+    assert proofs["all_proved"] is True
+    for name, info in proofs["theorems"].items():
+        assert info["status"] == "PROVED", f"{name}: {info}"
+
+    c99_rep = export_ka_c99_and_verify(genome, ticks, net_tbl, tmp_path / "ka_v3_test.c")
+    assert c99_rep["mismatches"] == 0
+    assert not list(Path(".").glob("*.o"))
+    assert not list(Path(".").glob("*.exe"))
+
+    v3_csv = Path(r"C:\Users\thomas\Projekte\NetResearch\results\provenet\ka_v3_transitions.csv")
+    if v3_csv.exists():
+        arr_v3, seeds_v3 = load_ka_v3_transitions_csv(v3_csv)
+        assert arr_v3.shape == (128000, 8)
+        assert len(np.unique(arr_v3[:, 3])) == 6105
+        assert set(np.unique(seeds_v3).tolist()) == {0, 1}
