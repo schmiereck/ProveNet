@@ -1,0 +1,32 @@
+{
+  "kb_prob_v3": {
+    "rows": 4126,
+    "prob_entries": 309450,
+    "tol": 1e-08,
+    "max_abs_err": 5.000000000002493e-10,
+    "cap_tol_mismatches": 0,
+    "rep_tol_mismatches": 0,
+    "ill_tol_mismatches": 0,
+    "tol_mismatches": 0,
+    "exact_9dp_diffs": 1,
+    "time_sec": 10.877,
+    "in_csv": "C:\\Users\\thomas\\Projekte\\NetResearch\\results\\provenet\\kb_prob_v3_expected.csv",
+    "out_csv": "C:\\Users\\thomas\\Projekte\\ProveNet\\experiments\\brains\\exp34_kb_prob_v3_predictions.csv",
+    "det_rows": 260,
+    "unc_rows": 3866,
+    "total_tdd_nodes": 49263,
+    "total_raw_leaves": 15461556,
+    "avg_tdd_nodes_per_unc_board": 12.74,
+    "compression_ratio": 313.86,
+    "layerstack_cert_mismatches": 0
+  },
+  "kb_queries_v3": {
+    "boards": 10848,
+    "masks": 292896,
+    "ref_mismatches": 0,
+    "expected_mismatches": 0,
+    "time_sec": 44.408,
+    "queries_csv": "C:\\Users\\thomas\\Projekte\\NetResearch\\results\\provenet\\kb_queries_v3.csv",
+    "out_csv": "C:\\Users\\thomas\\Projekte\\ProveNet\\experiments\\brains\\exp34_kb_queries_v3_predictions.csv"
+  }
+}

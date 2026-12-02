@@ -457,6 +457,7 @@ def evaluate_kb_queries_csv(
     out_csv: Path,
     genome: np.ndarray | None = None,
     ticks: int = KB_TICKS,
+    expected_csv: Path | None = None,
 ) -> dict[str, Any]:
     """Wertet alle `(me, op)` Bretter aus `queries_csv` via ProveNet-`LayerStack` aus & prüft gegen BFS-Referenz."""
     t0 = time.perf_counter()
@@ -473,12 +474,25 @@ def evaluate_kb_queries_csv(
             ref_mismatches += 1
         if rep_p[i].tolist() != r_ref:
             ref_mismatches += 1
+
+    expected_mismatches: int | None = None
+    if expected_csv is not None and expected_csv.exists():
+        exp_me, exp_op, exp_leg, exp_cap, exp_rep = load_cg_csv(expected_csv)
+        if not (np.array_equal(me_arr, exp_me) and np.array_equal(op_arr, exp_op)):
+            raise ValueError(f"Board mismatch between {queries_csv} and {expected_csv}")
+        expected_mismatches = int(
+            np.count_nonzero(leg_p != exp_leg)
+            + np.count_nonzero(cap_p != exp_cap)
+            + np.count_nonzero(rep_p != exp_rep)
+        )
+
     export_kb_predictions_csv(me_arr, op_arr, leg_p, cap_p, rep_p, out_csv)
     elapsed = time.perf_counter() - t0
     return {
         "boards": int(len(me_arr)),
         "masks": int(len(me_arr) * (2 + CG_CELLS)),
         "ref_mismatches": ref_mismatches,
+        "expected_mismatches": expected_mismatches,
         "time_sec": round(elapsed, 3),
         "queries_csv": str(queries_csv),
         "out_csv": str(out_csv),
@@ -941,6 +955,376 @@ def evaluate_kb_pess_v2_csv(
     return _evaluate_kb_tactics_csv(
         in_csv, out_csv, mode_col="moves", use_given_moves=True, genome=genome, ticks=ticks
     )
+
+
+# ---------------------------------------------------------------------------
+# K-B v3: ROTDD + Weighted Model Counting (WMC) über unsichere Belegungen
+# ---------------------------------------------------------------------------
+
+_FULL_U32: np.uint32 = np.uint32(CG_FULL)
+_NO_COL0_U32: np.uint32 = np.uint32(sum(1 << (r * 5 + c) for r in range(5) for c in range(1, 5)))
+_NO_COL4_U32: np.uint32 = np.uint32(sum(1 << (r * 5 + c) for r in range(5) for c in range(0, 4)))
+_TERNARY_GRID_CACHE: dict[int, np.ndarray] = {}
+
+
+def _get_ternary_grid(k: int) -> np.ndarray:
+    """Gibt das `(k, 3^k)`-Zuweisungsgitter (`0=empty, 1=me, 2=op`) aus dem Cache zurück."""
+    if k not in _TERNARY_GRID_CACHE:
+        n = 3**k
+        idx = np.arange(n, dtype=np.int32)
+        grid = np.empty((k, n), dtype=np.uint8)
+        for j in range(k):
+            grid[j] = (idx // (3**j)) % 3
+        _TERNARY_GRID_CACHE[k] = grid
+    return _TERNARY_GRID_CACHE[k]
+
+
+def _adj_vec_u32(m: np.ndarray) -> np.ndarray:
+    """Bit-parallele 4-Nachbarschafts-Maske auf 5x5-Bitbrettern."""
+    return (
+        (m << np.uint32(5))
+        | (m >> np.uint32(5))
+        | ((m & _NO_COL4_U32) << np.uint32(1))
+        | ((m & _NO_COL0_U32) >> np.uint32(1))
+    ) & _FULL_U32
+
+
+def _flood_vec_u32(stones: np.ndarray, seeds: np.ndarray) -> np.ndarray:
+    """Bit-parallele Komponenten-Expansion (Flood-Fill bis zum Fixpunkt)."""
+    cur = seeds & stones
+    while True:
+        nxt = cur | (_adj_vec_u32(cur) & stones)
+        if np.array_equal(nxt, cur):
+            return cur
+        cur = nxt
+
+
+def _atari_mask_vec_u32(defender: np.ndarray, empty: np.ndarray) -> np.ndarray:
+    """Bit-parallele Bestimmung aller 1-Freiheits-Punkte (Atari) aller `defender`-Gruppen."""
+    rem = defender.copy()
+    atari = np.zeros_like(defender)
+    while np.any(rem):
+        lsb = rem & ((~rem) + np.uint32(1))
+        grp = _flood_vec_u32(defender, lsb)
+        rem ^= grp
+        libs = _adj_vec_u32(grp) & empty
+        is_one = (libs != 0) & ((libs & (libs - np.uint32(1))) == 0)
+        atari |= np.where(is_one, libs, np.uint32(0))
+    return atari
+
+
+def parse_kb_probs(probs_str: str) -> list[tuple[int, float, float, float]]:
+    """Parst `q:p_empty/p_me/p_op;...` in normierte `(q, pe, pm, po)`-Tupel."""
+    s = probs_str.strip()
+    if not s:
+        return []
+    out: list[tuple[int, float, float, float]] = []
+    for part in s.split(";"):
+        q_s, p_s = part.split(":")
+        pe_raw, pm_raw, po_raw = (float(x) for x in p_s.split("/"))
+        norm = pe_raw + pm_raw + po_raw
+        if norm <= 0.0:
+            raise ValueError(f"Non-positive probability sum in '{part}'")
+        out.append((int(q_s), pe_raw / norm, pm_raw / norm, po_raw / norm))
+    return out
+
+
+def evaluate_kb_prob_v3_provenet(
+    me_arr: Sequence[int] | np.ndarray,
+    op_arr: Sequence[int] | np.ndarray,
+    unc_arr: Sequence[int] | np.ndarray,
+    moves_arr: Sequence[int] | np.ndarray,
+    probs_list: Sequence[str | Sequence[tuple[int, float, float, float]]],
+    genome: np.ndarray | None = None,
+    ticks: int = KB_TICKS,
+    chunk_size: int = 1024,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict[str, Any]]:
+    """Berechnet `(p_cap, p_rep, p_ill)` exakt via ProveNet `LayerStack` + board-geteiltem ROTDD-WMC."""
+    me_v = np.asarray(me_arr, dtype=np.uint32).ravel() & _FULL_U32
+    op_v = np.asarray(op_arr, dtype=np.uint32).ravel() & _FULL_U32
+    unc_v = np.asarray(unc_arr, dtype=np.uint32).ravel() & _FULL_U32
+    moves_v = np.asarray(moves_arr, dtype=np.uint32).ravel() & _FULL_U32
+    n_boards = int(len(me_v))
+    if not (len(op_v) == len(unc_v) == len(moves_v) == len(probs_list) == n_boards):
+        raise ValueError("Mismatched input lengths for evaluate_kb_prob_v3_provenet")
+
+    p_cap = np.zeros((n_boards, CG_CELLS), dtype=np.float64)
+    p_rep = np.zeros((n_boards, CG_CELLS), dtype=np.float64)
+    p_ill = np.zeros((n_boards, CG_CELLS), dtype=np.float64)
+    if n_boards == 0:
+        return p_cap, p_rep, p_ill, {
+            "det_rows": 0,
+            "unc_rows": 0,
+            "total_tdd_nodes": 0,
+            "total_raw_leaves": 0,
+            "avg_tdd_nodes_per_unc_board": 0.0,
+            "compression_ratio": 1.0,
+            "layerstack_cert_mismatches": 0,
+        }
+
+    g = _get_default_genome() if genome is None else np.asarray(genome, dtype=np.uint16)
+    not_u = (~unc_v) & _FULL_U32
+    me_cert_v = me_v & not_u
+    op_cert_v = op_v & not_u
+
+    # 10.5-B ProveNet LayerStack Zertifikat für sichere Schlagzüge (p_cap == 1.0)
+    _, cap_opt = evaluate_cg_legal_cap_provenet(
+        me_cert_v, op_cert_v, genome=g, ticks=ticks, chunk_size=chunk_size
+    )
+    cap_certain = cap_opt & not_u & moves_v
+
+    # Phase 1: Deterministische Zeilen (unc == 0) direkt auf dem 10.5-B LayerStack
+    det_indices = np.nonzero(unc_v == 0)[0]
+    layerstack_cert_mismatches = 0
+    if len(det_indices) > 0:
+        leg_d, cap_d, rep_d = evaluate_cg_boards_provenet(
+            me_v[det_indices], op_v[det_indices], genome=g, ticks=ticks, chunk_size=chunk_size
+        )
+        for pos, bi in enumerate(det_indices.tolist()):
+            mv = int(moves_v[bi])
+            leg_i = int(leg_d[pos])
+            cap_i = int(cap_d[pos])
+            rep_row = rep_d[pos]
+            cc_i = int(cap_certain[bi])
+            while mv:
+                lsb = mv & -mv
+                a = lsb.bit_length() - 1
+                mv ^= lsb
+                if not ((leg_i >> a) & 1):
+                    p_ill[bi, a] = 1.0
+                elif (cap_i >> a) & 1:
+                    p_cap[bi, a] = 1.0
+                elif int(rep_row[a]) != 0:
+                    p_rep[bi, a] = 1.0
+                if ((cc_i >> a) & 1) and p_cap[bi, a] != 1.0:
+                    layerstack_cert_mismatches += 1
+
+    # Phase 2: Unsichere Zeilen (unc != 0) via exaktem ROTDD + WMC
+    unc_indices = np.nonzero(unc_v != 0)[0]
+    total_tdd_nodes = 0
+    total_raw_leaves = 0
+    for bi in unc_indices.tolist():
+        raw_p = probs_list[bi]
+        if isinstance(raw_p, str):
+            plist = parse_kb_probs(raw_p)
+        else:
+            plist = []
+            for q, pe, pm, po in raw_p:
+                norm = float(pe) + float(pm) + float(po)
+                if norm <= 0.0:
+                    raise ValueError(f"Non-positive probability sum for point {q}")
+                plist.append((int(q), float(pe) / norm, float(pm) / norm, float(po) / norm))
+        k = len(plist)
+        if k == 0:
+            raise ValueError(f"Row {bi} has unc={int(unc_v[bi])} but empty probs")
+
+        m_assign = 3**k
+        grid = _get_ternary_grid(k)
+        me_s = np.full(m_assign, me_cert_v[bi], dtype=np.uint32)
+        op_s = np.full(m_assign, op_cert_v[bi], dtype=np.uint32)
+        for j, (q, _pe, _pm, _po) in enumerate(plist):
+            qb = np.uint32(1 << q)
+            me_s |= np.where(grid[j] == 1, qb, np.uint32(0))
+            op_s |= np.where(grid[j] == 2, qb, np.uint32(0))
+        em_s = _FULL_U32 ^ (me_s | op_s)
+
+        cap_s = _atari_mask_vec_u32(op_s, em_s)
+        me_atari_s = _atari_mask_vec_u32(me_s, em_s)
+
+        # Gemeinsamer ROTDD-DAG über alle Züge a in moves: Terminale 0=SAFE, 1=CAP, 2=REP, 3=ILL
+        uniq: dict[tuple[int, int, int, int], int] = {}
+        wmc_val: list[tuple[float, float, float]] = [
+            (0.0, 0.0, 0.0),
+            (1.0, 0.0, 0.0),
+            (0.0, 1.0, 0.0),
+            (0.0, 0.0, 1.0),
+        ]
+
+        mv = int(moves_v[bi])
+        cc_i = int(cap_certain[bi])
+        n_moves_i = mv.bit_count()
+        total_raw_leaves += m_assign * n_moves_i
+
+        while mv:
+            lsb = mv & -mv
+            a = lsb.bit_length() - 1
+            mv ^= lsb
+            bit_a = np.uint32(lsb)
+
+            is_empty = (em_s & bit_a) != 0
+            is_cap = is_empty & ((cap_s & bit_a) != 0)
+            out = np.full(m_assign, 3, dtype=np.uint8)
+            out[is_cap] = 1
+
+            need_check = is_empty & (~is_cap)
+            if np.any(need_check):
+                idx_nc = np.nonzero(need_check)[0]
+                em2 = em_s[idx_nc] ^ bit_a
+                me2 = me_s[idx_nc] | bit_a
+                g_a = _flood_vec_u32(me2, np.full(len(idx_nc), bit_a, dtype=np.uint32))
+                libs_a = _adj_vec_u32(g_a) & em2
+                is_leg = libs_a != 0
+                other_atari = (me_atari_s[idx_nc] & (~bit_a)) != 0
+                self_atari = (libs_a & (libs_a - np.uint32(1))) == 0
+                out[idx_nc] = np.where(~is_leg, 3, np.where(other_atari | self_atari, 2, 0)).astype(
+                    np.uint8
+                )
+
+            cur_ids = out.tolist()
+            for j in range(k - 1, -1, -1):
+                _q, pe, pm, po = plist[j]
+                step = len(cur_ids) // 3
+                nxt_ids: list[int] = []
+                for idx in range(step):
+                    lo = cur_ids[idx]
+                    mid = cur_ids[idx + step]
+                    hi = cur_ids[idx + 2 * step]
+                    if lo == mid == hi:
+                        nxt_ids.append(lo)
+                    else:
+                        key = (j, lo, mid, hi)
+                        nid = uniq.get(key)
+                        if nid is None:
+                            nid = len(wmc_val)
+                            uniq[key] = nid
+                            l0, l1, l2 = wmc_val[lo]
+                            m0, m1, m2 = wmc_val[mid]
+                            h0, h1, h2 = wmc_val[hi]
+                            wmc_val.append(
+                                (
+                                    pe * l0 + pm * m0 + po * h0,
+                                    pe * l1 + pm * m1 + po * h1,
+                                    pe * l2 + pm * m2 + po * h2,
+                                )
+                            )
+                        nxt_ids.append(nid)
+                cur_ids = nxt_ids
+
+            pc, pr, pi = wmc_val[cur_ids[0]]
+            p_cap[bi, a] = pc
+            p_rep[bi, a] = pr
+            p_ill[bi, a] = pi
+            if (cc_i >> a) & 1:
+                if abs(pc - 1.0) > 1e-12 or pr > 1e-12 or pi > 1e-12:
+                    layerstack_cert_mismatches += 1
+
+        total_tdd_nodes += len(wmc_val) - 4
+
+    n_unc = int(len(unc_indices))
+    stats = {
+        "det_rows": int(len(det_indices)),
+        "unc_rows": n_unc,
+        "total_tdd_nodes": total_tdd_nodes,
+        "total_raw_leaves": total_raw_leaves,
+        "avg_tdd_nodes_per_unc_board": round(total_tdd_nodes / max(1, n_unc), 2),
+        "compression_ratio": round(total_raw_leaves / max(1, total_tdd_nodes), 2),
+        "layerstack_cert_mismatches": layerstack_cert_mismatches,
+    }
+    return p_cap, p_rep, p_ill, stats
+
+
+def evaluate_kb_prob_v3_csv(
+    in_csv: Path,
+    out_csv: Path,
+    genome: np.ndarray | None = None,
+    ticks: int = KB_TICKS,
+    tol: float = 1e-8,
+) -> dict[str, Any]:
+    """Prüft `kb_prob_v3_expected.csv` (4126 × 80 Spalten) via ROTDD-WMC + 10.5-B `LayerStack`."""
+    t0 = time.perf_counter()
+    me_l: list[int] = []
+    op_l: list[int] = []
+    unc_l: list[int] = []
+    moves_l: list[int] = []
+    probs_raw: list[str] = []
+
+    cap_cols = [f"p_cap_{a}" for a in range(CG_CELLS)]
+    rep_cols = [f"p_rep_{a}" for a in range(CG_CELLS)]
+    ill_cols = [f"p_ill_{a}" for a in range(CG_CELLS)]
+    exp_cap_l: list[list[float]] = []
+    exp_rep_l: list[list[float]] = []
+    exp_ill_l: list[list[float]] = []
+    has_expected = False
+
+    with in_csv.open("r", encoding="utf-8", newline="") as fh:
+        reader = csv.DictReader(fh)
+        fnames = set(reader.fieldnames or ())
+        has_expected = all(c in fnames for c in cap_cols + rep_cols + ill_cols)
+        for row in reader:
+            me_l.append(int(row["me"]))
+            op_l.append(int(row["op"]))
+            unc_l.append(int(row["uncertain"]))
+            moves_l.append(int(row["moves"]))
+            probs_raw.append(row["probs"])
+            if has_expected:
+                exp_cap_l.append([float(row[c]) for c in cap_cols])
+                exp_rep_l.append([float(row[c]) for c in rep_cols])
+                exp_ill_l.append([float(row[c]) for c in ill_cols])
+
+    me_arr = np.asarray(me_l, dtype=np.uint32)
+    op_arr = np.asarray(op_l, dtype=np.uint32)
+    unc_arr = np.asarray(unc_l, dtype=np.uint32)
+    moves_arr = np.asarray(moves_l, dtype=np.uint32)
+
+    p_cap, p_rep, p_ill, stats = evaluate_kb_prob_v3_provenet(
+        me_arr, op_arr, unc_arr, moves_arr, probs_raw, genome=genome, ticks=ticks
+    )
+
+    out_csv.parent.mkdir(parents=True, exist_ok=True)
+    with out_csv.open("w", encoding="utf-8", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["me", "op", "uncertain", "moves", "probs"] + cap_cols + rep_cols + ill_cols)
+        for i in range(int(len(me_arr))):
+            row_out: list[Any] = [
+                int(me_arr[i]),
+                int(op_arr[i]),
+                int(unc_arr[i]),
+                int(moves_arr[i]),
+                probs_raw[i],
+            ]
+            row_out.extend(f"{float(v):.9f}" for v in p_cap[i].tolist())
+            row_out.extend(f"{float(v):.9f}" for v in p_rep[i].tolist())
+            row_out.extend(f"{float(v):.9f}" for v in p_ill[i].tolist())
+            w.writerow(row_out)
+
+    max_abs_err = 0.0
+    cap_mm = rep_mm = ill_mm = exact_9dp_diffs = 0
+    if has_expected:
+        exp_cap = np.asarray(exp_cap_l, dtype=np.float64)
+        exp_rep = np.asarray(exp_rep_l, dtype=np.float64)
+        exp_ill = np.asarray(exp_ill_l, dtype=np.float64)
+        d_cap = np.abs(p_cap - exp_cap)
+        d_rep = np.abs(p_rep - exp_rep)
+        d_ill = np.abs(p_ill - exp_ill)
+        max_abs_err = float(max(d_cap.max(initial=0.0), d_rep.max(initial=0.0), d_ill.max(initial=0.0)))
+        cap_mm = int(np.count_nonzero(d_cap > tol))
+        rep_mm = int(np.count_nonzero(d_rep > tol))
+        ill_mm = int(np.count_nonzero(d_ill > tol))
+        r_cap = np.round(p_cap, 9)
+        r_rep = np.round(p_rep, 9)
+        r_ill = np.round(p_ill, 9)
+        exact_9dp_diffs = int(
+            np.count_nonzero(np.abs(r_cap - exp_cap) > 5e-10)
+            + np.count_nonzero(np.abs(r_rep - exp_rep) > 5e-10)
+            + np.count_nonzero(np.abs(r_ill - exp_ill) > 5e-10)
+        )
+
+    n_rows = int(len(me_arr))
+    return {
+        "rows": n_rows,
+        "prob_entries": n_rows * 3 * CG_CELLS,
+        "tol": tol,
+        "max_abs_err": max_abs_err,
+        "cap_tol_mismatches": cap_mm,
+        "rep_tol_mismatches": rep_mm,
+        "ill_tol_mismatches": ill_mm,
+        "tol_mismatches": cap_mm + rep_mm + ill_mm,
+        "exact_9dp_diffs": exact_9dp_diffs,
+        "time_sec": round(time.perf_counter() - t0, 3),
+        "in_csv": str(in_csv),
+        "out_csv": str(out_csv),
+        **stats,
+    }
 
 
 # ---------------------------------------------------------------------------

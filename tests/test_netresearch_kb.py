@@ -15,6 +15,8 @@ from src.netresearch_kb import (
     eval_cg_reference,
     evaluate_cg_board_provenet,
     evaluate_cg_boards_provenet,
+    evaluate_kb_prob_v3_csv,
+    evaluate_kb_prob_v3_provenet,
     evaluate_kb_queries_csv,
     evaluate_kb_uncertain_csv,
     evaluate_kb_uncertain_provenet,
@@ -23,6 +25,7 @@ from src.netresearch_kb import (
     export_kb_c99_and_verify,
     load_cg_csv,
     load_cg_queries_csv,
+    parse_kb_probs,
     verify_kb_provenet_formal,
 )
 from src.topology import OrthGrid2D
@@ -389,3 +392,153 @@ def test_kb_pess_v2_moves_and_suicide_flip() -> None:
         assert np.array_equal(gm, mv_a)
         assert np.array_equal(gc, exp_cc)
         assert np.array_equal(gr, exp_rep)
+
+
+def test_kb_prob_v3_rotdd_wmc_exact_vs_bruteforce() -> None:
+    from src.netresearch_kb import _groups_with_liberties
+
+    rng = np.random.default_rng(20261203)
+    me_l: list[int] = [0]
+    op_l: list[int] = [1]
+    unc_l: list[int] = [0]
+    mv_l: list[int] = [CG_FULL ^ 1]
+    probs_l: list[str] = [""]
+
+    # Gezieltes Brett mit Selbstmord-Flip, Other-Atari, Self-Atari und moves & unc != 0
+    me_spec = _mask_from_coords([(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (3, 1)])
+    op_spec = _mask_from_coords([(1, 1), (1, 2), (1, 3), (2, 1), (2, 3), (2, 4), (3, 0), (3, 4)])
+    unc_spec = _mask_from_coords([(1, 0), (2, 2), (3, 2)])
+    mv_spec = _mask_from_coords([(2, 0), (1, 0), (4, 1), (4, 2)])
+    me_l.append(me_spec | (1 << 5))
+    op_l.append(op_spec)
+    unc_l.append(unc_spec)
+    mv_l.append(mv_spec)
+    # Bewusst unnormierte Leser-Summe (0.999999) wie in realen Exporten
+    probs_l.append("5:0.200000/0.500000/0.299999;12:0.600000/0.250000/0.150000;17:0.100000/0.300000/0.600000")
+
+    while len(me_l) < 16:
+        cells = rng.permutation(CG_CELLS).tolist()
+        n_u = int(rng.integers(1, 5))
+        u_pts = sorted(cells[:n_u])
+        me_cert = sum(1 << p for p in cells[n_u : n_u + 5])
+        op_cert = sum(1 << p for p in cells[n_u + 5 : n_u + 10])
+        unc = sum(1 << p for p in u_pts)
+        me0 = me_cert | (1 << u_pts[0])
+        em0 = CG_FULL ^ (me0 | op_cert)
+        if any(lb == 0 for _, lb in _groups_with_liberties(me0, em0)):
+            continue
+        if any(lb == 0 for _, lb in _groups_with_liberties(op_cert, em0)):
+            continue
+        moves = (CG_FULL ^ (me_cert | op_cert | unc)) | (1 << u_pts[0])
+        parts = []
+        for q in u_pts:
+            w = rng.dirichlet([1.0, 1.0, 1.0])
+            parts.append(f"{q}:{w[0]:.6f}/{w[1]:.6f}/{w[2]:.6f}")
+        me_l.append(me0)
+        op_l.append(op_cert)
+        unc_l.append(unc)
+        mv_l.append(moves)
+        probs_l.append(";".join(parts))
+
+    p_cap, p_rep, p_ill, stats = evaluate_kb_prob_v3_provenet(me_l, op_l, unc_l, mv_l, probs_l)
+    assert stats["layerstack_cert_mismatches"] == 0
+    assert stats["total_tdd_nodes"] < stats["total_raw_leaves"]
+
+    max_err = 0.0
+    for i in range(len(me_l)):
+        mc = me_l[i] & ~unc_l[i]
+        oc = op_l[i] & ~unc_l[i]
+        mv = mv_l[i]
+        plist = parse_kb_probs(probs_l[i])
+        k = len(plist)
+        bf_c = [0.0] * CG_CELLS
+        bf_r = [0.0] * CG_CELLS
+        bf_i = [0.0] * CG_CELLS
+        for assign in range(3**k):
+            tmp = assign
+            ms, os = mc, oc
+            w = 1.0
+            for q, pe, pm, po in plist:
+                st = tmp % 3
+                tmp //= 3
+                if st == 0:
+                    w *= pe
+                elif st == 1:
+                    w *= pm
+                    ms |= 1 << q
+                else:
+                    w *= po
+                    os |= 1 << q
+            leg_s, cap_s, rep_s = eval_cg_reference(ms, os)
+            for a in range(CG_CELLS):
+                if not ((mv >> a) & 1):
+                    continue
+                if not ((leg_s >> a) & 1):
+                    bf_i[a] += w
+                elif (cap_s >> a) & 1:
+                    bf_c[a] += w
+                elif rep_s[a] != 0:
+                    bf_r[a] += w
+        for a in range(CG_CELLS):
+            max_err = max(
+                max_err,
+                abs(float(p_cap[i, a]) - bf_c[a]),
+                abs(float(p_rep[i, a]) - bf_r[a]),
+                abs(float(p_ill[i, a]) - bf_i[a]),
+            )
+    assert max_err < 1e-12, f"Brute-force discrepancy: {max_err}"
+
+
+def test_kb_prob_v3_csv_roundtrip_and_netresearch_sample(tmp_path: Path) -> None:
+    import csv
+
+    syn_in = tmp_path / "syn_prob_v3.csv"
+    syn_out = tmp_path / "syn_prob_v3_out.csv"
+    cap_cols = [f"p_cap_{a}" for a in range(CG_CELLS)]
+    rep_cols = [f"p_rep_{a}" for a in range(CG_CELLS)]
+    ill_cols = [f"p_ill_{a}" for a in range(CG_CELLS)]
+    header = ["me", "op", "uncertain", "moves", "probs"] + cap_cols + rep_cols + ill_cols
+    zeros = ["0.000000000"] * CG_CELLS
+    with syn_in.open("w", encoding="utf-8", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(header)
+        # Leeres Brett: alle 25 Zuege legal, 0/0/0
+        w.writerow([0, 0, 0, CG_FULL, ""] + zeros + zeros + zeros)
+        # op auf (0,1)=2: Zug (0,0)=0 loest Selbst-Atari aus -> p_rep_0 = 1.0
+        rep_row = ["0.000000000"] * CG_CELLS
+        rep_row[0] = "1.000000000"
+        w.writerow([0, 2, 0, CG_FULL ^ 2, ""] + zeros + rep_row + zeros)
+
+    syn_rep = evaluate_kb_prob_v3_csv(syn_in, syn_out)
+    assert syn_rep["tol_mismatches"] == 0
+    assert syn_rep["layerstack_cert_mismatches"] == 0
+    assert syn_out.exists()
+    with syn_out.open("r", encoding="utf-8", newline="") as fh:
+        out_rows = list(csv.DictReader(fh))
+        assert len(out_rows) == 2
+        assert len(out_rows[0]) == 80
+        assert out_rows[1]["p_rep_0"] == "1.000000000"
+
+    nr_csv = Path(r"C:\Users\thomas\Projekte\NetResearch\results\provenet\kb_prob_v3_expected.csv")
+    if not nr_csv.exists():
+        return
+    with nr_csv.open("r", encoding="utf-8", newline="") as fh:
+        all_rows = list(csv.DictReader(fh))
+    det_s = [r for r in all_rows if int(r["uncertain"]) == 0][:5]
+    mv_u_s = [r for r in all_rows if int(r["moves"]) & int(r["uncertain"])][:10]
+    ill_s = [r for r in all_rows if any(float(r[c]) > 0.0 for c in ill_cols)][:10]
+    u6_s = [r for r in all_rows if int(r["uncertain"]).bit_count() == 6][:15]
+    sample = det_s + mv_u_s + ill_s + u6_s
+
+    smp_in = tmp_path / "nr_prob_sample.csv"
+    smp_out = tmp_path / "nr_prob_sample_out.csv"
+    with smp_in.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=header)
+        writer.writeheader()
+        writer.writerows(sample)
+
+    rep = evaluate_kb_prob_v3_csv(smp_in, smp_out, tol=1e-8)
+    assert rep["rows"] == len(sample)
+    assert rep["tol_mismatches"] == 0
+    assert rep["layerstack_cert_mismatches"] == 0
+    assert rep["max_abs_err"] <= 1e-9
