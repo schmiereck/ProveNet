@@ -38,8 +38,8 @@ Durch die **Single-Top-ROM-Invariante** (nur die oberste Ebene $L_{K-1}$ trägt 
 | **15. Modulares & Hierarchisches CEGIS** | [15 — Modulares CEGIS](wiki/15_Modulares_CEGIS_Synthese.md) | Exp. 28 | **Unrestringierte Synthese aus Zufall**: **`6.0 B` Motor-Servo (`@g5`, $2^{30}$ `PROVED`, `464 B .text`)**, **`4.5 B`/`7.0 B` 2D/3D-Filter**, **`9.0 B` Gate (`@g74`)** $\to$ **`100 %` 2D/3D Capture** |
 | **16. Real-Pixel Kamera, C99-DLL & ROS2** | [16 — Kamera, C99 & ROS2](wiki/16_Kamera_Frontend_C99_und_ROS2_Bridge.md) | Exp. 29 | **Laptop-Webcam + Real-Pixel**: **`100 %` Capture** (`Blur/Noise/Grad/Clutter/OOD`) vs. CNN (`0–3.3 %`); **`172.8 µs` C99-DLL (`5788 FPS`, `106.2×`, `4384 B` Flash)**; **ROS2 `20/20` + `10/10` Dead-Man** |
 | **17. NetResearch × ProveNet (`K-A`)** | [17 — NetResearch Kopplung K-A](wiki/17_NetResearch_Kopplung_KA_Arm.md) | Exp. 30 | **Blind `side=0 -> side=1`**: **`80.41 %` geübt** (`99.5 %` Ceiling), **`66.35 %` (`92.76 % ±45°`) blind `side=1`** vs. LUT (`20.90 %`); **`4/4 PROVED`** (`65.536` Codes); **`544 B .text` C99 (`0/65.536` Fehler)** |
-| **18. NetResearch × ProveNet (`K-B`)** | — | Exp. 31 | **Capture-Go 5×5 (`OrthGrid2D`, `10.5 B` ROM = `7` Befehle)**: **`100.00 %` bit-exakt** auf **`1.747` Train (`47.169` Masken)**, **`554` Test (`14.958` Masken)** & **`4.688` Live-Queries (`126.576` Masken)**; **`6/6 PROVED`**; C99 **`496 B .text` Core / `1.424 B .text` Eval (`0` Fehler)** |
-| **19. NetResearch × ProveNet (`K-A v1`)** | — | Exp. 32 | **Selbstlernende Arm-Synthese (`0` Expertenetiketten, `128.000` `R6`-Übergänge)**: **`96.35 % / 98.27 %`** (`v1a` Tag 1) & **`98.22 % / 99.33 %`** (`v1b` Tage 1–4) im empirischen MDP $\hat{M}$ (`H=10`); **`4/4 PROVED`** (`65.536` Codes); C99 **`544 B .text` (`0/65.536` Fehler)** |
+| **18. NetResearch × ProveNet (`K-B`)** | — | Exp. 31 | **Capture-Go 5×5 (`OrthGrid2D`, `10.5 B` ROM = `7` Befehle)**: **`100.00 %` bit-exakt** auf **`1.747` Train**, **`554` Test**, **`4.688` v0-Queries**, **`11.486` v1-Queries (`310.122` Masken)** & **`3.980` `uncertain`-Tripel (`0` Fehler)**; **`6/6 PROVED`**; C99 **`496 B .text` Core** |
+| **19. NetResearch × ProveNet (`K-A v1`)** | — | Exp. 32 | **Selbstlernende Arm-Synthese (`0` Expertenetiketten, `128.000` `R6`-Übergänge)**: **`96.35 % / 98.27 %`** (`v1a`) & **`98.22 % / 99.33 %`** (`v1b`) im $\hat{M}$ (`H=10`); **Live MuJoCo**: `v1a` **`0.94/0.91`** (wahr) / **`0.89/0.89`** (Netz), `v1b` **`0.97/0.96`** / **`0.98/0.91`**; **`4/4 PROVED`**; **`544 B .text`** |
 
 Weitere Basis-Dokumente: [SPEC.md](wiki/SPEC.md) · [DECISIONS.md](wiki/DECISIONS.md) · [LAB_LOG.md](wiki/LAB_LOG.md) · [RESEARCH_ROADMAP.md](wiki/RESEARCH_ROADMAP.md)
 
@@ -110,7 +110,7 @@ ProveNet/
 │   ├── graph_gui.py           # Interaktive Track-C NP-Graphen-Relaxations-GUI
 │   └── webcam_servo_gui.py    # Interaktive Laptop-Webcam Hexapod-Servo Live-GUI
 ├── exports/                   # Generierte C99-, Verilog-2001- & Testbench-Kernels (Exp. 23–32)
-├── tests/                     # Automatisierte Pytest-Suite (31 Testmodule, 134 Tests)
+├── tests/                     # Automatisierte Pytest-Suite (31 Testmodule, 136 Tests)
 └── experiments/               # Reproduzierbare Evolutions-, Sezier-, Beweis- & Plot-Skripte
     ├── brains/                # Gespeicherte & geprunte JSON-Gehirne + Wahrheitstabellen (Exp. 4–32)
     └── genomes/               # Physik-Genome (Exp. 1–3)
@@ -164,6 +164,7 @@ python -m venv --system-site-packages .venv
 .\.venv\Scripts\python.exe experiments/run_netresearch_kb.py        # Exp. 31: NetResearch K-B (Capture-Go 5x5)
 .\.venv\Scripts\python.exe experiments/plot_netresearch_kb.py       # Exp. 31: K-B Auswertungs- & Beweisgrafik
 .\.venv\Scripts\python.exe experiments/run_netresearch_ka_v1.py     # Exp. 32: NetResearch K-A v1 (0 Expertenlabels)
+.\.venv\Scripts\python.exe experiments/run_netresearch_kb_v1.py     # Exp. 32b: NetResearch K-B v1 (11.486 Queries + uncertain)
 .\.venv\Scripts\python.exe experiments/plot_netresearch_ka_v1.py    # Exp. 32: K-A v1 Auswertungs- & Beweisgrafik
 .\.venv\Scripts\python.exe experiments/generate_wiki_visuals.py     # Wiki-Übersichtsgrafiken
 ```

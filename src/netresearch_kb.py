@@ -187,14 +187,14 @@ def _has_alive_stone_neighbor(out_row: np.ndarray, stone_mask: int, pt: int, ch:
     return False
 
 
-def evaluate_cg_boards_provenet(
+def evaluate_cg_legal_cap_provenet(
     me_arr: Sequence[int] | np.ndarray,
     op_arr: Sequence[int] | np.ndarray,
     genome: np.ndarray | None = None,
     ticks: int = KB_TICKS,
     chunk_size: int = 1024,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Berechnet `(legal, cap, reply_cap_0..24)` vektorisiert über den ProveNet `LayerStack`."""
+) -> tuple[np.ndarray, np.ndarray]:
+    """Berechnet nur `(legal, cap)` vektorisiert über den ProveNet `LayerStack`."""
     me_vec = [int(v) & CG_FULL for v in np.asarray(me_arr, dtype=np.int64).ravel()]
     op_vec = [int(v) & CG_FULL for v in np.asarray(op_arr, dtype=np.int64).ravel()]
     if len(me_vec) != len(op_vec):
@@ -204,9 +204,8 @@ def evaluate_cg_boards_provenet(
 
     legal_out = np.zeros(n_boards, dtype=np.uint32)
     cap_out = np.zeros(n_boards, dtype=np.uint32)
-    reply_out = np.zeros((n_boards, CG_CELLS), dtype=np.uint32)
     if n_boards == 0:
-        return legal_out, cap_out, reply_out
+        return legal_out, cap_out
 
     empties = [CG_FULL ^ (me_vec[i] | op_vec[i]) for i in range(n_boards)]
 
@@ -248,6 +247,30 @@ def evaluate_cg_boards_provenet(
         for ch, pt in enumerate(pts):
             if _has_alive_stone_neighbor(row, me, pt, ch):
                 legal_out[bi] |= np.uint32(1 << pt)
+
+    return legal_out, cap_out
+
+
+def evaluate_cg_boards_provenet(
+    me_arr: Sequence[int] | np.ndarray,
+    op_arr: Sequence[int] | np.ndarray,
+    genome: np.ndarray | None = None,
+    ticks: int = KB_TICKS,
+    chunk_size: int = 1024,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Berechnet `(legal, cap, reply_cap_0..24)` vektorisiert über den ProveNet `LayerStack`."""
+    me_vec = [int(v) & CG_FULL for v in np.asarray(me_arr, dtype=np.int64).ravel()]
+    op_vec = [int(v) & CG_FULL for v in np.asarray(op_arr, dtype=np.int64).ravel()]
+    legal_out, cap_out = evaluate_cg_legal_cap_provenet(
+        me_vec, op_vec, genome=genome, ticks=ticks, chunk_size=chunk_size
+    )
+    n_boards = len(me_vec)
+    reply_out = np.zeros((n_boards, CG_CELLS), dtype=np.uint32)
+    if n_boards == 0:
+        return legal_out, cap_out, reply_out
+
+    g = _get_default_genome() if genome is None else np.asarray(genome, dtype=np.uint16)
+    empties = [CG_FULL ^ (me_vec[i] | op_vec[i]) for i in range(n_boards)]
 
     # Phase 3: Gegner-Schlagantworten `reply_cap_0..24` für jeden legalen Nicht-Schlagzug `a`
     rep_records: list[tuple[int, int, list[int], tuple[int, int, int]]] = []
@@ -459,6 +482,185 @@ def evaluate_kb_queries_csv(
         "time_sec": round(elapsed, 3),
         "queries_csv": str(queries_csv),
         "out_csv": str(out_csv),
+    }
+
+
+def evaluate_kb_uncertain_provenet(
+    me_arr: Sequence[int] | np.ndarray,
+    op_arr: Sequence[int] | np.ndarray,
+    unc_arr: Sequence[int] | np.ndarray,
+    genome: np.ndarray | None = None,
+    ticks: int = KB_TICKS,
+    chunk_size: int = 1024,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Berechnet `(legal, legal_pess, legal_opt, safe_legal)` über `evaluate_cg_legal_cap_provenet`."""
+    me_v = np.asarray(me_arr, dtype=np.uint32).ravel() & np.uint32(CG_FULL)
+    op_v = np.asarray(op_arr, dtype=np.uint32).ravel() & np.uint32(CG_FULL)
+    unc_v = np.asarray(unc_arr, dtype=np.uint32).ravel() & np.uint32(CG_FULL)
+    not_unc = (~unc_v) & np.uint32(CG_FULL)
+
+    legal, _ = evaluate_cg_legal_cap_provenet(me_v, op_v, genome=genome, ticks=ticks, chunk_size=chunk_size)
+    legal_pess, _ = evaluate_cg_legal_cap_provenet(
+        me_v & not_unc, op_v | unc_v, genome=genome, ticks=ticks, chunk_size=chunk_size
+    )
+    legal_opt, _ = evaluate_cg_legal_cap_provenet(
+        me_v & not_unc, op_v & not_unc, genome=genome, ticks=ticks, chunk_size=chunk_size
+    )
+    safe_legal = legal & not_unc & legal_pess & legal_opt
+    return legal, legal_pess, legal_opt, safe_legal
+
+
+def evaluate_kb_uncertain_csv(
+    in_csv: Path,
+    out_csv: Path,
+    genome: np.ndarray | None = None,
+    ticks: int = KB_TICKS,
+) -> dict[str, Any]:
+    """Prüft `(me, op, uncertain)` -> `(legal, legal_pess, legal_opt, safe_legal)` und schreibt CSV."""
+    t0 = time.perf_counter()
+    me_l: list[int] = []
+    op_l: list[int] = []
+    unc_l: list[int] = []
+    exp_l: list[int] = []
+    exp_lp: list[int] = []
+    exp_lo: list[int] = []
+    exp_sl: list[int] = []
+    has_expected = False
+    with in_csv.open("r", encoding="utf-8", newline="") as fh:
+        reader = csv.DictReader(fh)
+        has_expected = bool(
+            reader.fieldnames
+            and all(k in reader.fieldnames for k in ("legal", "legal_pess", "legal_opt", "safe_legal"))
+        )
+        for row in reader:
+            me_l.append(int(row["me"]))
+            op_l.append(int(row["op"]))
+            unc_l.append(int(row["uncertain"]))
+            if has_expected:
+                exp_l.append(int(row["legal"]))
+                exp_lp.append(int(row["legal_pess"]))
+                exp_lo.append(int(row["legal_opt"]))
+                exp_sl.append(int(row["safe_legal"]))
+
+    me_arr = np.asarray(me_l, dtype=np.uint32)
+    op_arr = np.asarray(op_l, dtype=np.uint32)
+    unc_arr = np.asarray(unc_l, dtype=np.uint32)
+    leg, leg_p, leg_o, safe_leg = evaluate_kb_uncertain_provenet(
+        me_arr, op_arr, unc_arr, genome=genome, ticks=ticks
+    )
+
+    out_csv.parent.mkdir(parents=True, exist_ok=True)
+    with out_csv.open("w", encoding="utf-8", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["me", "op", "uncertain", "legal", "legal_pess", "legal_opt", "safe_legal"])
+        for i in range(int(len(me_arr))):
+            w.writerow([
+                int(me_arr[i]),
+                int(op_arr[i]),
+                int(unc_arr[i]),
+                int(leg[i]),
+                int(leg_p[i]),
+                int(leg_o[i]),
+                int(safe_leg[i]),
+            ])
+
+    mm_l = mm_lp = mm_lo = mm_sl = 0
+    if has_expected:
+        mm_l = int(np.count_nonzero(leg != np.asarray(exp_l, dtype=np.uint32)))
+        mm_lp = int(np.count_nonzero(leg_p != np.asarray(exp_lp, dtype=np.uint32)))
+        mm_lo = int(np.count_nonzero(leg_o != np.asarray(exp_lo, dtype=np.uint32)))
+        mm_sl = int(np.count_nonzero(safe_leg != np.asarray(exp_sl, dtype=np.uint32)))
+
+    return {
+        "rows": int(len(me_arr)),
+        "masks": int(len(me_arr) * 4),
+        "legal_mismatches": mm_l,
+        "legal_pess_mismatches": mm_lp,
+        "legal_opt_mismatches": mm_lo,
+        "safe_legal_mismatches": mm_sl,
+        "expected_mismatches": mm_l + mm_lp + mm_lo + mm_sl,
+        "time_sec": round(time.perf_counter() - t0, 3),
+        "in_csv": str(in_csv),
+        "out_csv": str(out_csv),
+    }
+
+
+def evaluate_kb_uncertain_tactics_provenet(
+    me: int,
+    op: int,
+    uncertain: int,
+    genome: np.ndarray | None = None,
+    ticks: int = KB_TICKS,
+) -> dict[str, Any]:
+    """Berechnet pessimistische Taktik über alle 3^|U| Belegungen im selben 10.5-B-Kernel."""
+    me_m = int(me) & CG_FULL
+    op_m = int(op) & CG_FULL
+    unc_m = int(uncertain) & CG_FULL
+    not_unc = CG_FULL ^ unc_m
+    me_cert = me_m & not_unc
+    op_cert = op_m & not_unc
+    op_pess = op_m | unc_m
+
+    leg_arr, cap_cert_arr = evaluate_cg_legal_cap_provenet(
+        [me_m, me_cert, me_cert],
+        [op_m, op_pess, op_cert],
+        genome=genome,
+        ticks=ticks,
+    )
+    safe_legal = int(leg_arr[0]) & not_unc & int(leg_arr[1]) & int(leg_arr[2])
+    # cap_certain: Zug a ∉ U fängt unter jeder Belegung σ: U -> {me, op, empty}
+    cap_certain = int(cap_cert_arr[2]) & not_unc
+
+    reply_cap_pess = [0] * CG_CELLS
+    wave_inputs: list[np.ndarray] = []
+    wave_meta: list[tuple[int, int, list[int]]] = []
+    for a in range(CG_CELLS):
+        bit_a = 1 << a
+        if not (safe_legal & bit_a) or (cap_certain & bit_a):
+            continue
+        me2 = me_cert | bit_a
+        empty_pess = CG_FULL ^ (me2 | op_pess)
+        cand_b = [b for b in range(CG_CELLS) if ((empty_pess >> b) & 1) and (NEIGHBOR_MASK_5X5[b] & me2)]
+        chunks = [cand_b[i : i + KB_MAX_CHANNELS] for i in range(0, len(cand_b), KB_MAX_CHANNELS)]
+        if not chunks:
+            chunks = [[]]
+        for pts in chunks:
+            wave_inputs.append(encode_liberty_wave_input(me2, empty_pess, pts))
+            wave_meta.append((a, me2, pts))
+
+    if wave_inputs:
+        waves_in = np.stack(wave_inputs, axis=0)
+        waves_out = run_liberty_waves_batch(waves_in, genome=genome, ticks=ticks)
+        first_wave_done: set[int] = set()
+        for wi, (a, me2, pts) in enumerate(wave_meta):
+            row = waves_out[wi]
+            acc = reply_cap_pess[a]
+            for ch, b in enumerate(pts):
+                if _has_dead_stone_neighbor(row, me2, b, ch):
+                    acc |= 1 << b
+            # Bit 1 trägt die Baseline-Freiheiten von me2 in empty_pess:
+            # Jeder Punkt u ∈ U an einer me2-Zelle mit Bit 1 == 0 kann den Fang auslösen.
+            if a not in first_wave_done and unc_m:
+                first_wave_done.add(a)
+                u_iter = unc_m
+                while u_iter:
+                    lsb = u_iter & -u_iter
+                    u = lsb.bit_length() - 1
+                    u_iter ^= lsb
+                    nbrs = NEIGHBOR_MASK_5X5[u] & me2
+                    while nbrs:
+                        nl = nbrs & -nbrs
+                        q = nl.bit_length() - 1
+                        if ((int(row[q]) >> 1) & 1) == 0:
+                            acc |= lsb
+                            break
+                        nbrs ^= nl
+            reply_cap_pess[a] = acc
+
+    return {
+        "safe_legal": safe_legal,
+        "cap_certain": cap_certain,
+        "reply_cap_pess": reply_cap_pess,
     }
 
 

@@ -16,6 +16,9 @@ from src.netresearch_kb import (
     evaluate_cg_board_provenet,
     evaluate_cg_boards_provenet,
     evaluate_kb_queries_csv,
+    evaluate_kb_uncertain_csv,
+    evaluate_kb_uncertain_provenet,
+    evaluate_kb_uncertain_tactics_provenet,
     export_kb_c99_and_verify,
     load_cg_csv,
     load_cg_queries_csv,
@@ -224,3 +227,97 @@ def test_kb_queries_v0_loader_and_roundtrip(tmp_path: Path) -> None:
     me_out, op_out, leg_out, cap_out, rep_out = load_cg_csv(out_csv)
     assert me_out.tolist() == [0, 8, zero_lib_me]
     assert leg_out.shape == (3,) and cap_out.shape == (3,) and rep_out.shape == (3, 25)
+
+
+def test_kb_uncertain_safe_legal_roundtrip(tmp_path: Path) -> None:
+    # Eck-Selbstmord an (0,0), wenn (0,1) sicher me oder op ist, und (1,0) unsicher!
+    me = _mask_from_coords([(0, 1), (1, 1), (2, 0)])
+    op = _mask_from_coords([(0, 2)])
+    unc = _mask_from_coords([(1, 0)])
+    leg, leg_p, leg_o, safe_leg = evaluate_kb_uncertain_provenet([me], [op], [unc])
+    # Wenn (1,0) als op angenommen wird (pess), ist (0,0) fuer me legal (schlaegt (1,0) nicht, (0,1) hat (1,1)...);
+    # Testet v.a. sicheren Eck-Selbstmord: me bei (0,2),(1,1), op bei (1,0), (0,1) unsicher
+    in_csv = tmp_path / "unc_in.csv"
+    out_csv = tmp_path / "unc_out.csv"
+    me2 = 0
+    op2 = _mask_from_coords([(1, 0), (0, 2)])
+    unc2 = _mask_from_coords([(0, 1)])
+    l2, lp2, lo2, sl2 = evaluate_kb_uncertain_provenet([me2], [op2], [unc2])
+    # (0,0) ist legal wenn (0,1)=empty (opt), aber illegal (Selbstmord) wenn (0,1)=op (pess)!
+    assert bool(int(lo2[0]) & 1) and not bool(int(lp2[0]) & 1)
+    assert not bool(int(sl2[0]) & 1)
+
+    in_csv.write_text(
+        f"me,op,uncertain,legal,legal_pess,legal_opt,safe_legal\n"
+        f"{me},{op},{unc},{int(leg[0])},{int(leg_p[0])},{int(leg_o[0])},{int(safe_leg[0])}\n"
+        f"{me2},{op2},{unc2},{int(l2[0])},{int(lp2[0])},{int(lo2[0])},{int(sl2[0])}\n",
+        encoding="utf-8",
+    )
+    rep = evaluate_kb_uncertain_csv(in_csv, out_csv)
+    assert rep["rows"] == 2
+    assert rep["expected_mismatches"] == 0
+    assert out_csv.exists()
+
+
+def test_kb_uncertain_pessimistic_tactics_exact_vs_bruteforce() -> None:
+    from src.netresearch_kb import _groups_with_liberties
+
+    rng = np.random.default_rng(20261202)
+    tested = 0
+    while tested < 12:
+        cells = rng.permutation(CG_CELLS).tolist()
+        me_cert = sum(1 << p for p in cells[:4])
+        op_cert = sum(1 << p for p in cells[4:8])
+        u_pts = cells[8 : 8 + int(rng.integers(1, 4))]
+        unc = sum(1 << p for p in u_pts)
+        # Belege U exemplarisch fuer (me, op) Ausgangslage
+        me = me_cert | (1 << u_pts[0])
+        op = op_cert
+        # Alle Gruppen muessen >= 1 Freiheit haben (gueltige Ausgangslage)
+        em0 = CG_FULL ^ (me | op)
+        if any(lb == 0 for _, lb in _groups_with_liberties(me, em0)):
+            continue
+        if any(lb == 0 for _, lb in _groups_with_liberties(op, em0)):
+            continue
+
+        tac = evaluate_kb_uncertain_tactics_provenet(me, op, unc)
+        # Erschoepfende Brute-Force-Pruefung ueber alle 3^|U| Belegungen
+        bf_cap_certain = tac["safe_legal"]  # Schnittmenge aller Belegungen auf ~unc
+        # Erst echte Schnittmenge von cap ueber alle gueltigen Belegungen
+        bf_cap_certain = CG_FULL ^ unc
+        bf_rep = [0] * CG_CELLS
+
+        n_u = len(u_pts)
+        for assign in range(3**n_u):
+            tmp = assign
+            m_s = me_cert
+            o_s = op_cert
+            for up in u_pts:
+                st = tmp % 3
+                tmp //= 3
+                if st == 1:
+                    m_s |= 1 << up
+                elif st == 2:
+                    o_s |= 1 << up
+            _, cap_s, rep_s = eval_cg_reference(m_s, o_s)
+            bf_cap_certain &= cap_s & (CG_FULL ^ unc)
+
+            # Nach Zug a in safe_legal (und nicht cap_certain): welche Punkte fangen eine sichere (me_cert|{a})-Gruppe?
+            for a in range(CG_CELLS):
+                bit_a = 1 << a
+                if not (tac["safe_legal"] & bit_a) or (tac["cap_certain"] & bit_a):
+                    continue
+                em2 = CG_FULL ^ (m_s | bit_a | o_s)
+                # Prüfe nur Gruppen von (m_s | bit_a), die mindestens einen sicheren Stein in (me_cert | bit_a) enthalten
+                safe_s = me_cert | bit_a
+                for grp, libs in _groups_with_liberties(m_s | bit_a, em2):
+                    if (grp & safe_s) and libs and (libs & (libs - 1)) == 0:
+                        bf_rep[a] |= libs
+                # Fallback Falls rep_s auf sichere Gruppen identisch
+                _ = rep_s
+
+        assert tac["cap_certain"] == bf_cap_certain
+        for a in range(CG_CELLS):
+            if (tac["safe_legal"] & (1 << a)) and not (tac["cap_certain"] & (1 << a)):
+                assert tac["reply_cap_pess"][a] == bf_rep[a], f"board={tested} a={a}"
+        tested += 1

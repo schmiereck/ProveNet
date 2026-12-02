@@ -1,0 +1,22 @@
+{
+  "kb_queries_v1": {
+    "boards": 11486,
+    "masks": 310122,
+    "ref_mismatches": 0,
+    "time_sec": 55.564,
+    "queries_csv": "C:\\Users\\thomas\\Projekte\\NetResearch\\results\\provenet\\kb_queries_v1.csv",
+    "out_csv": "C:\\Users\\thomas\\Projekte\\ProveNet\\experiments\\brains\\exp32_kb_queries_v1_predictions.csv"
+  },
+  "kb_uncertain_v1": {
+    "rows": 3980,
+    "masks": 15920,
+    "legal_mismatches": 0,
+    "legal_pess_mismatches": 0,
+    "legal_opt_mismatches": 0,
+    "safe_legal_mismatches": 0,
+    "expected_mismatches": 0,
+    "time_sec": 5.042,
+    "in_csv": "C:\\Users\\thomas\\Projekte\\NetResearch\\results\\provenet\\kb_uncertain_v1_expected.csv",
+    "out_csv": "C:\\Users\\thomas\\Projekte\\ProveNet\\experiments\\brains\\exp32_kb_uncertain_v1_predictions.csv"
+  }
+}
