@@ -1,0 +1,44 @@
+{
+  "kb_queries_v4": {
+    "boards": 11453,
+    "masks": 309231,
+    "ref_mismatches": 0,
+    "expected_mismatches": 0,
+    "time_sec": 44.764,
+    "queries_csv": "C:\\Users\\thomas\\Projekte\\NetResearch\\results\\provenet\\kb_queries_v4.csv",
+    "out_csv": "C:\\Users\\thomas\\Projekte\\ProveNet\\experiments\\brains\\exp35_kb_queries_v4_predictions.csv"
+  },
+  "kb_uncertain_v4": {
+    "rows": 4068,
+    "masks": 16272,
+    "legal_mismatches": 0,
+    "legal_pess_mismatches": 0,
+    "legal_opt_mismatches": 0,
+    "safe_legal_mismatches": 0,
+    "expected_mismatches": 0,
+    "time_sec": 4.281,
+    "in_csv": "C:\\Users\\thomas\\Projekte\\NetResearch\\results\\provenet\\kb_uncertain_v4_expected.csv",
+    "out_csv": "C:\\Users\\thomas\\Projekte\\ProveNet\\experiments\\brains\\exp35_kb_uncertain_v4_predictions.csv"
+  },
+  "kb_prob_v4": {
+    "rows": 4177,
+    "prob_entries": 313275,
+    "tol": 1e-08,
+    "max_abs_err": 5.000000001705029e-10,
+    "cap_tol_mismatches": 0,
+    "rep_tol_mismatches": 0,
+    "ill_tol_mismatches": 0,
+    "tol_mismatches": 0,
+    "exact_9dp_diffs": 16,
+    "time_sec": 10.55,
+    "in_csv": "C:\\Users\\thomas\\Projekte\\NetResearch\\results\\provenet\\kb_prob_v4_expected.csv",
+    "out_csv": "C:\\Users\\thomas\\Projekte\\ProveNet\\experiments\\brains\\exp35_kb_prob_v4_predictions.csv",
+    "det_rows": 302,
+    "unc_rows": 3875,
+    "total_tdd_nodes": 44203,
+    "total_raw_leaves": 11755290,
+    "avg_tdd_nodes_per_unc_board": 11.41,
+    "compression_ratio": 265.94,
+    "layerstack_cert_mismatches": 0
+  }
+}
