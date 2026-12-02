@@ -1,0 +1,11 @@
+{
+  "kb_queries_k1": {
+    "boards": 4352,
+    "masks": 117504,
+    "ref_mismatches": 0,
+    "expected_mismatches": 0,
+    "time_sec": 18.426,
+    "queries_csv": "C:\\Users\\thomas\\Projekte\\NetResearch\\results\\provenet\\kb_queries_k1.csv",
+    "out_csv": "C:\\Users\\thomas\\Projekte\\ProveNet\\experiments\\brains\\exp36_kb_queries_k1_predictions.csv"
+  }
+}
