@@ -40,6 +40,7 @@ flowchart LR
 | **16** | [Real-Pixel Kamera-Frontend, C99 Live-DLL & ROS2-Bridge](16_Kamera_Frontend_C99_und_ROS2_Bridge.md) | Exp. 29 | **Laptop-Webcam + Real-Pixel**: **`100 %` Capture** über alle `5` Stör-Regimes (`Blur, Noise, Gradient, Clutter, OOD Dark`) vs. CNN (`0–3.3 %`); **`172.8 µs` C99-DLL (`5788 FPS`, `106.2×`, `4384 B` Flash, `0/64` Fehler)**; **`20/20` ROS2 + `10/10` Dead-Man** |
 | **17** | [NetResearch × ProveNet Kopplung Stufe A (`K-A`: 12-Bit Arm-Servo)](17_NetResearch_Kopplung_KA_Arm.md) | Exp. 30 | **Blind `side=0 -> side=1`**: **`80.41 %` geübt** (`99.5 %` Ceiling), **`66.35 %` (`92.76 % ±45°`) blind `side=1`** vs. LUT (`20.90 %`); **`4/4 PROVED`** über `65.536` Codes (`55.5 ms`); **`544 B .text` C99 (`0/65.536` Fehler)** + `65.536`-CSV |
 | **18** | [Architektur-Notiz: Kompass-minus-Veto („Nicht!“-Steuerung)](18_Kompass_und_Veto_Architektur.md) | HexaPush L1/L2 | **Zweipfad-Steuerung (`Go - NoGo`)**: Breiter Fern-Kompass + aufgabenunabhängiger Freiraum-/Knöchel-Inhibitor $V_{\text{Nicht}}(a)$, gerichtete Veto-Bits (`code_v1`) & beweisbare Verbotsmasken |
+| **19** | [Architektur-Notiz: Hierarchische Zeitskalen & Experten](19_Hierarchische_Zeitskalen_und_Experten.md) | System `E3→E0` | **Entkoppelte Planungs-Zeitskalen** (H-JEPA-Kritik): Aufgabenunabhängige Raumkarte (`E3a`), **austauschbare Auftrags-Experten (`E3b`)**, Mittelhorizont-Kompass (`E2`), Veto (`E1`) & Schild (`E0`) |
 
 ---
 
