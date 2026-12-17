@@ -1,6 +1,6 @@
 # Architektur-Notiz 19 — Hierarchische Zeitskalen & Austauschbare Auftrags-Experten
 
-**Perspektivische System-Architektur für `ProveNet` × `NetResearch` × `HexaPush` (Stand: 2026-12-07): Kritische Einordnung von *Hierarchical JEPA* (`arXiv:2610.06805`), Entkopplung unabhängiger Planungs-Zeitskalen über explizite Port-Verträge und Hot-Swapping von Auftrags-Experten ohne Nachtraining der unteren Schichten.**
+**Perspektivische & aktive System-Architektur für `ProveNet` × `NetResearch` × `HexaPush` (Stand: 2026-12-17, `SPEC v0.3.0`): Kritische Einordnung von *Hierarchical JEPA* (`arXiv:2610.06805`), Entkopplung unabhängiger Planungs-Zeitskalen über explizite Port-Verträge (`e3a_v1`, `subgoal_v1`) und Hot-Swapping von Auftrags-Experten ohne Nachtraining der unteren Schichten.**
 
 ---
 
@@ -28,29 +28,29 @@ Entscheidend für die Austauschbarkeit ist, dass selbst die oberste Ebene noch e
 
 ```mermaid
 flowchart TD
-    E3A["E3a: Raumgedaechtnis (10-60 s, aufgabenunabhaengig) - Egozentrische Karte aller Dosen, Tore & Ecken"]
-    E3B["E3b: Austauschbarer Auftrags-Experte (10-60 s) - Waehlt aktuelles Objekt, Anfahrtsseite & Zielpunkt"]
-    E2["E2: Annäherungs- & Blick-Planer (2-8 s, 3-8 Schritte) - Weicher Kompass L_Kompass(a) + aktive Kopfsteuerung"]
-    E1["E1: Kurzhorizont-Veto V_Nicht (0.5-2 s, 1-3 Schritte) - Klassen- & aufgabeninvarianter Bein-/Freiraumschutz"]
-    E0["E0: Reflex-Schild & Hardware-Adaption (0.2-1.0 s) - safety_v2.2 (PROVED) + FastLibrary Drift-Korrektur"]
+    E3A["E3a: Raumgedaechtnis e3a_v1 (10-60 s, aufgabenunabhaengig) - Tischpose (3x3 Cov) & 4 Dosen (2x2 Cov)"]
+    E3B["E3b: Austauschbarer Auftrags-Experte (10-60 s) - Liest E3aState + CaptureState, waehlt Subgoal"]
+    E2["E2: Annaeherungs- & Blick-Planer (2-8 s, 3-8 Schritte) - Wegpunkt-Kompass + aktive Kopfsteuerung"]
+    E1["E1: Kurzhorizont-Veto V_Nicht (0.5-2 s, 1-3 Schritte) - 22-cm-Bein-, Sweep- & Freiraumschutz"]
+    E0["E0: Reflex-Schild & Hardware-Adaption (0.2-1.0 s) - safety_v2.8 (PROVED) + FastLibrary Drift-Korrektur"]
 
-    E3A -->|"Objektliste im Koerperrahmen (dx, dy, sigma)"| E3B
-    E3B -->|"Subgoal-Vertrag: (dx_ziel, dy_ziel, modus, maul_freigabe)"| E2
+    E3A -->|"E3aState: pose_xy_yaw, cov_pose, cans_xy, cov_cans"| E3B
+    E3B -->|"Subgoal subgoal_v1: (dx, dy, yaw, look, maul_freigabe, wand_ok)"| E2
     E2 -->|"Breite Kompass-Praeferenz L_Kompass[13]"| E1
-    E1 -->|"- beta * V_Nicht[13] streicht Kollisionsspuren"| E0
-    E1 -.->|"Bottom-Up: Korridor blockiert (Stuck)"| E2
-    E2 -.->|"Aktiver Blick aktualisiert Landmarken"| E3A
+    E1 -->|"Geometrisches / gelerntes V_Nicht[13] streicht Kollisionsspuren"| E0
+    E1 -.->|"Bottom-Up: Korridor blockiert (stalled)"| E3B
+    E2 -.->|"Aktiver Blick aktualisiert Tor- & Dosen-Landmarken"| E3A
 ```
 
 ### Die Ebenen und ihre unabhängigen Trainingsquellen
 
 | Ebene | Zeithorizont | Aufgabe der Schicht | Unabhängiges Training & Verifikation |
 | :--- | :--- | :--- | :--- |
-| **`E3a` Raumgedächtnis** (*„Wo bin ich?“*) | `10–60 s` (über ganze Episode) | Schreibt aus seltenen `41°`-Blicken auf Tor A, Tor B und Dosen sowie den ausgeführten Gangschritten kontinuierlich die egozentrischen Koordinaten `(dx, dy, Unsicherheit)` aller Tischobjekte fort (`NetResearch` `layer_s_sp4` / `am4`). | **Aufgabenunabhängig** auf beliebigen Fahrspuren trainierbar — in Sim gegen MuJoCo-`gt_*`, auf echter Hardware direkt gegen das **Deckenkamera-Orakel (`overhead_v1`)**! |
-| **`E3b` Auftrags-Experte** (*„Wo will ich hin?“*) | `10–60 s` (Phasen-/Objektwahl) | Liest nur die kompakte geometrische Karte aus `E3a` und setzt das nächste **Subgoal** (Zielvektor im Körperrahmen, gewünschter Anfahrtswinkel + Phasenmodus). | Winziger Zustandsraum → als kompakter **ProveNet-Multi-ROM-Automat (`L3_mod`)** beweisbar oder als Slot in der **`FastLibrary`** zur Laufzeit umschaltbar. |
-| **`E2` Mittelhorizont & Blick** (*„Wie fahre/schaue ich das Subgoal an?“*) | `2–8 s` (`3–8` Schritte) | Übersetzt ein beliebiges geometrisches Subgoal `(dx_ziel, dy_ziel, unsicherheit, modus)` in aktive Blickschwenks (bei hoher Unsicherheit) bzw. einen breiten **Kompass-Fächer** $L_{\text{Kompass}}(a)$ (Fern-Kompass vs. Einfädeln vor das `10 cm`-Maul). | Einmal universell für *„erreiche/schiebe entlang Subgoal-Vektor“* trainiert und in `L2_mod` destilliert — **kennt keine spezifischen Spielregeln**. |
-| **`E1` Kurzhorizont-Veto** (*„Nicht rammen!“*) | `0,5–2 s` (`1–3` Schritte) | Bewertet klassen- und aufgabenunabhängig, welche der `13` Aktionen in `1–3` Schritten zu Vorderbein- („Knöchel“), Rumpf-, Fremdobjekt- oder Bandenkollision führt ($V_{\text{Nicht}}[13]$). | Komplett ohne Auftragsbezug per kontrafaktischem `mj_copyData` + realen `overhead_v1`-Kollisions-Events gelernt; als `Ring1D(4)`-Verbotsmaske formal `PROVED`. |
-| **`E0` Reflex-Schild & Gang-Kalibrierung** | `0,2–1,0 s` (`1` Schritt) | Harter Sicherheits-Schild (`safety_v2.2`: `wall_near`, `camera_stale`, `servo_limit`, `never_strafes`) + schnelle Motor-/Untergrund-Adaption (`FastLibrary` / `Residual Reuse`). | `100 %` formal bewiesen über alle Ports; Online-Adaption ohne Backprop und ohne Vergessen. |
+| **`E3a` Raumgedächtnis** (*„Wo bin ich?“*) | `10–60 s` (über ganze Episode) | Schreibt aus `v17*`-Percepts (`pos`, `vis_logit`, `NDB=20` `dist_probs`), `MOTION_LIVE`-Odometrie und bekannten Tor-Orten `(-0.75, 0)` / `(+0.75, 0)` kontinuierlich Tischpose `(x, y, yaw, cov_pose[3,3])` sowie alle `4` Dosen `(x, y, cov[2,2], conf, age)` fort. | **Aufgabenunabhängig** im A/B zwischen explizitem Bayes-/Pose-Filter und rekurrentem `NetResearch`-Speicher auf zurückgehaltenen echten `overhead_v1`-Serien (`vh12–vh14`, `vt01–vt04`, `> 50.000` Frames gesamt) evaluiert! |
+| **`E3b` Auftrags-Experte** (*„Wo will ich hin?“*) | `10–60 s` (Phasen-/Objektwahl) | Liest nur `E3aState` + `CaptureState` (inkl. Stimmenfenster, Creep & geometrischem Bandenabstand `front_rail_dist_m`) und setzt das nächste **`Subgoal`** (`subgoal_v1`). | Winziger Zustandsraum → modularer Python-/Multi-ROM-Automat (`L3_mod`) oder Slot in der **`FastLibrary`**, zur Laufzeit ohne Pixelbezug umschaltbar. |
+| **`E2` Mittelhorizont & Blick** (*„Wie fahre/schaue ich das Subgoal an?“*) | `2–8 s` (`3–8` Schritte) | Übersetzt ein beliebiges `Subgoal` `(subgoal_body_xy, target_yaw_body_rad, look_target)` in aktive Blickschwenks (bei hoher Kovarianz) bzw. Gang-Präferenzen $L_{\text{Kompass}}(a)$. | Universell für *„blicke Landmarke an / fahre Subgoal-Vektor an“* ausgelegt — **kennt keine spezifischen Spielregeln oder `phase_tag`-Verzweigungen**. |
+| **`E1` Kurzhorizont-Veto** (*„Nicht rammen!“*) | `0,5–2 s` (`1–3` Schritte) | Bewertet aufgabenunabhängig, welche der Bewegungsaktionen `1..6` mit `22 cm`-Vorderbeinen (`leg`), Dreh-Fegern (`sweep`) oder gesperrtem Schieber (`k != maul_freigabe`) kollidiert. | Geometrisches Freiraum-Veto aus `E3aState` im A/B gegen kontrafaktisches `V_Nicht[13]` (`mj_copyData` auf Encoder-Latent) in `sim_obstacle.py`; als `Ring1D`-Maske formal `PROVED`. |
+| **`E0` Reflex-Schild & Gang-Kalibrierung** | `0,2–1,0 s` (`1` Schritt) | Harter Sicherheits-Schild (`safety_v2.8`: `wall_near`, `camera_stale`, zielfarbgeprüftes `can_in_pusher`, `servo_limit`, `never_strafes`). | `100 %` formal bewiesen über alle Ports; live in `vt1–vt4` mit `v17t` (`16/16` Einzelläufe) bewährt. |
 
 ---
 
@@ -77,10 +77,17 @@ Weil `E0` (Schild), `E1` ($V_{\text{Nicht}}$), `E2` (Subgoal-Anfahrt & aktiver B
 
 ---
 
-## 4. Einbettung in unseren bestehenden Fahrplan (`0 → A → B → C → D → E`)
+## 4. Konkreter Schnittstellen-Vertrag (`SPEC v0.3.0`) & Aktiver Stufenplan (Stand 2026-12-17)
 
-Dieser Zielbauplan erfordert **keinen Richtungswechsel**, sondern wächst streng modular aus dem laufenden Plan ([SPEC v0.2.0 §6](file:///C:/Users/thomas/Projekte/HexaPush/spec/SPEC.md#L164-L173) und [Notiz 18](18_Kompass_und_Veto_Architektur.md)) heraus:
+Nach dem stabilen Live-Durchbruch auf dem Einzel-Fang (`v17t` + `--range-head` + `safety_v2.8`: **`16/16` in `vt1–vt4`**) und dem fertigen Hindernis-Prüfstand [HexaPush/bench/sim_obstacle.py](file:///C:/Users/thomas/Projekte/HexaPush/bench/sim_obstacle.py) (`corridor`, `leg`, `rail`, `home_b`, `home_own`, `home_scatter`) ist der Vertrag in [HexaPush/spec/SPEC.md §7 (`SPEC v0.3.0`)](file:///C:/Users/thomas/Projekte/HexaPush/spec/SPEC.md#L180-L290) verbindlich ausformuliert:
 
-1. **Stufen `0 → A → B → C` *(aktuell aktiv)*:** Bauen und beweisen die unteren beiden tragenden Schichten **`E0 + E1` ($V_{\text{Nicht}}[13]$ inkl. Knöchelschutz)** und den weichen **`E2`-Kompass** über den versionierten Port `code_v1` / `h1` auf `sim_obstacle`.
-2. **Stufe `D` *(Raumgedächtnis `E3a`)*:** Setzt über `code_v1` ein aufgabenunabhängiges egozentrisches Gedächtnismodul (`NetResearch` `layer_s_sp4`/`am4`), trainiert an MuJoCo-Trajektorien und echten `overhead_v1`-Episoden, das *gemerkte* statt nur *momentan sichtbare* Objektvektoren + Unsicherheit liefert.
-3. **Stufe `E` *(Austauschbare Auftrags-Experten `E3b`)*:** Eingefrorene Schichten `E0 + E1 + E2 + E3a`; Demonstration des reinen Experten-Tauschs (`E3b`: *Dose-ins-Tor* $\leftrightarrow$ *Alle-in-die-Ecken* $\leftrightarrow$ *Alle-in-die-Mitte*) ohne jedes Nachtraining der Wahrnehmungs-, Veto- oder Motor-Schichten.
+1. **Stufe `D1` *(aktuell aktiv — `E3a` Onboard-Raumgedächtnis zuerst)*:**
+   - **Warum `E3a` vor neuem Port-Zuschnitt kommt:** Mit über `50.000` echten `overhead_v1`-Schritten lässt sich `E3a` sofort ehrlich auf zurückgehaltenen Live-Serien (`vh12–vh14`, `vt01–vt04`, mit einheitlicher Maskierung von `NaN`-Verdeckungen und `GT_BAD_FROM`-Farbsprüngen) prüfen.
+   - **Wichtige Modellierungs-Invarianten (`e3a_v1`):**
+     - Anisotrope **`3×3`-Pose-Kovarianz** `(x, y, yaw)` und **`2×2`-Dosen-Kovarianz** mit kalibriertem farbabhängigem Peilungsrauschen (Gelb `8–10°`, R/G/B `6–8°`) sowie **starker Peilungs-Aufweitung im Nahfeld `r < 0.22 m`**, wo Einzelbild-Peilungen vor dem Schieber einbrechen und `MOTION_LIVE`-Odometrie führen muss.
+     - **Strikte Ortsinvarianz:** Keine hart codierten Abwertungen bestimmter Tischkoordinaten (wie z. B. einer hellen Ecke), sondern ausschließlich physikalische Arena-Geometrie (Tore bei `(±0.75, 0.0)`, Tischrand `|x| <= 0.75 m, |y| <= 0.40 m` inkl. Parallaxe/Kovarianz, Mindestabstand zweier Dosen).
+   - **Ehrlicher A/B-Vergleich:** Expliziter geometrischer Bayes-/Pose-Filter (`HexaPush`: `target_memory.py` + `tools/e3a_eval.py`) gegen gelerntes rekurrentes Raumgedächtnis (`NetResearch` Paket `N2` auf `E3aInput` inkl. `128-d`-Latent).
+2. **Stufe `D2 / E` *(`E3b`-Subgoal-Experte + `E2/E1` ohne `--home-overhead`)*:**
+   - `E3b` liest `E3aState` + `CaptureState` (inkl. Fensterstimmen, Creep und geometrischem Bandenabstand `front_rail_dist_m`) und steuert über `Subgoal` (`subgoal_v1`: `maul_freigabe ∈ {-1, 0..3}`, `wand_schieben_ok`) sowohl das Hinterfahren der Zieldose auf `Tor → Dose` als auch die **reine Onboard-Heimkehr nach `(0, 0)` ohne Deckenkamera** — gefolgt vom Experten-Wechsel (*Tor* $\leftrightarrow$ *Ecken* $\leftrightarrow$ *Mitte*).
+3. **Stufen `B → C` *(Kontrafaktisches `V_Nicht[13]` & formale `Ring1D`-Kompilation)*:**
+   - `NetResearch` Paket `N1` prüft in `sim_obstacle` (`corridor`, `leg`), wie viel bildbasiertes `V_Nicht[13]` auf dem Encoder-Latent über das geometrische `E3a`-Nahfeld-Veto hinaus im Bein-Totwinkel gewinnt; wirksame Signale werden als `Ring1D`-Verbotsmaske (`code_v1` / `h1`) in ProveNet formal bewiesen.
