@@ -91,3 +91,15 @@ Nach dem stabilen Live-Durchbruch auf dem Einzel-Fang (`v17t` + `--range-head` +
    - `E3b` liest `E3aState` + `CaptureState` (inkl. Fensterstimmen, Creep und geometrischem Bandenabstand `front_rail_dist_m`) und steuert über `Subgoal` (`subgoal_v1`: `maul_freigabe ∈ {-1, 0..3}`, `wand_schieben_ok`) sowohl das Hinterfahren der Zieldose auf `Tor → Dose` als auch die **reine Onboard-Heimkehr nach `(0, 0)` ohne Deckenkamera** — gefolgt vom Experten-Wechsel (*Tor* $\leftrightarrow$ *Ecken* $\leftrightarrow$ *Mitte*).
 3. **Stufen `B → C` *(Kontrafaktisches `V_Nicht[13]` & formale `Ring1D`-Kompilation)*:**
    - `NetResearch` Paket `N1` prüft in `sim_obstacle` (`corridor`, `leg`), wie viel bildbasiertes `V_Nicht[13]` auf dem Encoder-Latent über das geometrische `E3a`-Nahfeld-Veto hinaus im Bein-Totwinkel gewinnt; wirksame Signale werden als `Ring1D`-Verbotsmaske (`code_v1` / `h1`) in ProveNet formal bewiesen.
+
+---
+
+## 5. Ausbaustufe `F` (Stand 2026-12-21): Skripte → Trainierbare Planer-Skills (`E3a → RL-Push-Skill → E0`)
+
+Nach erfolgreicher Umsetzung der Stufen `D1/D2` (live `vh8`/`vh9s` mit `v18c@1` + `H8all-s1`: **`4–10 cm`** Onboard-Lokalisierung, `2/4` Quer-Tisch-Lieferungen am Stück ohne Nutzereingriff, **69** saubere Live-Episoden auf dem Share; Details in [HexaPush/STAND.md](file:///C:/Users/thomas/Projekte/HexaPush/STAND.md)) zeigt sich, dass die handgetunten Planer-Skripte (`E3b/E2/E1`) unter realem Schlupf ein Plateau bei ~`35–45 %` (`push_cross` Sim) erreichen.
+
+**Architektur-Entscheidung gegen Skript-Konflikte:** Damit ein trainiertes Netz nicht durch feste Nachbar-Skripte (`E3b`-Phasenwechsel oben oder `E1`-Sweep-Vetoes unten) ausgebremst wird, ersetzt der erste gelernte Baustein die gesamte **Fang-und-Schiebe-Schicht (`E3b_push + E2 + E1`) als zusammenhängender `RL-Push-Skill`** direkt zwischen **`E3a`** (`obs_v1`-Geometrievektor) und dem formal bewiesenen **`E0`-Schild (`safety_v2.8`)**:
+- **Kein Pixel-RL-Engpass:** Training läuft schnell auf `HexaPushSim(render=False, contact_slip=True)` mit realistischem `E3a`-Rauschen und aktivem `E0`-Schild (**BC-Warmstart** vom `9c89abd`-Lehrer-Skript → **Lehrer abschalten** → **PPO-Feintuning**).
+- **Austauschbarkeit bleibt erhalten:** Der Skill nimmt nur `(Zieldose k, Zielpunkt (gx, gy))` entgegen und lässt sich oben beliebig von Multi-Can- oder Spiel-Experten aufrufen.
+- **Harte Abnahme:** Vor jedem Live-Einsatz geschlossener Pixel-A/B-Vergleich (`v18c@1` + `H8all-s1`, `n=120` in `sim_obstacle.py`) gegen die Skript-Baseline.
+
