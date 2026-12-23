@@ -311,7 +311,7 @@ Der Gewinn ist also Zeit, nicht Trefferquote. Er kostet mehr Eingriffe, und die 
 
 ### Orientierung ohne Tor im Bild (Ideen von Thomas, 2026-12-23)
 
-- **An den Banden [O]:** Im Latent von `v18c@1` steckt der Abstand zur Bande brauchbar (Median rund 8 bis 13 cm, auch bei fremdem Hintergrund), der Winkel nicht (etwa ein Drittel der Bilder mehr als 25° daneben; NetResearch `1dda3c2`). ProveNet misst die Kante noch direkt im Bild.
+- **An den Banden [O]:** Im Latent von `v18c@1` steckt der Abstand zur Bande brauchbar (Median rund 8 bis 13 cm, auch bei fremdem Hintergrund), der Winkel nicht (etwa ein Drittel der Bilder mehr als 25° daneben; NetResearch `1dda3c2`). Eine klassische Kantensuche auf 48×48 taugt auch nicht, zweimal unabhängig gemessen (ProveNet und Nachrechnung mit neu abgeglichener Kamera): Bei einer Startrichtung, die um bis zu 30° falsch ist, bleibt der Fehler im Median bei 13° (ältere Läufe) und 24° (vd1 bis vd3). Raten hieße 15°. Mit bloßem Auge ist die Bande in vielen dieser Bilder klar zu sehen, die Kanten von Regal und Schrank stören aber die Suche. Der nächste Schritt wäre ein gelernter Kopf auf den Bildpunkten; Labels aus der Deckenkamera liegen lokal in `HexaPush/data/labels/rail_v0`.
 - **An den Dosen der eigenen Karte:** 68 Live-Läufe nachgerechnet. Als Karte diente die Lage der Dosen laut Deckenkamera mindestens 10 Schritte vorher, also eine bessere Karte, als der Roboter sie hat.
 
 | Bilder ohne Tor | eine bekannte, unbewegte Dose im Bild | Richtungsfehler Median / p90 |
@@ -335,3 +335,5 @@ Der Gewinn ist also Zeit, nicht Trefferquote. Er kostet mehr Eingriffe, und die 
 
 - **Folgerung:** Schwer ist nicht die Aufgabe, sondern der Weg über den Tisch. In einem der 6 schweren Läufe (vd3, Gelb → B) verdeckte ein Kabel die Marker, er bekam deshalb keine Hilfe.
 - **Nächster Prüfstein:** eine feste Aufstellung, bei der alle vier Dosen über den Tisch müssen, einmal mit dem heutigen und einmal mit dem nachtrainierten E3a.
+- **Rohbilder [E]:** `live_fsm.py --raw-dir data/raw/live_fsm` legt jedes Kamerabild in voller Größe als JPEG ab, eine Datei je Lauf (HexaPush `0fde270`, Lesen mit `robot/raw_frames.py`). Standard ist aus. Die Bilder zeigen den Raum und bleiben lokal; `data/raw/` ist von Git ausgenommen.
+- **Höhere Auflösung [O]:** Ob 64×64 oder 128×128 mehr bringt, lässt sich zuerst in der Simulation prüfen, weil sie in jeder Größe zeichnen kann. Destillation vom heutigen Netz spart Training, bringt allein aber kein neues Wissen: Der Lehrer sieht nur 48×48.
