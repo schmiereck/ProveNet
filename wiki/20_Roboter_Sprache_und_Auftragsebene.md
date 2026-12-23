@@ -267,8 +267,25 @@ Mit `--commands --command-port 6075` bleibt `live_fsm.py` bei `FAILED` und nach 
 - **Rangfolge:** Hinweis, wenn jemand von oben sieht; sonst `ORIENT`. Mit 15 Szenen ist der Vorsprung des Hinweises noch nicht gesichert (4 zu 0 gegen „nur Folgebefehl“, p = 0,13), und `ORIENT` ist von „nur Folgebefehl“ nicht zu unterscheiden. In 5 von 21 Fällen antwortete er dabei „weiß nicht“.
 - **Fünfzehnte Szene (7_13):** Der Roboter meldete `DONE`, die Dose stand 12 cm neben der Mitte. Seit er auch nach dem letzten Befehl wartet, löst ein Folgebefehl mit Hinweis auch das.
 - **Fremddosen** werden weiter verschoben, im Median etwa 25 cm bei der am stärksten bewegten. Daran ändern die Hinweise nichts (Stufe 4).
-- **Stand:** am echten Roboter noch nicht gefahren.
 - **Nur Position, ohne Dosen (später nachgerechnet):** In 12 Szenen, die einen Folgebefehl brauchten, steht die Dose mit `pose` allein in 11 am Ende vor dem Tor, mit `pose` und `cans` in 12. In beiden Fällen wartet der Roboter schon auch nach dem letzten Befehl. Die Position reicht also. Der Absender in der Simulation kannte die wahre Lage; live hängt es davon ab, wie gut das LLM sie liest.
 - **Eigene erste Befehle:** `--command '<ORIENT _ _ _>'` startet einen Lauf mit einer eigenen Folge statt der aus `--task`.
 - **Aufstellung [E]:** Außer bei Vergleichen stehen die Dosen jedes Mal anders, damit die gesammelten Daten vielfältig bleiben. Thomas verteilt sie frei von Hand, die Deckenkamera hält die Lage fest.
 - **Phantomdosen [O]:** Bei Sichtbarkeit 0,5 bis 0,7 liegt ein großer Teil der Dosenmeldungen falsch, vor allem bei Gelb (NetResearch `0f44aeb`, 31 Live-Läufe: 93 von 173). Vorschlag: Schwelle 0,8 für Grün und Gelb, 0,7 für Blau, Rot unverändert. Erst im ganzen Ablauf prüfen, dann umstellen.
+
+### Live mit Folgebefehlen (or1 und vd1, 2026-12-23)
+
+**`ORIENT`, 3 Läufe nahe der Mitte:** alle 3 richtig, am Ende 11, 10 und 2 cm sowie 24°, 17° und 6° daneben. Ein Teil davon ist Nachdrehen: Nach dem letzten Bild macht der Roboter den Schritt fertig und dreht rund 7° weiter. Das wird jetzt aufgeschlagen (`TURN_ON_DEG`); nachgefahren ist es noch nicht.
+
+**Vier Aufgaben, Dosen von Hand verteilt, Hinweis nur mit `pose`:**
+
+| Lauf | Ergebnis | Folgebefehle |
+|---|---|---|
+| Gelb → A | am Tor (7,2 cm) | 0 |
+| Rot → A | am Tor (1,2 cm), vom Roboter nicht bemerkt | 1 |
+| Grün → B | am Tor (9,9 cm, knapp) | 0 |
+| Blau → B | am Tor laut Thomas, die Deckenkamera sieht Blau dort nicht | 2, davon 1 unnötig |
+
+- **Zählung:** 4 von 4 am Ende ihres Laufs am Tor, 2 davon ohne Hilfe. Rot hat Gelb danach 13 cm verschoben, seitlich aus dem Ziel.
+- **Warum Rot nicht bemerkt wurde:** Ab Schritt 150 stand die Dose am Tor A. Aus höchstens 28 cm und mit der Dose davor meldete der Encoder zeitweise Tor B (Sichtbarkeit bis 0,99) und Tor A fast nie. Der Abstandskopf konnte die Ankunft deshalb nicht bestätigen, und der Roboter schob bis Schritt 212 weiter. **[O]** NetResearch.
+- **`STOP` während der Fahrt:** Neu nimmt `/command` ein einzelnes `<STOP _ _ _>` auch an, wenn der Roboter läuft. Er bleibt stehen und wartet. So kann das LLM eingreifen, sobald es von oben sieht, dass die Dose am Tor steht. Live noch nicht erprobt.
+- **Zieldose von oben unsichtbar:** Nicht sofort neu greifen. Hat der Roboter `DONE` für den Transport gemeldet, gilt sie als abgeliefert; sonst zählt ihr letzter gesehener Ort.
