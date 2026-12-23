@@ -224,22 +224,45 @@ Gepaarter Vergleich in der Pixel-Simulation: `push_cross`, 60 gleiche Szenen (Se
 - **Stillstand am Tor:** E3a im `policy_server` bekommt für diesen Schritt `STOP`.
 - **Bei `FAILED` bleibt der Roboter stehen**, ohne Heimweg. Der Grund steht in `termination_reason` (`command_failed_…`). Verfehlt er das Tor, sucht er bis zu 200 Schritte weiter, statt wie früher daneben loszulassen.
 - **Erster Live-Test (vc1, 4 Läufe, 2026-12-23):** 3 von 4 Dosen losgelassen, alle 3 direkt an der Bande, danach Heimweg 3 bis 10 cm genau. Nach der Schwelle aus Abschnitt 4 stehen 2 davon vor dem Tor; in Lauf 3 (`task3_1798037938`) steht die Dose 15 cm neben der Mitte statt höchstens 10,5 cm, das `DONE` war also falsch. Lauf 2 endete mit `FAILED unreachable`, weil die Position des Roboters nach dem Umschauen gekippt ist.
-- **Lücke im Prüfer [O]:** Der Abstandskopf prüft Abstand und Richtung zum Tor, aber nicht den seitlichen Versatz der Dose.
+- **Seitlicher Versatz:** Der Roboter kann ihn nicht zuverlässig selbst prüfen. Seine Schätzung liegt im Median 3 bis 5 cm daneben (p90 7 bis 15 cm), die Toleranz ist 10,5 cm. Eine Sperre hätte in der Simulation 1 von 4 seitlichen Fehlern verhindert und 4 von 26 richtige Ablagen blockiert. Von außen ist der Versatz leicht zu sehen, deshalb wartet der Roboter auch nach dem letzten Befehl.
 
 **Noch grob:** `E3aState` liefert keine Unsicherheit je Dose, deshalb schätzt `world_from_e3a` sie aus dem Alter der Sichtung. Für Stufe 3 braucht es echte Werte und die Farbe der Dose im Greifer.
 
-### Folgebefehle nach `FAILED`: `--command-port` (2026-12-23)
+### Folgebefehle von außen: `--command-port` (2026-12-23)
 
 **Plan [E]:** Bei `FAILED` schaut jemand von außen auf die Lage (Deckenkamera und Roboterstatus) und schickt den nächsten Befehl. Später ist das ein LLM, in den Testläufen der ProveNet-Agent.
 
-Mit `--commands --command-port 6075` bleibt `live_fsm.py` bei `FAILED` offen, der Roboter steht. Der Zugang geht nur vom selben Rechner aus (`robot/planner/command_link.py`):
+Mit `--commands --command-port 6075` bleibt `live_fsm.py` bei `FAILED` und nach dem letzten Befehl offen, der Roboter steht. Der Zugang geht nur vom selben Rechner aus (`robot/planner/command_link.py`):
 
 | Anfrage | Wirkung |
 |---|---|
 | `GET /status` | was der Roboter selbst glaubt: Zustand, Grund, Meldungen, Dose im Greifer, eigene Position mit Unsicherheit (`sigma`: m, m, rad), bekannte Dosen |
-| `POST /command` `{"commands": ["<…>", …]}` | ersetzt den Rest der Folge; nur während des Wartens (sonst 409). Ein falscher Satz kommt mit Begründung zurück (400), der Roboter wartet weiter |
+| `POST /command` `{"commands": ["<…>", …]}`, dazu wahlweise `"pose": [x, y, Gier in rad]` und `"cans": {"red": [x, y]}` | ersetzt den Rest der Folge; nur während des Wartens (sonst 409). Ein falscher Satz kommt mit Begründung zurück (400), der Roboter wartet weiter |
 | `POST /end` | Lauf beenden; ohne Antwort endet er nach `--command-wait` (300 s) |
 
 - **Regeln [V]:** Der Absender zählt immer als `llm`, also keine Kleinbefehle vor `GRAB` oder `TRANSPORT`. Alles bleibt eine Episode, die Folgebefehle stehen in `cmd_follow_ups`. Läufe mit Folgebefehl werden getrennt gezählt.
 - **Schrittvorrat:** Mit Port fragt der Roboter auch dann nach, wenn die Schritte ausgehen. Jede neue Folge bekommt wieder `--steps` + `--home-steps`.
-- **Offen: Ein Folgebefehl heilt keine falsche Position.** Er wird auf der Karte des Roboters aufgelöst. Im ersten Live-Test (`task0_1798037678`) lag sie am Ende 108 cm daneben. In der Simulation (Szene 7_8) lag sie bei `FAILED` 67 cm daneben, nach dem Folgebefehl „bring die Dose zum Tor A“ 107 cm; die Dose kam nicht an. Bis das gelöst ist: Position aus `/status` mit der Deckenkamera vergleichen und bei mehr als 25 cm oder 45° Abweichung den Lauf beenden.
+- **Ein Folgebefehl allein heilt keine falsche Position.** Er wird auf der Karte des Roboters aufgelöst. Im ersten Live-Test (`task0_1798037678`) lag sie am Ende 108 cm daneben. In der Simulation (Szene 7_8) lag sie bei `FAILED` 67 cm daneben, nach dem Folgebefehl „bring die Dose zum Tor A“ 107 cm; die Dose kam nicht an. Dafür gibt es den Hinweis von außen und `ORIENT` (nächster Abschnitt).
+
+### Wo bin ich? Hinweis von außen und `ORIENT` (2026-12-23)
+
+**Leitlinie [E]:** Der Roboter braucht nur so viel Intelligenz wie nötig. Hinweise von außen sind erwünscht, solange sie wenig Aufwand machen. Ziel ist ein Zusammenspiel aus einem möglichst kleinen LLM und der Robotersteuerung mit wenig Ressourcen auf beiden Seiten. Ausblick, noch nicht dran: ein Entscheidungsmodell mit Bildverständnis und ein großes LLM darüber.
+
+- **Hinweis:** `pose` und `cans` kommen mit dem Folgebefehl. Die alte Dosenkarte wird dabei verworfen. Liegt die Dose laut Hinweis nicht am Greifer, gilt der Greifer als leer.
+- **`<ORIENT _ _ _>` [E: Idee, V: Name]:** Der Roboter dreht sich einmal auf der Stelle und sucht den Ort, der zu allen Torsichtungen passt (`robot/planner/orient.py`, kein Netz). Er meldet, wo er steht, wohin er zeigt und was im Greifer ist, oder `FAILED not_found`, wenn es nicht eindeutig ist. Es ist kein Kleinbefehl, auch ein LLM darf es jederzeit schicken.
+- **Neustart von E3a:** `hexa_e3a_reset` im `policy_server` nimmt eine Pose an (NetResearch `f0c3bf2`), ohne neues Training. Die Ursache des Kippens bleibt; nach 45 bis 60 Schritten ist die Gier nach einem früheren Kipper wieder in 25 % der Schritte falsch (gespeicherte Live-Läufe).
+
+**Drehung allein** (Pixel-Simulation, beliebige Standorte, Schwellen an anderen 96 Drehungen gewählt): 93 von 96 Drehungen geben eine Antwort, 3 davon sind falsch (> 25 cm oder > 45°). Median 8 cm und 7°, im Mittel 25 Schritte. In der Simulation rutscht eine Dose bei einer vollen Drehung aus dem Schieber; der Ablauf prüft das danach und greift neu.
+
+**Weiterfahren nach dem Fehlschlag:** 15 Szenen, in denen der Transport früher gescheitert war, `live_fsm.py` mit echtem `policy_server` gegen die Pixel-Simulation, höchstens 2 Folgebefehle. Der Hinweis hatte 1 cm und 2° Rauschen. In 3 Szenen klappte es diesmal ohne Folgebefehl.
+
+| | nur Folgebefehl | erst `ORIENT` | Hinweis mit Position und Dosen |
+|---|---|---|---|
+| Dose am Ende vor dem Tor | 10 | 11 | **14** |
+| dazu höchstens 15 cm neben der Mitte | 3 | 2 | **8** |
+| Schritte im Median | 415 | 456 | **280** |
+
+- **Rangfolge:** Hinweis, wenn jemand von oben sieht; sonst `ORIENT`. Mit 15 Szenen ist der Vorsprung des Hinweises noch nicht gesichert (4 zu 0 gegen „nur Folgebefehl“, p = 0,13), und `ORIENT` ist von „nur Folgebefehl“ nicht zu unterscheiden. In 5 von 21 Fällen antwortete er dabei „weiß nicht“.
+- **Fünfzehnte Szene (7_13):** Der Roboter meldete `DONE`, die Dose stand 12 cm neben der Mitte. Seit er auch nach dem letzten Befehl wartet, löst ein Folgebefehl mit Hinweis auch das.
+- **Fremddosen** werden weiter verschoben, im Median etwa 25 cm bei der am stärksten bewegten. Daran ändern die Hinweise nichts (Stufe 4).
+- **Stand:** am echten Roboter noch nicht gefahren.

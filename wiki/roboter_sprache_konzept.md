@@ -180,7 +180,7 @@ Die Wörter teilen sich in einen **Kern**, der für jedes Setup gilt, und ein **
 
 | Typ | Wörter | Deutsch / Anmerkung |
 |---|---|---|
-| Aktion | `GO` `FACE` `LOOK` `GRAB` `TRANSPORT` `RELEASE` `STOP` | laufen, ausrichten, schauen, greifen, transportieren, ablegen, stopp (Abschnitt 7) |
+| Aktion | `GO` `FACE` `LOOK` `GRAB` `TRANSPORT` `RELEASE` `STOP` `ORIENT` | laufen, ausrichten, schauen, greifen, transportieren, ablegen, stopp, orientieren (Abschnitt 7) |
 | Klasse | `robot` `gripper` `nothing` | `robot` = Körpermittelpunkt, in Befehlen `you`, in Meldungen `me`; `gripper` = Mitte des Schiebers, auch `pusher`; `nothing` nur in Aussagen |
 | Farbe | `red` `green` `yellow` `blue` | rot, grün, gelb, blau |
 | Teil | `middle` `left_end` `right_end` `top` `bottom` | Mitte, linkes / rechtes Ende, oben, unten |
@@ -329,6 +329,7 @@ Hindernissen weicht der Roboter ohnehin aus. `Meide` ist für Dinge, von denen e
 | `TRANSPORT` | optional | Pflicht | Objekt im Greifer | Objekt ist am Ziel und noch im Greifer |
 | `RELEASE` | optional | verboten | Objekt im Greifer | Greifer ist leer |
 | `STOP` | verboten | verboten | – | Roboter steht |
+| `ORIENT` | verboten | verboten | – | Roboter kennt seinen Ort und seine Richtung und meldet beides |
 
 - **Wessen Ort beschreibt das Ziel?** Bei `GO` den des Roboters (`_` = Körpermittelpunkt, `gripper` = Schieber), bei `TRANSPORT` den des Objekts.
 - **Objekt bei `TRANSPORT` und `RELEASE`:** `_` heißt „was im Greifer ist“. Ist es angegeben, dient es als Kontrolle. Hält der Roboter etwas anderes, meldet er `FAILED precondition`.
