@@ -41,6 +41,7 @@ flowchart LR
 | **17** | [NetResearch × ProveNet Kopplung Stufe A (`K-A`: 12-Bit Arm-Servo)](17_NetResearch_Kopplung_KA_Arm.md) | Exp. 30 | **Blind `side=0 -> side=1`**: **`80.41 %` geübt** (`99.5 %` Ceiling), **`66.35 %` (`92.76 % ±45°`) blind `side=1`** vs. LUT (`20.90 %`); **`4/4 PROVED`** über `65.536` Codes (`55.5 ms`); **`544 B .text` C99 (`0/65.536` Fehler)** + `65.536`-CSV |
 | **18** | [Architektur-Notiz: Kompass-minus-Veto („Nicht!“-Steuerung)](18_Kompass_und_Veto_Architektur.md) | HexaPush L1/L2 | **Zweipfad-Steuerung (`Go - NoGo`)**: Breiter Fern-Kompass + aufgabenunabhängiger Freiraum-/Knöchel-Inhibitor $V_{\text{Nicht}}(a)$, gerichtete Veto-Bits (`code_v1`) & beweisbare Verbotsmasken |
 | **19** | [Architektur-Notiz: Hierarchische Zeitskalen & Experten](19_Hierarchische_Zeitskalen_und_Experten.md) | System `E3→E0` (`SPEC v0.3.0`) | **Entkoppelte Planungs-Zeitskalen** (H-JEPA-Kritik): Aufgabenunabhängige Raumkarte (`E3a`, `3×3`/`2×2`-Kovarianz), **austauschbare Auftrags-Experten (`E3b`, `subgoal_v1`)**, Kompass (`E2`), Veto (`E1`) & Schild (`E0`) |
+| **20** | [Architektur-Notiz: Roboter-Sprache & Auftragsebene](20_Roboter_Sprache_und_Auftragsebene.md) | Stufe 1–2 umgesetzt, Rest Plan | **Befehle statt fester Aufgaben**: Parser → Auflöser → `order_v1` → Skills → Prüfer über `E3a`/`E0`; Regeln gegen Kleinbefehle als Krücke; Grundlage: [Sprachkonzept](roboter_sprache_konzept.md) |
 
 ---
 

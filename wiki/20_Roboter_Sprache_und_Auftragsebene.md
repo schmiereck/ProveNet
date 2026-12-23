@@ -1,0 +1,176 @@
+# Architektur-Notiz 20 — Roboter-Sprache & Auftragsebene
+
+**Stand: 2026-12-23. Status: Stufe 1 und 2 umgesetzt** (`HexaPush/robot/language/`, nicht an den Roboter angebunden), **Stufe 3 begonnen, Rest geplant.** Beschreibt, wie die Planner-Schicht von HexaPush von der Einzelaufgabe „schiebe Dosen zu den Toren“ zu allgemeinen Befehlen nach dem [Sprachkonzept](roboter_sprache_konzept.md) kommt.
+
+> **Startzeichen:** Thomas hat die Umstellung am 2026-12-23 freigegeben. Solange die Architektin (antigravity) pausiert, übernimmt HighLevel vorläufig ihre Rolle. Live-Läufe brauchen weiterhin jedes Mal sein eigenes Go.
+
+Kennzeichen wie im Sprachkonzept: **[E]** von Thomas entschieden, **[V]** Vorschlag, **[O]** offen.
+
+---
+
+## 1. Ausgangslage (HexaPush `0282592`)
+
+| Befund | Wo |
+|---|---|
+| **Aufträge stecken im Code.** Jeder Experte ist ein ganzes Programm aus Suchen, Ausrichten, Fangen, Schieben und Loslassen, teils mit Heimfahrt. Eine neue Aufgabe heißt neue Klasse. | `robot/planner/e3b_experts.py` |
+| **Der RL-Skill ist in der Form allgemein, im Training speziell.** `obs_v1` (36 Werte) enthält Zieldose und Zielpunkt relativ zum Roboter. Trainiert wird nur auf die zwei Tore. | `rl_push.py`, `sim/rl_push_env.py` |
+| **Die Ankunftserkennung ist torspezifisch** und löst fest Loslassen und Heimfahrt aus. | `RLPushStack.decide` |
+| **Es gibt keine Rückmeldung mit Grund**, nur Phasen und `done`. | `e3b_experts.py` |
+| **„Geliefert“ ist uneinheitlich definiert:** höchstens 35 cm im RL-Environment und in `STAND.md`, höchstens 25 cm in `sim_obstacle.py` (Dosenmitte bis Tormitte). | siehe 4 |
+
+E3a (Karte) und E0 (bewiesener Schild) sind bereits unabhängig von der Aufgabe und bleiben unverändert.
+
+---
+
+## 2. Zielbild
+
+```mermaid
+flowchart TD
+    A["Mensch / LLM / Planer: Text + Herkunft"] --> P["Parser: prueft die Form"]
+    P --> R["Aufloeser: Woerter zu Objekten und Orten, einmal beim Empfang"]
+    K["E3a: Karte (unveraendert)"] --> R
+    R -->|"order_v1"| X["Ausfuehrer: ein Befehl, ein Skill"]
+    X --> S["Skills: RL-Push, Laufen, Ausrichten, Schauen, Ablegen"]
+    S --> E["E0: Schild (unveraendert)"]
+    K --> C["Pruefer: Pruefaussage geometrisch wahr?"]
+    X --> C
+    C -->|"RUNNING / DONE / FAILED + Grund"| A
+```
+
+### Vertrag `order_v1` [V]
+
+Er trennt „was“ von „wie“. Oberhalb gibt es nur Wörter, unterhalb nur Geometrie.
+
+| Feld | Bedeutung |
+|---|---|
+| `action` | eine der sieben Aktionen |
+| `subject` | was ankommen soll: `can`, `robot` oder `gripper` |
+| `can` | Dosen-Index 0..3 oder leer |
+| `target_xy`, `target_yaw` | Zielpunkt in Tischkoordinaten, bei Bedarf Richtung |
+| `tol_m` | wie weit das Ziel verfehlt werden darf |
+| `avoid` | Dosen, zu denen zusätzlicher Abstand gilt |
+| `hint_xy` | nur bei `GRAB`: Ziel des nächsten Befehls, darf leer sein |
+| `origin` | `human`, `llm` oder `planner` (siehe 5); Pflicht, wird nie geraten |
+| `small` | Kleinbefehl, der Lauf zählt als „unterstützt“ |
+
+### Zuordnung der Aktionen
+
+| Aktion | Vorhanden | Lücke |
+|---|---|---|
+| `GRAB` | RL-Skill bis „Dose im Schieber“, `_capture` | eigenes Ende, Fehlergründe |
+| `TRANSPORT` | RL-Skill, `PushToPoint` | beliebige Zielpunkte trainieren |
+| `RELEASE` | drei Schritte rückwärts | Platz hinter dem Roboter prüfen |
+| `GO` | A*-Route, E2, E1, Heimfahrt | aus `_home` herauslösen |
+| `FACE` | E2 mit Zielwinkel | als eigene Aktion |
+| `LOOK` | Blick zu den Toren | beliebige Ziele |
+| `STOP` | `hold_stop` | jederzeit abbrechen |
+
+Die Heimfahrt ist kein Sonderfall mehr, sondern `GO` zur Mitte des Felds und danach `FACE`.
+
+---
+
+## 3. Entscheidungen zur Sprache
+
+1. **Text zuerst [E].** Meldungen kommen bei Annahme und am Ende jeder Aktion [V].
+2. **Greifen und Transportieren bleiben getrennt, `GRAB` darf das nächste Ziel kennen [E].** Mit Hinweis kann der Roboter die Dose gleich passend anfahren. Ohne Hinweis greift er aus beliebiger Richtung; beim Drehen auf der Stelle wird die Dose normalerweise mitgenommen. Trainiert wird beides.
+3. **Laufen mit Dose heißt `TRANSPORT` [E].** Kommt mit Dose im Greifer ein `GO`, meldet der Roboter `FAILED precondition`. `FACE` ist mit Dose erlaubt [V].
+4. **Weg A bleibt das Ziel [E]:** Ein Netz bekommt die 40 × n Werte. Es gibt `order_v1` aus, keine Motorbefehle. So erzwingt ein neues Wort kein neues Lauftraining.
+5. **`you` und `gripper` als Bezugspunkte [E]**, Einzelheiten [V]:
+   - `you` = Körpermittelpunkt. Der Roboter antwortet mit `me`. Intern ist es dasselbe Wort mit demselben Vektor.
+   - `gripper` = Mitte des Schiebers, etwa 13,5 cm vor dem Körpermittelpunkt, mit denselben Achsen. `pusher` ist ein Synonym.
+   - `GO` darf `gripper` als Objekt haben: `<GO <gripper _ _ _ _ _> <in_front_of 5cm _ <can blue _ _ _ _> _> _>`
+   - Richtungen gehen vom Bezugspunkt aus, Abstände zu Dingen von Rand zu Rand. Die Schieberspitzen liegen 17,5 cm vor der Körpermitte, ein Abstand ab der Mitte wäre an Bande und Tor oft unmöglich.
+
+---
+
+## 4. Das Tor und „vor nah“
+
+Die Tore sind A5-Holzplatten mit Muster und haben kein Inneres. Deshalb gilt nur `in_front_of near`; `in` + `goal` lehnt der Auflöser mit einem Hinweis ab **[E]**.
+
+| | Abstand Dosenrand zu Tor | Dosenmitte zu Bande |
+|---|---|---|
+| **Zielpunkt [E]** | **5 cm** | 8,75 cm |
+| **Erfüllt bis [E]** | **10 cm** | 13,75 cm |
+| Zum Vergleich: heutige Torzone `in_goal` | 7 cm | 10,75 cm |
+
+Seitlich muss die Dosenmitte vor der Torplatte liegen (`|y|` < 10,5 cm) **[V]**, wie heute bei `in_goal`.
+
+**Folgen:**
+- Die neue Schwelle ist viel strenger als „geliefert“ und etwas lockerer als `in_goal`. Alte Lieferquoten sind **nicht vergleichbar**. Im Referenz-Benchmark mit Schlupf standen 35,0 % geliefert nur 11,7 % im Tor gegenüber.
+- Vor dem Umbau werden die gespeicherten Netze mit der neuen Schwelle neu ausgewertet. Diese Definition gilt dann überall gleich.
+- Der Kartenfehler (live 4–10 cm im Median) ist so groß wie die Toleranz. Der Prüfer kann sich also irren. Falsche `DONE` werden in der Simulation an der Wahrheit und live mit der Deckenkamera gemessen. Diese Messung steuert den Roboter nicht.
+
+---
+
+## 5. Kleinbefehle, ohne dass sie zur Krücke werden
+
+**Ziel [E]:** Kleinteilige Befehle sind in Ausnahmen möglich. Sie dürfen aber nicht der einfache Ausweg werden, wenn ein großer Befehl nicht funktioniert.
+
+**Kleinbefehle** sind `FACE`, `LOOK` und jeder Weg relativ zum Roboter (`in_front_of 30cm you`). „Laufe 30 cm Richtung blaue Dose“ sind zwei Befehle:
+
+```
+<FACE _ <at _ _ <can blue _ _ _ _> _> _>
+<GO _ <in_front_of 30cm _ <you _ _ _ _ _> _> _>
+```
+
+### Regeln
+
+1. **Nur der Mensch gibt Kleinbefehle [E].** Jeder Befehl trägt seine Herkunft, außerhalb der 40 Plätze. Kommt ein Kleinbefehl von LLM oder Planer, wird er abgelehnt, außer Thomas schaltet ihn frei. Ein Agent, der Befehle schickt, zählt als `llm`, nie als `human`.
+2. **Keine versteckte Zerlegung [V].** Ein großer Befehl löst intern keine Kleinbefehle aus. Skript-Hilfen im Skill, zum Beispiel die heutigen Kopf-Blicke in `RLPushStack`, stehen in einer Liste, werden pro Lauf gezählt und sollen weniger werden.
+3. **Ehrliche Wertung [V].** Die Befehlsfolge steht vor dem Lauf fest. Ein Lauf mit Kleinbefehl zählt als „unterstützt“, nie als Erfolg. Zur Abnahme zählen nur selbständige Läufe, und die Zahl der unterstützten wird immer mit genannt.
+4. **Getrenntes Training [V].** Kleinbefehle löst zuerst Geometrie (E2) ohne Netz. Später lassen sie sich aus vorhandenen Fahrten lernen, weil jede Fahrt zeigt, welche Bewegung wohin geführt hat. Ihre Quote wird nie mit der Quote der großen Befehle verrechnet.
+5. **Eingriffe werden Trainingsstoff [V].** Greift ein Mensch ein, wird die Lage davor als Startszene für den großen Befehl gespeichert.
+
+Regel 1 ist im Code erzwungen und getestet. Für Regel 3 markiert der Auflöser Kleinbefehle (`small`), die Auswertung der Läufe folgt mit Stufe 3. Wer sie ändern will, fragt Thomas.
+
+**Bei einem Fehlschlag** ist die Reihenfolge: Fehler melden, Ursache im großen Skill suchen, Szene ins Training aufnehmen. Eine Kette von Kleinbefehlen oder eine neue Sonderregel ist keine Lösung.
+
+---
+
+## 6. Stufenplan
+
+| Stufe | Inhalt | Fertig, wenn | Vorschlag |
+|---|---|---|---|
+| **0. Abschluss** | Laufende Entwicklung beenden, bestes Netz einfrieren, mit der Schwelle aus 4 neu messen | Vergleichsbasis liegt vor | NetResearch, Architektin |
+| **1. Sprache** ✅ | Parser als eigenes Modul in HexaPush, ohne Abhängigkeiten | alle Beispiele laufen als Tests, ungültige werden abgelehnt | HighLevel |
+| **2. Auflöser und Prüfer** ✅ | Reine Geometrie auf der Karte, offline | Tests zu Perspektive, Auswahl, Toleranz und Herkunft bestehen | HighLevel |
+| **3. Ausführer** | Befehle an die **vorhandenen** Skills anbinden, Meldungen erzeugen | „Rote Dose zum Tor A“ läuft in der Simulation als Befehlsfolge, nicht schlechter als die Basis; `lost` wird gemeldet | HighLevel, Architektin |
+| **4. Allgemeiner Skill** | `obs_v2`: zufällige Zielpunkte, Toleranz, Meide-Markierung, Greifen mit und ohne Hinweis | Abnahme auf Zielpunkten, die im Training nicht vorkamen; Tore nicht schlechter als die Basis | Architektin (Vertrag), NetResearch (Training) |
+| **5. Live** | Befehlsfolgen auf dem Roboter, danach alte Experten entfernen | selbständige Läufe bestehen, falsche `DONE` sind gemessen | ProveNet, Freigabe durch Thomas |
+| **6. Weg A** | Netz lernt vom Auflöser: 40 × n Werte und Objekte → `order_v1` | annähernd die Trefferquote des Auflösers | NetResearch |
+
+**Hinweise**
+- **Stufe 3 braucht kein neues Training.** Der vorhandene Skill bekommt den Torpunkt wie bisher. Damit zeigt sich früh, ob die Schichten zusammenpassen.
+- **`obs_v2` erweitert `obs_v1`:** Neue Eingänge werden angehängt und starten mit Gewicht 0. So kann das beste Netz weiterlernen.
+- **Prüffall Perspektive:** Mit Tor A bei `-X` und Tor B bei `+X` ist „die lange Bande links von Tor A“ dieselbe wie „die lange Bande rechts von Tor B“, nämlich die bei `-Y`.
+
+---
+
+## 7. Risiken
+
+- **Genauigkeit:** Fremddosen in Sicht liegen auf der Karte im Median etwa 13 cm daneben (NetResearch-Messung vom 2026-12-22). Filter wie `near` sind damit unsicher. Liegen zwei Kandidaten zu dicht beieinander, meldet der Auflöser besser `ambiguous`, als zu raten.
+- **Fremddosen:** Das Konzept setzt voraus, dass der Roboter selbst ausweicht. Der RL-Skill hat im ersten Live-Test fremde Dosen um 20 und 35 cm verschoben. Das muss Stufe 4 mitlösen.
+- **Neue Farben:** Die Karte hat genau vier feste Farbplätze. „orange“ braucht auch neue Wahrnehmung, nicht nur ein neues Wort.
+- **Ecken:** Die heutigen Eckziele liegen bei (±0,46, ±0,22) m, also weit vor der echten Ecke. `in` + `corner` verlangt jetzt wirklich die Ecke; das ist noch nie so trainiert oder gemessen worden.
+
+## 8. Weitere Entscheidungen (2026-12-22)
+
+1. **In der Ecke [E]:** die Ecke zwischen zwei Banden. Der Roboter kann die Dose hineinschieben und durch Drehen wieder herausholen. Zielpunkt an beiden Banden, erfüllt bis 5 cm Abstand zu jeder **[V]**.
+2. **Distanzwörter [E]:** `near`, `contact` (berührt) und Maße. `mittel` und `fern` entfallen. Ohne Angabe gilt bei Dosen `near`.
+3. **Mehrere Treffer [E]:** nachfragen, mit einer Meldung je Kandidat ([Sprachkonzept 6.4](roboter_sprache_konzept.md)).
+4. **Wörter [E]:** englisch, im Code und in der Text-Schnittstelle.
+
+## 9. Stand der Umsetzung
+
+| Datei in `HexaPush/robot/language/` | Inhalt |
+|---|---|
+| `grammar.py` | Text ↔ Plätze, Formprüfung, Wortschatz |
+| `vectors.py` | Plätze ↔ 40 × n Matrix (für Stufe 6) |
+| `geometry.py` | Orte auf dem Tisch und eine einzige Definition jeder Beziehung für Filter, Zielprüfung und Rückmeldung |
+| `world.py` | was der Auflöser liest; `world_from_e3a` ist die einzige Brücke zu E3a |
+| `resolver.py` | Befehl → `order_v1`, Prüfer, Herkunftsregel |
+| `describe.py` | Aussagen, Antworten auf Fragen, Meldungen |
+
+Tests: `tests/test_language.py`, reine Geometrie ohne Simulation. Bestehender Code ist unverändert und benutzt das Modul noch nicht.
+
+**Noch grob:** `E3aState` liefert keine Unsicherheit je Dose, deshalb schätzt `world_from_e3a` sie aus dem Alter der Sichtung. Für Stufe 3 braucht es echte Werte und die Farbe der Dose im Greifer.
