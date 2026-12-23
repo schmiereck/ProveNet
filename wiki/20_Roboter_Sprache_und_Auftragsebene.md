@@ -104,7 +104,7 @@ Seitlich muss die Dosenmitte vor der Torplatte liegen (`|y|` < 10,5 cm) **[V]**,
 
 ## 5. Kleinbefehle, ohne dass sie zur Krücke werden
 
-**Ziel [E]:** Kleinteilige Befehle sind in Ausnahmen möglich. Sie dürfen aber nicht der einfache Ausweg werden, wenn ein großer Befehl nicht funktioniert.
+**Ziel [E]:** Kleinbefehle sind nicht grundsätzlich verboten. Sie dürfen nur kein Verhalten nachbauen, das der Roboter als eine Aktion lernen soll. Das gilt für Menschen wie für KI: Eine komplexe Abfolge zu trainieren ist mühsam, und nach vielen Fehlversuchen ist die Versuchung groß, die Motoren direkt zu steuern und alles selbst zu machen.
 
 **Kleinbefehle** sind `FACE`, `LOOK` und jeder Weg relativ zum Roboter (`in_front_of 30cm you`). „Laufe 30 cm Richtung blaue Dose“ sind zwei Befehle:
 
@@ -115,13 +115,13 @@ Seitlich muss die Dosenmitte vor der Torplatte liegen (`|y|` < 10,5 cm) **[V]**,
 
 ### Regeln
 
-1. **Nur der Mensch gibt Kleinbefehle [E].** Jeder Befehl trägt seine Herkunft, außerhalb der 40 Plätze. Kommt ein Kleinbefehl von LLM oder Planer, wird er abgelehnt, außer Thomas schaltet ihn frei. Ein Agent, der Befehle schickt, zählt als `llm`, nie als `human`.
+1. **Kleinbefehle ersetzen kein Greifen und kein Transportieren [E].** Folgt in der Befehlsfolge noch ein `GRAB` oder `TRANSPORT` oder ist eine Dose im Greifer, darf nur der Mensch Kleinbefehle geben; von LLM oder Planer werden sie abgelehnt. Danach sind sie für alle frei, zum Beispiel `FACE` nach der Heimfahrt. Jeder Befehl trägt seine Herkunft, außerhalb der 40 Plätze. Ein Agent, der Befehle schickt, zählt als `llm`, nie als `human`.
 2. **Keine versteckte Zerlegung [V].** Ein großer Befehl löst intern keine Kleinbefehle aus. Skript-Hilfen im Skill, zum Beispiel die heutigen Kopf-Blicke in `RLPushStack`, stehen in einer Liste, werden pro Lauf gezählt und sollen weniger werden.
-3. **Ehrliche Wertung [V].** Die Befehlsfolge steht vor dem Lauf fest. Ein Lauf mit Kleinbefehl zählt als „unterstützt“, nie als Erfolg. Zur Abnahme zählen nur selbständige Läufe, und die Zahl der unterstützten wird immer mit genannt.
+3. **Ehrliche Wertung [V].** Die Befehlsfolge steht vor dem Lauf fest. Ein Lauf mit Kleinbefehl vor dem letzten `GRAB` oder `TRANSPORT` zählt als „unterstützt“, nie als Erfolg. Zur Abnahme zählen nur selbständige Läufe, und die Zahl der unterstützten wird immer mit genannt.
 4. **Getrenntes Training [V].** Kleinbefehle löst zuerst Geometrie (E2) ohne Netz. Später lassen sie sich aus vorhandenen Fahrten lernen, weil jede Fahrt zeigt, welche Bewegung wohin geführt hat. Ihre Quote wird nie mit der Quote der großen Befehle verrechnet.
 5. **Eingriffe werden Trainingsstoff [V].** Greift ein Mensch ein, wird die Lage davor als Startszene für den großen Befehl gespeichert.
 
-Regel 1 ist im Code erzwungen und getestet. Für Regel 3 markiert der Auflöser Kleinbefehle (`small`), die Auswertung der Läufe folgt mit Stufe 3. Wer sie ändern will, fragt Thomas.
+Regel 1 und 3 sind im Ausführer umgesetzt und getestet (`command_stack.py`, `assisted`). Wer sie ändern will, fragt Thomas.
 
 **Bei einem Fehlschlag** ist die Reihenfolge: Fehler melden, Ursache im großen Skill suchen, Szene ins Training aufnehmen. Eine Kette von Kleinbefehlen oder eine neue Sonderregel ist keine Lösung.
 
@@ -188,10 +188,12 @@ Gepaarter Vergleich in der Pixel-Simulation: `push_cross`, 60 gleiche Szenen (Se
 | Fremddose verschoben (Mittel) | 19,8 cm | 19,5 cm | – |
 
 - **Die Schichten passen zusammen.** Kein Unterschied ist belegt; 60 Szenen schließen kleinere Unterschiede nicht aus.
+- **Torplatte [E]:** Position und Abstand zur Torplatte darf und soll ein Netz lernen, sie gehört fest zur Szene. Nur der Hintergrund darf nicht auswendig gelernt werden.
+- **Vielversprechend:** Der vorhandene Abstandskopf von `v18c@1` misst den Torabstand laut NetResearch auf zurückgehaltenen Live-Bildern bei 20 bis 50 cm auf gut 2 cm genau (Median, p90 7 bis 8 cm). Der Prüfer nutzt ihn noch nicht direkt.
 - **Der Engpass ist der Kartenfehler.** Rund zwei von drei `DONE` am Tor sind falsch, bei der Befehlsfolge in 20 von 25 Fällen wegen des Abstands, in 5 wegen des seitlichen Versatzes. Die alte Schwelle von 25 cm hat das verdeckt.
 - **Kein Loslassen am Tor (live, yab1/yab2):** Drückt der Roboter gegen das Tor, wandert seine Karte bis zu 38 cm hinter die Platte. Der Prüfer begrenzt die getragene Dose jetzt auf den Tisch. Nachgerechnet an den 8 Läufen vom 2026-12-23 schlägt er in allen 8 an, ohne Begrenzung in 6. In 6 der 8 Fälle stimmt es laut Deckenkamera, in 2 fehlen 2 bis 3 cm. Live erprobt ist das nicht.
 - **`lost` braucht einen Beleg:** Die Dose muss abseits des Schiebers gesehen werden. Ein stummer Schieber-Kopf reicht nicht, live meldet er oft nur 6 bis 55 % der Zeit.
-- **Heimfahrt:** Die Folge endet mit `GO` zur Mitte. Das Drehen zum Tor wäre `FACE`, also ein Kleinbefehl, und fehlt deshalb. **[O]**
+- **Heimfahrt:** Die Folge endet mit `GO` zur Mitte und `FACE` zum anderen Tor **[E]**. Damit gelingt die ganze Aufgabe samt Heimkehr (geliefert nach alter Schwelle, höchstens 15 cm neben der Mitte, Richtung stimmt) in 9 von 60 Szenen, mit dem alten Ablauf in 10.
 - **Noch ohne Wirkung:** `avoid`. Transport zu anderen Zielen als den Toren läuft über Skripte und ist nur auf einem einfachen Rechentisch getestet, nicht in der Pixel-Simulation.
 
 **Noch grob:** `E3aState` liefert keine Unsicherheit je Dose, deshalb schätzt `world_from_e3a` sie aus dem Alter der Sichtung. Für Stufe 3 braucht es echte Werte und die Farbe der Dose im Greifer.

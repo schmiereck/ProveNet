@@ -334,7 +334,7 @@ Hindernissen weicht der Roboter ohnehin aus. `Meide` ist für Dinge, von denen e
 - **Objekt bei `TRANSPORT` und `RELEASE`:** `_` heißt „was im Greifer ist“. Ist es angegeben, dient es als Kontrolle. Hält der Roboter etwas anderes, meldet er `FAILED precondition`.
 - **Laufen mit Dose** heißt `TRANSPORT` **[E]**. `FACE` ist mit Dose erlaubt **[V]**.
 - **`GRAB` darf das Ziel des nächsten Befehls als Hinweis kennen [E]**, um die Dose passend anzufahren. Der Hinweis steht außerhalb der 40 Plätze und darf fehlen.
-- **Kleinbefehle** (`FACE`, `LOOK`, Wege relativ zu `you`) gibt nur ein Mensch **[E]**. Regeln in [Notiz 20, Abschnitt 5](20_Roboter_Sprache_und_Auftragsebene.md).
+- **Kleinbefehle** (`FACE`, `LOOK`, Wege relativ zu `you`) dürfen Greifen und Transportieren nicht nachbauen. Davor gibt sie nur ein Mensch, danach sind sie frei **[E]**. Regeln in [Notiz 20, Abschnitt 5](20_Roboter_Sprache_und_Auftragsebene.md).
 - **`STOP`** wirkt sofort und bricht die laufende Aktion ab. Alle anderen Befehle warten, bis die laufende Aktion beendet ist.
 
 ### Erfolgskontrolle
@@ -519,7 +519,7 @@ Die Antwort ist dieselbe Aussage mit ausgefüllten Plätzen.
 | `unreachable` | Ziel oder Objekt nicht zugänglich |
 | `precondition` | zum Beispiel `RELEASE` ohne Dose im Greifer |
 | `lost` | Objekt ging unterwegs verloren |
-| `not_allowed` | Kleinbefehl, der nicht von einem Menschen kommt |
+| `not_allowed` | Kleinbefehl von LLM oder Planer, obwohl noch gegriffen oder transportiert wird |
 
 Ob Meldungen nach jeder Aktion fest kommen oder nur auf Anfrage, ist offen **[O]**. Die Sprache kann beides.
 
