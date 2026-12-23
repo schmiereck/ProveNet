@@ -337,3 +337,19 @@ Der Gewinn ist also Zeit, nicht Trefferquote. Er kostet mehr Eingriffe, und die 
 - **Nächster Prüfstein:** eine feste Aufstellung, bei der alle vier Dosen über den Tisch müssen, einmal mit dem heutigen und einmal mit dem nachtrainierten E3a.
 - **Rohbilder [E]:** `live_fsm.py --raw-dir data/raw/live_fsm` legt jedes Kamerabild in voller Größe als JPEG ab, eine Datei je Lauf (HexaPush `0fde270`, Lesen mit `robot/raw_frames.py`). Standard ist aus. Die Bilder zeigen den Raum: nicht nach Git (`data/raw/` ist ausgenommen), auf das private OneDrive von Thomas dürfen sie.
 - **Höhere Auflösung [O]:** Ob 64×64 oder 128×128 mehr bringt, lässt sich zuerst in der Simulation prüfen, weil sie in jeder Größe zeichnen kann. Destillation vom heutigen Netz spart Training, bringt allein aber kein neues Wissen: Der Lehrer sieht nur 48×48.
+
+### Nachtraining H9 verworfen; der Roboter kann selbst merken, dass er verirrt ist (2026-12-23)
+
+- **H9 (E3a mit ausgeblendeten Toren, NetResearch `add9b25`):** Abnahme 3 von 5. Auf vd1 und vd3 verirrt es sich so oft wie vorher (9 von 11 Läufen). Im ganzen Ablauf auf den 60 schweren Szenen kommen 17 statt 28 Dosen ans Tor (nur mit H9: 9, nur mit H8all: 20, p = 0,06). **Live bleibt H8all-s1.**
+- **Falsche Fährte Drehdämpfung:** Sie ist echt, erklärt die Fehler auf dem Weg über den Tisch aber nicht. Behoben ist sie in der Simulation, das Verirren bleibt.
+- **Nebenfund Encoder [O]:** Mit einer Dose im Schieber erkennt `v18c@1` ein Tor in 1,0 bis 1,6 m schlecht, auch wenn es frei zu sehen ist (65 Bilder: 33 % bis 1,2 m, darüber 8 %; leer 97 % und 84 %). Gegenprobe mit einkopierter Dose: ab 1,2 m 42 bis 68 % statt 89 %, mit Tischfarbe statt Dose 84 %.
+- **Lohnt trotzdem kein Training:** Beim Weg über den Tisch mit Dose ist in 74 % der Schritte kein Tor im Blickfeld, in 20 % eines erkannt und nur in 2 % eines übersehen. Selbst mit perfekter Torerkennung verirrt sich ein einfaches Filter gleich oft (15 bis 18 statt 16 von 57 Läufen am Ende).
+- **Eigener Alarm:** Laut eigener Position müsste ein Tor im Bild sein (bis 15° neben der Mitte, 0,35 bis 1,2 m), es wird dort aber dreimal nicht erkannt, ohne passende Sichtung dazwischen.
+
+| Alarm an gespeicherten Läufen | ältere 56 Läufe | vd1 bis vd3 (12 Läufe) |
+|---|---|---|
+| Alarm berechtigt | 86 % | 93 % |
+| verirrte Strecken bemerkt | 17 von 35 | 6 von 11 |
+| Verzögerung, Median | 18 Schritte | 14 Schritte |
+
+- **Vorschlag [O]:** Beim Alarm bleibt der Roboter stehen und meldet `FAILED lost`. Von außen kommt dann die richtige `pose`; ohne Hilfe von außen macht er `ORIENT`. Kein Training nötig.
