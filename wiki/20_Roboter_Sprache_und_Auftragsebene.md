@@ -189,11 +189,31 @@ Gepaarter Vergleich in der Pixel-Simulation: `push_cross`, 60 gleiche Szenen (Se
 
 - **Die Schichten passen zusammen.** Kein Unterschied ist belegt; 60 Szenen schließen kleinere Unterschiede nicht aus.
 - **Torplatte [E]:** Position und Abstand zur Torplatte darf und soll ein Netz lernen, sie gehört fest zur Szene. Nur der Hintergrund darf nicht auswendig gelernt werden.
-- **Vielversprechend:** Der vorhandene Abstandskopf von `v18c@1` misst den Torabstand laut NetResearch auf zurückgehaltenen Live-Bildern bei 20 bis 50 cm auf gut 2 cm genau (Median, p90 7 bis 8 cm). Der Prüfer nutzt ihn noch nicht direkt.
-- **Der Engpass ist der Kartenfehler.** Rund zwei von drei `DONE` am Tor sind falsch, bei der Befehlsfolge in 20 von 25 Fällen wegen des Abstands, in 5 wegen des seitlichen Versatzes. Die alte Schwelle von 25 cm hat das verdeckt.
+- **Der Engpass war der Kartenfehler** (gelöst im nächsten Abschnitt). Rund zwei von drei `DONE` am Tor waren falsch, bei der Befehlsfolge in 20 von 25 Fällen wegen des Abstands, in 5 wegen des seitlichen Versatzes. Die alte Schwelle von 25 cm hat das verdeckt.
 - **Kein Loslassen am Tor (live, yab1/yab2):** Drückt der Roboter gegen das Tor, wandert seine Karte bis zu 38 cm hinter die Platte. Der Prüfer begrenzt die getragene Dose jetzt auf den Tisch. Nachgerechnet an den 8 Läufen vom 2026-12-23 schlägt er in allen 8 an, ohne Begrenzung in 6. In 6 der 8 Fälle stimmt es laut Deckenkamera, in 2 fehlen 2 bis 3 cm. Live erprobt ist das nicht.
 - **`lost` braucht einen Beleg:** Die Dose muss abseits des Schiebers gesehen werden. Ein stummer Schieber-Kopf reicht nicht, live meldet er oft nur 6 bis 55 % der Zeit.
 - **Heimfahrt:** Die Folge endet mit `GO` zur Mitte und `FACE` zum anderen Tor **[E]**. Damit gelingt die ganze Aufgabe samt Heimkehr (geliefert nach alter Schwelle, höchstens 15 cm neben der Mitte, Richtung stimmt) in 9 von 60 Szenen, mit dem alten Ablauf in 10.
 - **Noch ohne Wirkung:** `avoid`. Transport zu anderen Zielen als den Toren läuft über Skripte und ist nur auf einem einfachen Rechentisch getestet, nicht in der Pixel-Simulation.
+
+### Ankunft am Tor: Abstandskopf und Stillstand (2026-12-23)
+
+`robot/planner/arrival.py` entscheidet, ob die Dose am Tor ist. Sie muss im Schieber gemeldet sein, und eine der beiden Bedingungen muss gelten:
+
+1. Der Encoder misst das Tor höchstens 27 cm entfernt (Median der letzten 3 Bilder). Das ist reine Geometrie: 13,5 cm bis zum Greifer, 3,75 cm Dosenradius, 10 cm erlaubter Abstand.
+2. Die Karte sagt „angekommen“ und das Tor wurde in den letzten 6 Bildern höchstens 30 cm entfernt gemessen.
+
+**Schlusstest**, dieselben 60 Szenen wie oben. Die Regel wurde an 80 anderen Läufen ausgewählt.
+
+| | alter Ablauf | Befehle, nur Karte | Befehle, mit Abstandskopf | p (alt gegen neu) |
+|---|---|---|---|---|
+| Dose am Ende vor dem Tor (≤ 10 cm) | 14 | 16 | **28** | 0,004 |
+| richtig losgelassen | 11 | 12 | **24** | 0,007 |
+| falsch losgelassen | 28 | 25 | **7** | < 0,001 |
+| Fremddose verschoben (Mittel) | 19,8 cm | 19,5 cm | 20,4 cm | – |
+
+- **Stillstand:** Das Rohbild verrät ihn nicht, weil die Beine weiterlaufen und die Kamera schaukelt. Der gemessene Torabstand schon: Vier Schritte vorwärts ohne Annäherung heißt Stillstand. Als zusätzlicher Beleg für die Ankunft brachte er nichts. Er hält aber die Karte an; nachgespielt sinkt ihr Fehler (p90) in 4 Live-Läufen von 46 auf 22 cm, in 25 Läufen der Simulation von 27 auf 18 cm.
+- **Live nur nachgerechnet:** In den 17 RL-Läufen vom 2026-12-22 und 2026-12-23 hätte die neue Regel zehnmal zugestimmt: fünfmal richtig, dreimal fehlten höchstens 2,5 cm, einmal 8 cm, einmal ist die Dose am Tor in der Deckenkamera nicht zu sehen. Beide Läufe ohne Loslassen am Tor (yab1 L1, yab2 L2) wären erkannt worden.
+- **Tor A wird live rund 5 cm zu weit gelesen**, Tor B knapp 3 cm. An Tor A stimmt der Prüfer deshalb später zu. **[O]** Eichung durch NetResearch.
+- **Rest:** 22 der 60 Läufe enden mit `unreachable`. Die Dose kommt gar nicht erst ans Tor, meist weil der Transport vom Weg abkommt. Das ist die Aufgabe von Stufe 4.
 
 **Noch grob:** `E3aState` liefert keine Unsicherheit je Dose, deshalb schätzt `world_from_e3a` sie aus dem Alter der Sichtung. Für Stufe 3 braucht es echte Werte und die Farbe der Dose im Greifer.
