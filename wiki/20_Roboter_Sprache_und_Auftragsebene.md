@@ -248,7 +248,9 @@ Mit `--commands --command-port 6075` bleibt `live_fsm.py` bei `FAILED` und nach 
 
 **Leitlinie [E]:** Der Roboter braucht nur so viel Intelligenz wie nötig. Hinweise von außen sind erwünscht, solange sie wenig Aufwand machen. Ziel ist ein Zusammenspiel aus einem möglichst kleinen LLM und der Robotersteuerung mit wenig Ressourcen auf beiden Seiten. Ausblick, noch nicht dran: ein Entscheidungsmodell mit Bildverständnis und ein großes LLM darüber.
 
-- **Hinweis:** `pose` und `cans` kommen mit dem Folgebefehl. Die alte Dosenkarte wird dabei verworfen. Liegt die Dose laut Hinweis nicht am Greifer, gilt der Greifer als leer.
+- **Ebenen bleiben getrennt [E]:** Die Deckenkamera ist die Sicht des steuernden LLM. Es fragt sie selbst über ihre eigene Schnittstelle ab (`overhead_oracle`, Port 5560). `live_fsm.py` und `/status` geben nichts von ihr weiter; `--overhead` schreibt nur Messwerte in die Aufzeichnung.
+- **Folge daraus:** Das LLM schickt als Hinweis nur `pose`. Mit den Dosenpositionen wählt es den nächsten Befehl; der Roboter findet die Dosen selbst. `cans` bleibt technisch möglich, wird live aber nicht benutzt.
+- **Technik:** `pose` und `cans` kommen mit dem Folgebefehl. Die alte Dosenkarte wird dabei verworfen. Liegt die Dose laut Hinweis nicht am Greifer, gilt der Greifer als leer.
 - **`<ORIENT _ _ _>` [E: Idee, V: Name]:** Der Roboter dreht sich einmal auf der Stelle und sucht den Ort, der zu allen Torsichtungen passt (`robot/planner/orient.py`, kein Netz). Er meldet, wo er steht, wohin er zeigt und was im Greifer ist, oder `FAILED not_found`, wenn es nicht eindeutig ist. Es ist kein Kleinbefehl, auch ein LLM darf es jederzeit schicken.
 - **Neustart von E3a:** `hexa_e3a_reset` im `policy_server` nimmt eine Pose an (NetResearch `f0c3bf2`), ohne neues Training. Die Ursache des Kippens bleibt; nach 45 bis 60 Schritten ist die Gier nach einem früheren Kipper wieder in 25 % der Schritte falsch (gespeicherte Live-Läufe).
 
@@ -266,3 +268,7 @@ Mit `--commands --command-port 6075` bleibt `live_fsm.py` bei `FAILED` und nach 
 - **Fünfzehnte Szene (7_13):** Der Roboter meldete `DONE`, die Dose stand 12 cm neben der Mitte. Seit er auch nach dem letzten Befehl wartet, löst ein Folgebefehl mit Hinweis auch das.
 - **Fremddosen** werden weiter verschoben, im Median etwa 25 cm bei der am stärksten bewegten. Daran ändern die Hinweise nichts (Stufe 4).
 - **Stand:** am echten Roboter noch nicht gefahren.
+- **Nur Position, ohne Dosen (später nachgerechnet):** In 12 Szenen, die einen Folgebefehl brauchten, steht die Dose mit `pose` allein in 11 am Ende vor dem Tor, mit `pose` und `cans` in 12. In beiden Fällen wartet der Roboter schon auch nach dem letzten Befehl. Die Position reicht also. Der Absender in der Simulation kannte die wahre Lage; live hängt es davon ab, wie gut das LLM sie liest.
+- **Eigene erste Befehle:** `--command '<ORIENT _ _ _>'` startet einen Lauf mit einer eigenen Folge statt der aus `--task`.
+- **Aufstellung [E]:** Außer bei Vergleichen stehen die Dosen jedes Mal anders, damit die gesammelten Daten vielfältig bleiben. Thomas verteilt sie frei von Hand, die Deckenkamera hält die Lage fest.
+- **Phantomdosen [O]:** Bei Sichtbarkeit 0,5 bis 0,7 liegt ein großer Teil der Dosenmeldungen falsch, vor allem bei Gelb (NetResearch `0f44aeb`, 31 Live-Läufe: 93 von 173). Vorschlag: Schwelle 0,8 für Grün und Gelb, 0,7 für Blau, Rot unverändert. Erst im ganzen Ablauf prüfen, dann umstellen.
