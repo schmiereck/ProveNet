@@ -308,3 +308,17 @@ Mit `--commands --command-port 6075` bleibt `live_fsm.py` bei `FAILED` und nach 
 | 6 weitere: Dose am Tor | 4 | 5 |
 
 Der Gewinn ist also Zeit, nicht Trefferquote. Er kostet mehr Eingriffe, und die Obergrenzen waren verschieden. Live noch nicht erprobt.
+
+### Orientierung ohne Tor im Bild (Ideen von Thomas, 2026-12-23)
+
+- **An den Banden [O]:** Im Latent von `v18c@1` steckt der Abstand zur Bande brauchbar (Median rund 8 bis 13 cm, auch bei fremdem Hintergrund), der Winkel nicht (etwa ein Drittel der Bilder mehr als 25° daneben; NetResearch `1dda3c2`). ProveNet misst die Kante noch direkt im Bild.
+- **An den Dosen der eigenen Karte:** 68 Live-Läufe nachgerechnet. Als Karte diente die Lage der Dosen laut Deckenkamera mindestens 10 Schritte vorher, also eine bessere Karte, als der Roboter sie hat.
+
+| Bilder ohne Tor | eine bekannte, unbewegte Dose im Bild | Richtungsfehler Median / p90 |
+|---|---|---|
+| alle | 21 % | 6,7° / 17,7° |
+| beim Drehen | 24 % | 6,7° / 16,9° |
+| beim Drehen, Dose im Schieber | 5 % (23 Bilder) | 7,3° / 32,8° |
+
+- **Folgerung:** Das Signal ist gut, fehlt aber meist dann, wenn der Roboter eine Dose schiebt. Ein einfaches Filter mit eigener Dosenkarte verirrt sich nicht seltener (>45° daneben in vd1 bis vd3: 28 % ohne, 31 % mit Dosen, E3a 31 %). Kein eigener Baustein.
+- **Weg dafür:** E3a bekommt Dosensichtungen und Dosenkarte schon als Eingang. Beim vorgeschlagenen Nachtraining werden nur die Tore ausgeblendet, die Dosen bleiben. Das Netz kann dabei lernen, sie zu nutzen.
