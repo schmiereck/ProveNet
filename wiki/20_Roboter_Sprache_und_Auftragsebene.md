@@ -322,3 +322,16 @@ Der Gewinn ist also Zeit, nicht Trefferquote. Er kostet mehr Eingriffe, und die 
 
 - **Folgerung:** Das Signal ist gut, fehlt aber meist dann, wenn der Roboter eine Dose schiebt. Ein einfaches Filter mit eigener Dosenkarte verirrt sich nicht seltener (>45° daneben in vd1 bis vd3: 28 % ohne, 31 % mit Dosen, E3a 31 %). Kein eigener Baustein.
 - **Weg dafür:** E3a bekommt Dosensichtungen und Dosenkarte schon als Eingang. Beim vorgeschlagenen Nachtraining werden nur die Tore ausgeblendet, die Dosen bleiben. Das Netz kann dabei lernen, sie zu nutzen.
+
+### vd4 und das Muster aus vier Serien (2026-12-23)
+
+- **vd4, Aufgaben 7 1 2 4 mit frühem Eingreifen:** 4 von 4 am Tor (5,4 bis 8,4 cm), 2 ohne Folgebefehl, 2 mit je einem. Fremde Dosen höchstens 1,9 cm verschoben. Ein `STOP` wegen falscher Position (Grün → A, 82° daneben), danach mit der richtigen `pose` abgeliefert.
+- **Nicht mit vd3 vergleichbar:** In vd4 lag jede Dose schon auf der Tischhälfte ihres Tors.
+
+| vd1 bis vd4 zusammen | Läufe | ohne Hilfe fertig | am Ende am Tor |
+|---|---|---|---|
+| Dose auf der Hälfte ihres Tors | 10 | 8 | 10 |
+| Dose muss auf die andere Hälfte | 6 | 0 | 4 |
+
+- **Folgerung:** Schwer ist nicht die Aufgabe, sondern der Weg über den Tisch. In einem der 6 schweren Läufe (vd3, Gelb → B) verdeckte ein Kabel die Marker, er bekam deshalb keine Hilfe.
+- **Nächster Prüfstein:** eine feste Aufstellung, bei der alle vier Dosen über den Tisch müssen, einmal mit dem heutigen und einmal mit dem nachtrainierten E3a.
