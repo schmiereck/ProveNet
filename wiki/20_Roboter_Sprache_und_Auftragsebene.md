@@ -173,7 +173,7 @@ Regel 1 und 3 sind im Ausführer umgesetzt und getestet (`command_stack.py`, `as
 
 | `../planner/command_stack.py` | Ausführer: Befehlsfolge → Skills → Prüfer → Meldungen, austauschbar mit `RLPushStack` |
 
-Tests: `tests/test_language.py`, `tests/test_command_stack.py`. In `bench/sim_obstacle.py` startet der Zusatz `_cmd` im Namen des Players (`stack_h1_headlook_rl_cmd`) die alte Aufgabe als Befehlsfolge. `live_fsm.py` ist unverändert.
+Tests: `tests/test_language.py`, `tests/test_command_stack.py`. In `bench/sim_obstacle.py` startet der Zusatz `_cmd` im Namen des Players (`stack_h1_headlook_rl_cmd`) die alte Aufgabe als Befehlsfolge.
 
 ### Ergebnis Stufe 3 (2026-12-23)
 
@@ -226,3 +226,19 @@ Gepaarter Vergleich in der Pixel-Simulation: `push_cross`, 60 gleiche Szenen (Se
 - **Stand:** am echten Roboter noch nicht gefahren.
 
 **Noch grob:** `E3aState` liefert keine Unsicherheit je Dose, deshalb schätzt `world_from_e3a` sie aus dem Alter der Sichtung. Für Stufe 3 braucht es echte Werte und die Farbe der Dose im Greifer.
+
+### Folgebefehle nach `FAILED`: `--command-port` (2026-12-23)
+
+**Plan [E]:** Bei `FAILED` schaut jemand von außen auf die Lage (Deckenkamera und Roboterstatus) und schickt den nächsten Befehl. Später ist das ein LLM, in den Testläufen der ProveNet-Agent.
+
+Mit `--commands --command-port 6075` bleibt `live_fsm.py` bei `FAILED` offen, der Roboter steht. Der Zugang geht nur vom selben Rechner aus (`robot/planner/command_link.py`):
+
+| Anfrage | Wirkung |
+|---|---|
+| `GET /status` | was der Roboter selbst glaubt: Zustand, Grund, Meldungen, Dose im Greifer, eigene Position mit Unsicherheit (`sigma`: m, m, rad), bekannte Dosen |
+| `POST /command` `{"commands": ["<…>", …]}` | ersetzt den Rest der Folge; nur während des Wartens (sonst 409). Ein falscher Satz kommt mit Begründung zurück (400), der Roboter wartet weiter |
+| `POST /end` | Lauf beenden; ohne Antwort endet er nach `--command-wait` (300 s) |
+
+- **Regeln [V]:** Der Absender zählt immer als `llm`, also keine Kleinbefehle vor `GRAB` oder `TRANSPORT`. Alles bleibt eine Episode, die Folgebefehle stehen in `cmd_follow_ups`. Läufe mit Folgebefehl werden getrennt gezählt.
+- **Schrittvorrat:** Mit Port fragt der Roboter auch dann nach, wenn die Schritte ausgehen. Jede neue Folge bekommt wieder `--steps` + `--home-steps`.
+- **Offen: Ein Folgebefehl heilt keine falsche Position.** Er wird auf der Karte des Roboters aufgelöst. Im ersten Live-Test (`task0_1798037678`) lag sie am Ende 108 cm daneben. In der Simulation (Szene 7_8) lag sie bei `FAILED` 67 cm daneben, nach dem Folgebefehl „bring die Dose zum Tor A“ 107 cm; die Dose kam nicht an. Bis das gelöst ist: Position aus `/status` mit der Deckenkamera vergleichen und bei mehr als 25 cm oder 45° Abweichung den Lauf beenden.
