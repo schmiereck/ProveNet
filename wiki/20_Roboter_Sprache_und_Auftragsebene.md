@@ -214,6 +214,15 @@ Gepaarter Vergleich in der Pixel-Simulation: `push_cross`, 60 gleiche Szenen (Se
 - **Stillstand:** Das Rohbild verrät ihn nicht, weil die Beine weiterlaufen und die Kamera schaukelt. Der gemessene Torabstand schon: Vier Schritte vorwärts ohne Annäherung heißt Stillstand. Als zusätzlicher Beleg für die Ankunft brachte er nichts. Er hält aber die Karte an; nachgespielt sinkt ihr Fehler (p90) in 4 Live-Läufen von 46 auf 22 cm, in 25 Läufen der Simulation von 27 auf 18 cm.
 - **Live nur nachgerechnet:** In den 17 RL-Läufen vom 2026-12-22 und 2026-12-23 hätte die neue Regel zehnmal zugestimmt: fünfmal richtig, dreimal fehlten höchstens 2,5 cm, einmal 8 cm, einmal ist die Dose am Tor in der Deckenkamera nicht zu sehen. Beide Läufe ohne Loslassen am Tor (yab1 L1, yab2 L2) wären erkannt worden.
 - **Tor A wird live rund 5 cm zu weit gelesen**, Tor B knapp 3 cm. An Tor A stimmt der Prüfer deshalb später zu. **[O]** Eichung durch NetResearch.
-- **Rest:** 26 der 60 Läufe enden noch im `TRANSPORT`, davon 18 mit der Dose weiter als 15 cm vom Tor. Das ist vor allem Aufgabe von Stufe 4. In 3 Läufen steht die Dose am Ziel, aber `RELEASE` wird abgelehnt, weil die Karte hinter dem Roboter keinen Platz sieht. **[O]**
+- **Rest:** 26 der 60 Läufe enden noch im `TRANSPORT`, davon 18 mit der Dose weiter als 15 cm vom Tor. Das ist vor allem Aufgabe von Stufe 4. In 3 weiteren Läufen stand die Dose am Ziel, aber `RELEASE` wurde abgelehnt, weil auf der Karte eine Fremddose im Weg war. In Wahrheit war Platz, die Karte lag 6 bis 18 cm daneben. Jetzt lehnt `RELEASE` nur noch ab, wenn der Platz auch nach Abzug der Kartenunsicherheit fehlt (die Bande zählt weiter streng). Alle 3 Läufe lassen damit richtig los, zusammen also 27 statt 24. In einem davon wurde danach eine Fremddose weit verschoben (45 cm).
+
+### Anschluss an den Roboter: `live_fsm.py --commands` (2026-12-23)
+
+- **Schalter:** `--commands` zusätzlich zu `--full-stack --rl-weights …`. Der Auftrag aus `--task` läuft dann als `GRAB`, `TRANSPORT`, `RELEASE`, `GO` Mitte, `FACE` anderes Tor.
+- **Ohne Schalter bleibt alles gleich:** Altes und neues Programm liefen in 2 Szenen gegen denselben simulierten Roboter mit echtem `policy_server`. Alle 62 Felder der Episode sind bitgleich, nur die Zeitstempel nicht.
+- **Mit Schalter** kommen nur Felder dazu: `cmd_texts`, `cmd_log`, `cmd_failed`, `cmd_finished`, `cmd_index`, `cmd_standstill`, `cmd_regrabs`, `cmd_search_steps`.
+- **Stillstand am Tor:** E3a im `policy_server` bekommt für diesen Schritt `STOP`.
+- **Bei `FAILED` bleibt der Roboter stehen**, ohne Heimweg. Der Grund steht in `termination_reason` (`command_failed_…`). Verfehlt er das Tor, sucht er bis zu 200 Schritte weiter, statt wie früher daneben loszulassen.
+- **Stand:** am echten Roboter noch nicht gefahren.
 
 **Noch grob:** `E3aState` liefert keine Unsicherheit je Dose, deshalb schätzt `world_from_e3a` sie aus dem Alter der Sichtung. Für Stufe 3 braucht es echte Werte und die Farbe der Dose im Greifer.
