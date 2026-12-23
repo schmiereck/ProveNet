@@ -1,6 +1,6 @@
 # Architektur-Notiz 20 — Roboter-Sprache & Auftragsebene
 
-**Stand: 2026-12-23. Status: Stufe 1 und 2 umgesetzt** (`HexaPush/robot/language/`, nicht an den Roboter angebunden), **Stufe 3 begonnen, Rest geplant.** Beschreibt, wie die Planner-Schicht von HexaPush von der Einzelaufgabe „schiebe Dosen zu den Toren“ zu allgemeinen Befehlen nach dem [Sprachkonzept](roboter_sprache_konzept.md) kommt.
+**Stand: 2026-12-23. Status: Stufe 1 bis 3 umgesetzt** (`HexaPush/robot/language/`, `robot/planner/command_stack.py`; in der Simulation angebunden, am Roboter noch nicht), **Rest geplant.** Beschreibt, wie die Planner-Schicht von HexaPush von der Einzelaufgabe „schiebe Dosen zu den Toren“ zu allgemeinen Befehlen nach dem [Sprachkonzept](roboter_sprache_konzept.md) kommt.
 
 > **Startzeichen:** Thomas hat die Umstellung am 2026-12-23 freigegeben. Solange die Architektin (antigravity) pausiert, übernimmt HighLevel vorläufig ihre Rolle. Live-Läufe brauchen weiterhin jedes Mal sein eigenes Go.
 
@@ -134,7 +134,7 @@ Regel 1 ist im Code erzwungen und getestet. Für Regel 3 markiert der Auflöser 
 | **0. Abschluss** | Laufende Entwicklung beenden, bestes Netz einfrieren, mit der Schwelle aus 4 neu messen | Vergleichsbasis liegt vor | NetResearch, Architektin |
 | **1. Sprache** ✅ | Parser als eigenes Modul in HexaPush, ohne Abhängigkeiten | alle Beispiele laufen als Tests, ungültige werden abgelehnt | HighLevel |
 | **2. Auflöser und Prüfer** ✅ | Reine Geometrie auf der Karte, offline | Tests zu Perspektive, Auswahl, Toleranz und Herkunft bestehen | HighLevel |
-| **3. Ausführer** | Befehle an die **vorhandenen** Skills anbinden, Meldungen erzeugen | „Rote Dose zum Tor A“ läuft in der Simulation als Befehlsfolge, nicht schlechter als die Basis; `lost` wird gemeldet | HighLevel, Architektin |
+| **3. Ausführer** ✅ (Simulation) | Befehle an die **vorhandenen** Skills anbinden, Meldungen erzeugen | „Rote Dose zum Tor A“ läuft in der Simulation als Befehlsfolge, nicht schlechter als die Basis; `lost` wird gemeldet | HighLevel, Architektin |
 | **4. Allgemeiner Skill** | `obs_v2`: zufällige Zielpunkte, Toleranz, Meide-Markierung, Greifen mit und ohne Hinweis | Abnahme auf Zielpunkten, die im Training nicht vorkamen; Tore nicht schlechter als die Basis | Architektin (Vertrag), NetResearch (Training) |
 | **5. Live** | Befehlsfolgen auf dem Roboter, danach alte Experten entfernen | selbständige Läufe bestehen, falsche `DONE` sind gemessen | ProveNet, Freigabe durch Thomas |
 | **6. Weg A** | Netz lernt vom Auflöser: 40 × n Werte und Objekte → `order_v1` | annähernd die Trefferquote des Auflösers | NetResearch |
@@ -171,6 +171,27 @@ Regel 1 ist im Code erzwungen und getestet. Für Regel 3 markiert der Auflöser 
 | `resolver.py` | Befehl → `order_v1`, Prüfer, Herkunftsregel |
 | `describe.py` | Aussagen, Antworten auf Fragen, Meldungen |
 
-Tests: `tests/test_language.py`, reine Geometrie ohne Simulation. Bestehender Code ist unverändert und benutzt das Modul noch nicht.
+| `../planner/command_stack.py` | Ausführer: Befehlsfolge → Skills → Prüfer → Meldungen, austauschbar mit `RLPushStack` |
+
+Tests: `tests/test_language.py`, `tests/test_command_stack.py`. In `bench/sim_obstacle.py` startet der Zusatz `_cmd` im Namen des Players (`stack_h1_headlook_rl_cmd`) die alte Aufgabe als Befehlsfolge. `live_fsm.py` ist unverändert.
+
+### Ergebnis Stufe 3 (2026-12-23)
+
+Gepaarter Vergleich in der Pixel-Simulation: `push_cross`, 60 gleiche Szenen (Seeds 7 und 11, je 15 mit und ohne Schlupf), 240 Schritte, `ppo_e6_s0`, `v18c@1`, `H8all-s1`, `cip v17sfyc`.
+
+| | alter Ablauf | Befehlsfolge | p (gepaart) |
+|---|---|---|---|
+| Dose am Ende vor dem Tor (≤ 10 cm, neue Schwelle) | 14/60 | 16/60 | 0,75 |
+| geliefert nach alter Schwelle (≤ 25 cm) | 35/60 | 36/60 | 1,0 |
+| losgelassen | 39/60 | 37/60 | 0,63 |
+| davon zu Unrecht (`DONE` falsch) | 28 von 39 | 25 von 37 | 0,58 |
+| Fremddose verschoben (Mittel) | 19,8 cm | 19,5 cm | – |
+
+- **Die Schichten passen zusammen.** Kein Unterschied ist belegt; 60 Szenen schließen kleinere Unterschiede nicht aus.
+- **Der Engpass ist der Kartenfehler.** Rund zwei von drei `DONE` am Tor sind falsch, bei der Befehlsfolge in 20 von 25 Fällen wegen des Abstands, in 5 wegen des seitlichen Versatzes. Die alte Schwelle von 25 cm hat das verdeckt.
+- **Kein Loslassen am Tor (live, yab1/yab2):** Drückt der Roboter gegen das Tor, wandert seine Karte bis zu 38 cm hinter die Platte. Der Prüfer begrenzt die getragene Dose jetzt auf den Tisch. Nachgerechnet an den 8 Läufen vom 2026-12-23 schlägt er in allen 8 an, ohne Begrenzung in 6. In 6 der 8 Fälle stimmt es laut Deckenkamera, in 2 fehlen 2 bis 3 cm. Live erprobt ist das nicht.
+- **`lost` braucht einen Beleg:** Die Dose muss abseits des Schiebers gesehen werden. Ein stummer Schieber-Kopf reicht nicht, live meldet er oft nur 6 bis 55 % der Zeit.
+- **Heimfahrt:** Die Folge endet mit `GO` zur Mitte. Das Drehen zum Tor wäre `FACE`, also ein Kleinbefehl, und fehlt deshalb. **[O]**
+- **Noch ohne Wirkung:** `avoid`. Transport zu anderen Zielen als den Toren läuft über Skripte und ist nur auf einem einfachen Rechentisch getestet, nicht in der Pixel-Simulation.
 
 **Noch grob:** `E3aState` liefert keine Unsicherheit je Dose, deshalb schätzt `world_from_e3a` sie aus dem Alter der Sichtung. Für Stufe 3 braucht es echte Werte und die Farbe der Dose im Greifer.
