@@ -223,7 +223,8 @@ Gepaarter Vergleich in der Pixel-Simulation: `push_cross`, 60 gleiche Szenen (Se
 - **Mit Schalter** kommen nur Felder dazu: `cmd_texts`, `cmd_log`, `cmd_failed`, `cmd_finished`, `cmd_index`, `cmd_standstill`, `cmd_regrabs`, `cmd_search_steps`.
 - **Stillstand am Tor:** E3a im `policy_server` bekommt für diesen Schritt `STOP`.
 - **Bei `FAILED` bleibt der Roboter stehen**, ohne Heimweg. Der Grund steht in `termination_reason` (`command_failed_…`). Verfehlt er das Tor, sucht er bis zu 200 Schritte weiter, statt wie früher daneben loszulassen.
-- **Stand:** am echten Roboter noch nicht gefahren.
+- **Erster Live-Test (vc1, 4 Läufe, 2026-12-23):** 3 von 4 Dosen losgelassen, alle 3 direkt an der Bande, danach Heimweg 3 bis 10 cm genau. Nach der Schwelle aus Abschnitt 4 stehen 2 davon vor dem Tor; in Lauf 3 (`task3_1798037938`) steht die Dose 15 cm neben der Mitte statt höchstens 10,5 cm, das `DONE` war also falsch. Lauf 2 endete mit `FAILED unreachable`, weil die Position des Roboters nach dem Umschauen gekippt ist.
+- **Lücke im Prüfer [O]:** Der Abstandskopf prüft Abstand und Richtung zum Tor, aber nicht den seitlichen Versatz der Dose.
 
 **Noch grob:** `E3aState` liefert keine Unsicherheit je Dose, deshalb schätzt `world_from_e3a` sie aus dem Alter der Sichtung. Für Stufe 3 braucht es echte Werte und die Farbe der Dose im Greifer.
 
