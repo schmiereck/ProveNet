@@ -270,7 +270,7 @@ Mit `--commands --command-port 6075` bleibt `live_fsm.py` bei `FAILED` und nach 
 - **Nur Position, ohne Dosen (später nachgerechnet):** In 12 Szenen, die einen Folgebefehl brauchten, steht die Dose mit `pose` allein in 11 am Ende vor dem Tor, mit `pose` und `cans` in 12. In beiden Fällen wartet der Roboter schon auch nach dem letzten Befehl. Die Position reicht also. Der Absender in der Simulation kannte die wahre Lage; live hängt es davon ab, wie gut das LLM sie liest.
 - **Eigene erste Befehle:** `--command '<ORIENT _ _ _>'` startet einen Lauf mit einer eigenen Folge statt der aus `--task`.
 - **Aufstellung [E]:** Außer bei Vergleichen stehen die Dosen jedes Mal anders, damit die gesammelten Daten vielfältig bleiben. Thomas verteilt sie frei von Hand, die Deckenkamera hält die Lage fest.
-- **Phantomdosen [O]:** Bei Sichtbarkeit 0,5 bis 0,7 liegt ein großer Teil der Dosenmeldungen falsch, vor allem bei Gelb (NetResearch `0f44aeb`, 31 Live-Läufe: 93 von 173). Vorschlag: Schwelle 0,8 für Grün und Gelb, 0,7 für Blau, Rot unverändert. Erst im ganzen Ablauf prüfen, dann umstellen.
+- **Phantomdosen:** Bei Sichtbarkeit 0,5 bis 0,7 liegt ein großer Teil der Dosenmeldungen falsch, vor allem bei Gelb (NetResearch `0f44aeb`, 31 Live-Läufe: 93 von 173). Strengere Schwellen (0,8 für Grün und Gelb, 0,7 für Blau) sind im ganzen Ablauf geprüft und **verworfen**: 28 von 60 Dosen am Tor, vorher wie nachher, fremde Dosen werden nicht seltener verschoben (22 statt 20 cm).
 
 ### Live mit Folgebefehlen (or1 und vd1, 2026-12-23)
 
@@ -290,3 +290,21 @@ Mit `--commands --command-port 6075` bleibt `live_fsm.py` bei `FAILED` und nach 
 - **`STOP` während der Fahrt:** Neu nimmt `/command` ein einzelnes `<STOP _ _ _>` auch an, wenn der Roboter läuft. Er bleibt stehen und wartet. So kann das LLM eingreifen, sobald es von oben sieht, dass die Dose am Tor steht. Live noch nicht erprobt.
 - **Zieldose von oben unsichtbar:** Nicht sofort neu greifen. Hat der Roboter `DONE` für den Transport gemeldet, gilt sie als abgeliefert; sonst zählt ihr letzter gesehener Ort.
 - **Verworfen: Torsperre in E3a.** Nahe Sichtungen des falschen Tors zu verwerfen bringt nichts (NetResearch `622b827`, 38 Live-Läufe): ohne Kipper unverändert, nach einem Kipper p90 64 statt 55 cm. Im Rot-Lauf griffe sie nie, weil die Position schon ab etwa Schritt 71 falsch war. Der Schalter bleibt aus. Gegen Kipper helfen der Hinweis von außen und `ORIENT`.
+
+### Umgekehrte Aufgaben und früheres Eingreifen (vd2, vd3, 2026-12-23)
+
+- **vd2, Aufgaben 6 0 3 5:** 4 von 4 am Tor, ohne Folgebefehl. **vd3, Aufgaben 7 1 2 4:** 2 von 4 am Tor, beide mit Folgebefehl. In einem der beiden Fehlläufe verdeckte ein Kabel dem Overhead die Marker.
+- **Ursache in vd3:** Die eigene Position kippt nach 23 bis 87 Schritten, zuerst die Richtung. Von 164 Schritten mit stark wachsendem Richtungsfehler war in 139 kein Tor im Bild.
+- **Warum (NetResearch `8a1c897`):** Das E3a-GRU rechnet Drehungen umso weniger an, je länger die letzte Torsichtung her ist: anfangs 97 %, nach 30 Schritten 56 %. Bei den umgekehrten Aufgaben dreht der Roboter lange, ohne ein Tor zu sehen.
+- **Verworfen:** zwischen Torsichtungen nur mit dem Bewegungsmodell rechnen, auch mit gemessener Bewegung. Am Ende verirrt sind 6 von 12 Läufen, vorher wie nachher.
+- **Vorschlag [O]:** E3a nachtrainieren, wobei Torsichtungen für 20 bis 60 Schritte ausgeblendet werden. vd1 bis vd3 bleiben für die Abnahme draußen. Start nur mit Thomas' Go.
+- **Früher eingreifen:** Liegt `/status.pose` in 5 Lesungen in Folge mehr als 30 cm oder 45° neben der Deckenkamera, schickt das LLM `STOP` und danach die richtige `pose` mit den restlichen Befehlen.
+
+| Simulation, gleiche Szenen | auf `FAILED` warten (höchstens 2 Folgebefehle) | früh eingreifen (höchstens 4) |
+|---|---|---|
+| 12 schwere: Dose am Tor | 11 | 11 |
+| 12 schwere: Schritte zusammen | 4110 | 2933 |
+| 12 schwere: Folgebefehle je Lauf | 1,3 | 2,5 |
+| 6 weitere: Dose am Tor | 4 | 5 |
+
+Der Gewinn ist also Zeit, nicht Trefferquote. Er kostet mehr Eingriffe, und die Obergrenzen waren verschieden. Live noch nicht erprobt.
