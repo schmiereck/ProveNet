@@ -297,7 +297,7 @@ Mit `--commands --command-port 6075` bleibt `live_fsm.py` bei `FAILED` und nach 
 - **Ursache in vd3:** Die eigene Position kippt nach 23 bis 87 Schritten, zuerst die Richtung. Von 164 Schritten mit stark wachsendem Richtungsfehler war in 139 kein Tor im Bild.
 - **Warum (NetResearch `8a1c897`):** Das E3a-GRU rechnet Drehungen umso weniger an, je länger die letzte Torsichtung her ist: anfangs 97 %, nach 30 Schritten 56 %. Bei den umgekehrten Aufgaben dreht der Roboter lange, ohne ein Tor zu sehen.
 - **Verworfen:** zwischen Torsichtungen nur mit dem Bewegungsmodell rechnen, auch mit gemessener Bewegung. Am Ende verirrt sind 6 von 12 Läufen, vorher wie nachher.
-- **Vorschlag [O]:** E3a nachtrainieren, wobei Torsichtungen für 20 bis 60 Schritte ausgeblendet werden. vd1 bis vd3 bleiben für die Abnahme draußen. Start nur mit Thomas' Go.
+- **Vorschlag [O]:** E3a nachtrainieren, wobei Torsichtungen für 20 bis 60 Schritte ausgeblendet werden. vd1 bis vd3 bleiben für die Abnahme draußen. Thomas hat das Go am 2026-12-23 gegeben.
 - **Früher eingreifen:** Liegt `/status.pose` in 5 Lesungen in Folge mehr als 30 cm oder 45° neben der Deckenkamera, schickt das LLM `STOP` und danach die richtige `pose` mit den restlichen Befehlen.
 
 | Simulation, gleiche Szenen | auf `FAILED` warten (höchstens 2 Folgebefehle) | früh eingreifen (höchstens 4) |
@@ -335,5 +335,5 @@ Der Gewinn ist also Zeit, nicht Trefferquote. Er kostet mehr Eingriffe, und die 
 
 - **Folgerung:** Schwer ist nicht die Aufgabe, sondern der Weg über den Tisch. In einem der 6 schweren Läufe (vd3, Gelb → B) verdeckte ein Kabel die Marker, er bekam deshalb keine Hilfe.
 - **Nächster Prüfstein:** eine feste Aufstellung, bei der alle vier Dosen über den Tisch müssen, einmal mit dem heutigen und einmal mit dem nachtrainierten E3a.
-- **Rohbilder [E]:** `live_fsm.py --raw-dir data/raw/live_fsm` legt jedes Kamerabild in voller Größe als JPEG ab, eine Datei je Lauf (HexaPush `0fde270`, Lesen mit `robot/raw_frames.py`). Standard ist aus. Die Bilder zeigen den Raum und bleiben lokal; `data/raw/` ist von Git ausgenommen.
+- **Rohbilder [E]:** `live_fsm.py --raw-dir data/raw/live_fsm` legt jedes Kamerabild in voller Größe als JPEG ab, eine Datei je Lauf (HexaPush `0fde270`, Lesen mit `robot/raw_frames.py`). Standard ist aus. Die Bilder zeigen den Raum: nicht nach Git (`data/raw/` ist ausgenommen), auf das private OneDrive von Thomas dürfen sie.
 - **Höhere Auflösung [O]:** Ob 64×64 oder 128×128 mehr bringt, lässt sich zuerst in der Simulation prüfen, weil sie in jeder Größe zeichnen kann. Destillation vom heutigen Netz spart Training, bringt allein aber kein neues Wissen: Der Lehrer sieht nur 48×48.
