@@ -438,3 +438,24 @@ Rechnung auf 68 gespeicherten Läufen, einfaches EKF aus Tor-Sichtungen und Bewe
 
 - **Messen [O]:** `live_fsm.py --gyro-log` schreibt die Werte mit und steuert nichts (`robot/gyro_log.py`, vorher 5 s Stillstand). Achse, Vorzeichen, Einheit und Güte des echten Gyros sind noch offen. Der erste Messlauf (vg1) wurde wegen des verdrillten Kabels abgebrochen und hat keine Daten.
 - **Danach:** Ist er gut, ersetzt er die befohlene Drehung in einem einfachen Filter, ohne Training. `H8all-s1` würde ihn ohne Nachtraining laut NetResearch kaum nutzen.
+
+### Der echte Gyro (vg2, 2026-12-24)
+
+Ein Lauf mit 154 Schritten, 644 Werte (`live_fsm_live_task7_1798106266`), verglichen mit der Drehung aus der Deckenkamera.
+
+- **Er funktioniert [E]:** Die z-Achse zeigt nach oben, positiv ist links herum, die Einheit ist rad/s. Korrelation mit der wahren Drehung 0,92 je Schritt und 0,96 über 10 Schritte. Skala rund 0,8, Verzögerung rund 0,1 s, Nullpunkt unter 0,5°/s.
+- **Einheit in `Adeept_RaspClaws` falsch angenommen:** Der Server behandelt die Werte als Grad je Sekunde. Das ROS-Thema `/raspclaws/imu` und der IMU-Winkel beim Drehen sind deshalb um den Faktor 57 zu klein.
+- **Zu selten abgetastet:** 4,7 Momentanwerte je Sekunde bei einem wackelnden Gang. Daher das Rauschen.
+- **Die ersten 12 s fehlen:** Der Server schickt nach dem Verbinden erst zehnmal `VIDEO_READY`, danach die Statuszeilen.
+
+Fehler der Drehung, Anpassung an der einen Hälfte des Laufs und Test an der anderen:
+
+| Drehung aus | 1 Schritt | 10 Schritte | 20 Schritte |
+|---|---|---|---|
+| Befehl (Skala angepasst) | 4,0° | 11° | 14° |
+| Gyro | 3,6° | 11° | 17° |
+| beides zusammen | 3,0° | 7° | 9° |
+
+- **Einordnung:** In diesem Lauf hing der Roboter nie fest, dort ist der Befehl schon ordentlich. Der Vorteil des Gyros beim Festhängen ist damit noch nicht am echten Gerät gezeigt.
+- **Rechnung auf 75 gespeicherten Läufen** mit der gemessenen Güte (3,5° je Schritt): stark verirrte Schritte 10 bis 12 % statt 23 %, am Ende verirrt 4 bis 5 statt 17. Mit 1,5° je Schritt wären es 6 % und 2.
+- **Vorschlag [O]:** Der Roboter liest den Gyro selbst schnell aus, summiert den Winkel und schickt ihn mit der Statuszeile. Das ist eine Änderung in `Adeept_RaspClaws`, nur nach Absprache mit Thomas. Zu klären ist, ob das schnelle Lesen die Servos stört (gleicher I2C-Bus).
