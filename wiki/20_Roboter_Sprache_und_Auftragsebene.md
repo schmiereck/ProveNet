@@ -593,7 +593,25 @@ NetResearch hat den Richtungskopf `b1@0` auf Thomas' Go trainiert. Torrichtung m
 | Gyro + b1 | 70 | **92** | 5,7 / 9,2 | 12 |
 | wahre Pose (Obergrenze) | 63 | 89 | 1,7 / 2,7 | 12 |
 
-- b1 gegen bisher: 27 Szenen besser, 14 schlechter, p = 0,06. Ein deutlicher Hinweis, kein Beweis. Mit Hilfe auf Nachfrage (60 Szenen, noch mit Abbruch) 42 statt 48, p = 0,29, also kein Unterschied erkennbar.
+- b1 gegen bisher: 27 Szenen besser, 14 schlechter, p = 0,06. Ein deutlicher Hinweis, kein Beweis. Mit Hilfe auf Nachfrage (60 Szenen, ohne Abbruch) 58 statt 56 bei 45 statt 44 Folgebefehlen, also kein Unterschied erkennbar.
 - **Mit b1 ist die Pose im Simulator nicht mehr der Engpass:** Die wahre Pose bringt nicht mehr (89, p = 0,75). Ein noch genauerer Kopf (b2) lohnt sich für den Erfolg am Tor deshalb derzeit nicht.
-- **Was übrig bleibt [O]:** Auch mit wahrer Pose liegt die Dose in 21 von 120 Szenen nah genug, aber seitlich neben dem Tor, davon 19 um höchstens 5 cm. Das ist das Schiebenetz `ppo_e6_s0`, nicht die Pose. In rund 30 von 120 Szenen gerät außerdem eine fremde Dose in ein Tor.
+- **Was übrig bleibt [O]:** Auch mit wahrer Pose liegt die Dose in 21 von 120 Szenen nah genug, aber seitlich neben dem Tor, davon 19 um höchstens 5 cm. Das liegt nicht an der Pose, sondern vor allem an der Ankunftsprüfung (nächster Abschnitt). In rund 30 von 120 Szenen gerät außerdem eine fremde Dose in ein Tor.
 - **Nächster Schritt [O]:** kurze Live-Serie mit `--bearing-head b1@0`, nur auf Thomas' Go.
+
+**Ausrichtung in den Testläufen:** Der höhere p90 mit b1 (12,5° statt 9,0°) kommt aus einem einzigen Lauf (vd6_1, 713 Schritte). In drei der vier anderen wird die Ausrichtung besser, in vg3 etwas schlechter (4,2° statt 3,0°). Größere Streuung mit Dose im Greifer ändert wenig, deshalb bleiben die 9°.
+
+### Seitenprüfung am Tor (2026-12-24)
+
+`TRANSPORT` galt als fertig, sobald die gemessene Torentfernung passte. Ob die Dose seitlich vor der Platte steht, wurde nicht geprüft, denn früher war die eigene Seitenposition dafür zu ungenau. Viele Dosen wurden deshalb 11 bis 14 cm neben der Mitte abgesetzt (Platte: 10,5 cm).
+
+Neu: Liegt die Dose laut eigener Pose mehr als 9,5 cm neben der Mitte, schiebt das Netz weiter, höchstens 12 Schritte je `TRANSPORT`. Schalter `live_fsm.py --side-steps 12`, Simulator-Spieler `_side`, Standard aus. Gleiche 120 Szenen, ohne Hilfe, ohne Abbruch:
+
+| | ohne Seitenprüfung | mit |
+|---|---|---|
+| Gyro bisher | 79 | 81 |
+| Gyro + b1 | 92 | **97** |
+
+- Beide Schalter zusammen gegen den heutigen Stand: 27 Szenen besser, 9 schlechter, p = 0,004.
+- Die Prüfung allein ist mit b1 nicht gesichert (6 besser, 1 schlechter, p = 0,13). Sie griff in 18 Szenen ein, meist genügten 1 bis 3 Schritte.
+- Übrig sind 23 Fehlschläge: 13 seitlich daneben, 10 zu weit weg; in 7 davon gibt der Roboter auf.
+- **Vorschlag für die Live-Serie [O], nur auf Thomas' Go:** `--home-e3a gyro --bearing-head b1@0 --side-steps 12`, Dosen frei verteilt. Hauptmaß: am Tor ohne Hilfe. Dazu wird aus denselben Bildern nachgerechnet, wo sich der Roboter ohne b1 geglaubt hätte. Vorhersage: Seitenfehler der Pose am Tor im Median unter 6 cm und kleiner als ohne b1.
