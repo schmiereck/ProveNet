@@ -555,3 +555,17 @@ vd6_1 mit der ersten, vd6_2 bis 4 mit der zweiten Fassung des Filters:
 - Mit Dose im Greifer ist die Torrichtung fast wertlos, also gerade beim `TRANSPORT`.
 - **Im Filter herausrechnen hilft kaum:** Die Schieflage der Pose verschwindet, der Seitenfehler am Tor sinkt aber nur um rund 1 cm, und in den älteren Läufen findet das Filter schlechter zurück. Deshalb nicht übernommen.
 - **Offen [O]:** Woher kommt die Stauchung (Training, Beschriftung, Abstand zwischen Simulator und Wirklichkeit)? Anfrage an NetResearch. Ein Nachtraining nur auf Thomas' Go.
+
+**Antwort von NetResearch (2026-12-24, dort im LOGBUCH):** Auf 71 Live-Läufen bestätigt, im Simulator genauso. Es liegt also nicht an der Kamerageometrie und nicht an der Beschriftung. Der Kopf schätzt vorsichtig zur Mitte hin, weil die Richtung schon vor dem 128er-Latent verloren geht. In den CNN-Merkmalen davor ist sie noch besser enthalten.
+
+Nachgerechnet, Seitenfehler der eigenen Pose am Tor (|x| > 0,5 m), Median / p90 in cm:
+
+| | 56 ältere Läufe | 19 seit or1 | 5 mit echtem Gyro |
+|---|---|---|---|
+| Filter heute | 4,5 / 13,8 | 4,2 / 12,2 | 7,2 / 20,9 |
+| Stauchung herausgerechnet, getrennt nach Dose im Greifer (beste von 4 Varianten je Spalte) | 4,2 / 19,7 | 4,0 / 12,2 | 5,9 / 16,5 |
+| **angenommen**, die Torrichtung wäre unverzerrt mit 6° Streuung | 2,9 / 8,8 | 3,8 / 10,1 | 3,6 / 9,8 |
+
+- **Herausrechnen lohnt nicht:** kaum Gewinn, in den älteren Läufen mehr grobe Fehler.
+- **Ein besserer Richtungskopf lohnt vermutlich.** 6° Streuung entspricht etwa dem, was die Sonde von NetResearch erreicht (mittlerer Fehler 4,6° statt 8,4°). Die Rechnung ist eher günstig, denn sie setzt voraus, dass kein fester Versatz bleibt.
+- **Vorschlag [O], nur auf Thomas' Go:** eigener Richtungskopf auf den CNN-Merkmalen, alles andere eingefroren, höchstens rund 25 min je Seed. Pflicht ist ein Test, dass er sich nicht am Hintergrund orientiert.
