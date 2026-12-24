@@ -444,7 +444,7 @@ Rechnung auf 68 gespeicherten Läufen, einfaches EKF aus Tor-Sichtungen und Bewe
 Ein Lauf mit 154 Schritten, 644 Werte (`live_fsm_live_task7_1798106266`), verglichen mit der Drehung aus der Deckenkamera.
 
 - **Er funktioniert [E]:** Die z-Achse zeigt nach oben, positiv ist links herum, die Einheit ist rad/s. Korrelation mit der wahren Drehung 0,92 je Schritt und 0,96 über 10 Schritte. Skala rund 0,8, Verzögerung rund 0,1 s, Nullpunkt unter 0,5°/s.
-- **Einheit in `Adeept_RaspClaws` falsch angenommen:** Der Server behandelt die Werte als Grad je Sekunde. Das ROS-Thema `/raspclaws/imu` und der IMU-Winkel beim Drehen sind deshalb um den Faktor 57 zu klein.
+- **Einheit in `Adeept_RaspClaws` falsch angenommen:** Der Server behandelt die Werte als Grad je Sekunde. Das ROS-Thema `/raspclaws/imu` ist deshalb um den Faktor 57 zu klein. Der IMU-Winkel der Dreh-Aktion (`action_servers.py`) bleibt immer 0, weil dort ein Wörterbuch erwartet wird, aber ein Text ankommt (nur im Code gelesen, nicht ausprobiert).
 - **Zu selten abgetastet:** 4,7 Momentanwerte je Sekunde bei einem wackelnden Gang. Daher das Rauschen.
 - **Die ersten 12 s fehlen:** Der Server schickt nach dem Verbinden erst zehnmal `VIDEO_READY`, danach die Statuszeilen.
 
