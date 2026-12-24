@@ -401,6 +401,40 @@ Vier Aufgaben über den Tisch, `--lost-alarm 20`, höchstens 4 Folgebefehle, Dos
 - **Warum er schweigt:** Er prüft nur, wenn die eigene Position ein Tor in 0,35 bis 1,2 m voraus erwartet. In den 10 verpassten Strecken kam das selten vor, und wenn, dann wurde das Tor auch erkannt. In Lauf 1 steckte der Roboter rund 250 Schritte in der Ecke neben Tor B, ohne dass die Regel greifen konnte.
 - **Falsches `DONE`:** 3 der 11 Folgebefehle waren nötig, weil der Roboter die Dose am Tor glaubte (zweimal 12 cm seitlich daneben, einmal 33 cm entfernt).
 - **Weitere Gründe:** `unreachable` 4, Alarm 3, Stopp von außen am Tor 1.
-- **`ORIENT` live:** zweimal nach dem Alarm. Drehfehler 94° auf unter 10°, Position danach 7 bis 13 cm daneben.
+- **`ORIENT` live:** zweimal nach dem Alarm. Das eine Mal war der Drehfehler groß, er sank von 94° auf rund 10°. Position danach 13 und 7 cm daneben.
 - **Fremde Dosen:** in den Läufen nach B um 39 und 29 cm verschoben, in den Läufen nach A höchstens 2 cm.
 - **Rohbilder:** 240×320, JPEG, rund 16 KB je Bild.
+
+### Hilfe von außen: anhalten oder nur ein Hinweis? (2026-12-24)
+
+Pixel-Simulation, 60 Szenen über den Tisch, bis 400 Schritte, höchstens 4 Befehlsnachrichten. Der eigene Alarm ist immer an, ein simulierter Helfer kennt die wahre Position.
+
+| Helfer | am Tor | Schritte im Mittel | Befehle je Lauf | Stopps | Hinweise |
+|---|---|---|---|---|---|
+| antwortet nur, wenn der Roboter fragt | 48 | 202 | 1,5 | 0 | 0 |
+| stoppt zusätzlich bei mehr als 30 cm oder 45° | 46 | 168 | 1,8 | 0,8 | 0 |
+| gibt stattdessen die Position während der Fahrt | 47 | 169 | 1,2 | 0 | 1,0 |
+| dasselbe schon ab 20 cm oder 25° | 39 | 159 | 0,6 | 0 | 4,9 |
+
+- **Ergebnis [E]:** Die ersten drei sind beim Anliefern gleich gut (p = 0,73 und 1,0). Stopp und Hinweis sparen rund 16 % der Schritte.
+- **Häufigere Hinweise helfen nicht** (39 gegen 48, p = 0,05). Ein Teil davon kommt aus der Simulation: Sie bricht ab, sobald eine fremde Dose ins Tor rutscht oder eine Dose vom Tisch fällt. Das kam dort öfter vor (17 statt 10 Läufe).
+- **Entscheidung:** Keine neue Schnittstelle für Hinweise während der Fahrt. Der vorhandene Stopp (`POSE_STOP=1` im Helfer) reicht, wenn Zeit zählt.
+
+### Ursache des Verirrens: die Drehung (2026-12-24)
+
+- **Nicht die Torerkennung [E]:** In vd5 lag in 127 von 1061 Schritten mit Dose im Schieber ein Tor voraus (bis 15° neben der Mitte, weiter als 35 cm). Übersehen wurde es einmal. Das Encoder-Nachtraining (Plan `v18cp`, NetResearch) liegt deshalb auf Eis.
+- **Befohlen statt gemessen:** Ohne Tor im Bild zählt die Position die befohlene Drehung. In der Ecke neben Tor B drehte sich der Roboter kaum, seine Position drehte sich in rund 10 Schritten um etwa 150° weiter.
+- **Gyro ist vorhanden [O]:** Laut `Adeept_RaspClaws` sitzt ein MPU6050 im Roboter. Seine Werte kommen etwa fünfmal je Sekunde in den Statuszeilen an und wurden bisher verworfen.
+
+Rechnung auf 68 gespeicherten Läufen, einfaches EKF aus Tor-Sichtungen und Bewegung. Der Gyro ist die Drehung der Deckenkamera mit künstlichen Fehlern:
+
+| | stark verirrte Schritte | am Ende verirrt |
+|---|---|---|
+| E3a heute | 23 % | 17 |
+| EKF mit befohlener Drehung | 23 % | 16 |
+| guter Gyro (Rauschen 1° je Schritt, Skala 1 %, Nullpunkt 0,1° je Schritt) | 5 % | 4 |
+| mittlerer Gyro (2°, 3 %, 0,3°) | 8 % | 3 |
+| schlechter Gyro (4°, 5 %, 1°) | 24 % | 20 |
+
+- **Messen [O]:** `live_fsm.py --gyro-log` schreibt die Werte mit und steuert nichts (`robot/gyro_log.py`, vorher 5 s Stillstand). Achse, Vorzeichen, Einheit und Güte des echten Gyros sind noch offen. Der erste Messlauf (vg1) wurde wegen des verdrillten Kabels abgebrochen und hat keine Daten.
+- **Danach:** Ist er gut, ersetzt er die befohlene Drehung in einem einfachen Filter, ohne Training. `H8all-s1` würde ihn ohne Nachtraining laut NetResearch kaum nutzen.
