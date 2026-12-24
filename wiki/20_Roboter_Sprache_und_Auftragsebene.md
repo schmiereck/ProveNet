@@ -459,3 +459,42 @@ Fehler der Drehung, Anpassung an der einen Hälfte des Laufs und Test an der and
 - **Einordnung:** In diesem Lauf hing der Roboter nie fest, dort ist der Befehl schon ordentlich. Der Vorteil des Gyros beim Festhängen ist damit noch nicht am echten Gerät gezeigt.
 - **Rechnung auf 75 gespeicherten Läufen** mit der gemessenen Güte (3,5° je Schritt): stark verirrte Schritte 10 bis 12 % statt 23 %, am Ende verirrt 4 bis 5 statt 17. Mit 1,5° je Schritt wären es 6 % und 2.
 - **Vorschlag [O]:** Der Roboter liest den Gyro selbst schnell aus, summiert den Winkel und schickt ihn mit der Statuszeile. Das ist eine Änderung in `Adeept_RaspClaws`, nur nach Absprache mit Thomas. Zu klären ist, ob das schnelle Lesen die Servos stört (gleicher I2C-Bus).
+
+### Der Roboter summiert den Winkel selbst (vg3), Pose mit Gyro (2026-12-24)
+
+**Umgesetzt:** `Adeept_RaspClaws` liest den Gyro mit 50 Hz, summiert den Winkel und schickt ihn mit jeder Statuszeile (Commit `bd93721`, dort `Docu/Changes/FT55`). Im Stand: 0,0° Drift in 40 s.
+
+**vg3** (`live_fsm_live_task7_1798108433`, 154 Schritte, insgesamt 766° gedreht), Winkel gegen Deckenkamera [E]:
+
+| Drehung aus | Streuung über 1 / 20 / 50 Schritte | größter Fehler über 50 Schritte | Fehler am Ende |
+|---|---|---|---|
+| Gyro, ohne jede Anpassung (Skala 1,000) | 0,9° / 1,6° / 1,7° | 5° | 2° |
+| Befehl | 4,2° / 22° / 29° | 130° | 215° |
+
+**Neue Posequelle:** `live_fsm.py --home-e3a gyro` (`HexaPush/robot/planner/gyro_pose.py`, Commit `8c37280`), standardmäßig aus. Ein einfaches Filter ohne Netz: Drehung vom Gyro, Weg aus dem Befehl, Korrektur durch gesehene Tore. Fehlt ein Gyro-Wert, gilt für diesen Schritt der Befehl.
+
+Nachgerechnet (stark verirrt = mehr als 30 cm oder 45° daneben):
+
+| | E3a (`H8all-s1`) | Pose mit Gyro |
+|---|---|---|
+| vg3, echte Bilder und echter Gyro: stark verirrte Schritte | 64 % | 0 % |
+| vg3: Fehler Richtung / Ort (Median) | 45° / 30 cm | 2° / 18 cm |
+| 56 ältere Läufe, nachgebildeter Gyro: stark verirrte Schritte | 20 % | 5 % |
+| 19 Läufe seit or1, nachgebildeter Gyro | 30 % | 7 % |
+
+vg3 ist ein einzelner Lauf, und das Filter ist dort nur nachgerechnet, nicht gefahren. Zwei Parameter sind an den 56 älteren Läufen gewählt.
+
+**Simulator**, 60 gleiche Szenen (`push_cross`, 400 Schritte, Gyro mit den Fehlern aus vg3):
+
+| | E3a | Pose mit Gyro |
+|---|---|---|
+| ohne Hilfe: am Tor | 30 | 37 (+19, −12, p = 0,28) |
+| ohne Hilfe: `FAILED` | 16 | 2 |
+| ohne Hilfe: mittlere Schrittzahl | 174 | 128 |
+| Hilfe nur auf Nachfrage: am Tor | 48 | 45 (p = 0,65) |
+| dabei Folgebefehle insgesamt | 88 | 38 |
+| Fehler Richtung (Median, ohne Hilfe) | 19° | 6,5° |
+
+- **Gesichert ist:** Die Richtung stimmt viel besser, und der Roboter braucht weniger als halb so viel Hilfe. **Nicht gesichert ist**, dass mehr Dosen ankommen.
+- **Was danach übrig bleibt (ohne Hilfe, 23 Fehlschläge):** In 12 Läufen landet meist eine fremde Dose im Tor (Abbruch durch den Simulator), in 9 steht die eigene Dose nah am Tor, aber seitlich daneben. Der Ort ist weiter um rund 9 cm falsch.
+- **Offen [O]:** Fahrt mit der neuen Pose am echten Roboter. Danach der Ort (Weg je Schritt, seitliches Absetzen) und die fremden Dosen.
