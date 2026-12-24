@@ -569,3 +569,31 @@ Nachgerechnet, Seitenfehler der eigenen Pose am Tor (|x| > 0,5 m), Median / p90 
 - **Herausrechnen lohnt nicht:** kaum Gewinn, in den älteren Läufen mehr grobe Fehler.
 - **Ein besserer Richtungskopf lohnt vermutlich.** 6° Streuung entspricht etwa dem, was die Sonde von NetResearch erreicht (mittlerer Fehler 4,6° statt 8,4°). Die Rechnung ist eher günstig, denn sie setzt voraus, dass kein fester Versatz bleibt.
 - **Vorschlag [O], nur auf Thomas' Go:** eigener Richtungskopf auf den CNN-Merkmalen, alles andere eingefroren, höchstens rund 25 min je Seed. Pflicht ist ein Test, dass er sich nicht am Hintergrund orientiert.
+
+### Richtungskopf b1 in der Gyro-Pose gemessen (2026-12-24)
+
+NetResearch hat den Richtungskopf `b1@0` auf Thomas' Go trainiert. Torrichtung mit Dose im Greifer: 4,4° statt 13,9° mittlerer Fehler (Test, 59 Sichtungen). Die **Abnahme ist nicht bestanden**: Fremde oder graue Räume machen fast nichts aus (höchstens +0,3°), volles Pixelrauschen im Raum aber +3,3° / +4,2° (erlaubt +2°), und die Prüfung „nur Raum sichtbar“ ist mit Dose ganz knapp verfehlt. Die eigene Streuung meldet er zu klein. Er ist deshalb nur ein Schalter, Standard ist aus: `live_fsm.py --home-e3a gyro --bearing-head b1@0`, Simulator `--bearing b1@0`. Das Filter rechnet mit festen 9°.
+
+**Gespeicherte Live-Läufe,** Median / p90; die 5 Testläufe kennt der Kopf nicht aus dem Training, die älteren überwiegend schon:
+
+| | Ort cm | Richtung | Seitenfehler am Tor cm |
+|---|---|---|---|
+| 75 ältere, bisher | 7,1 / 15,5 | 3,6° / 9,3° | 4,3 / 13,1 |
+| 75 ältere, b1 | 5,6 / 13,2 | 2,3° / 6,9° | 3,5 / 10,6 |
+| 5 Testläufe, bisher | 8,3 / 16,3 | 3,8° / 9,0° | 7,2 / 20,9 |
+| 5 Testläufe, b1 | 6,8 / 15,2 | 3,2° / 12,5° | 4,4 / 9,4 |
+
+**Fehler in unserer Simulator-Messung:** Der Simulator bricht ab, sobald eine fremde Dose in ein Tor rollt. Live geht es weiter. Das betraf 27 von 120 Szenen und hat die bisherigen Zahlen „am Tor“ zu klein gemacht. Neue Option `--foreign-goes-on`; die älteren Tabellen oben gelten weiter mit Abbruch.
+
+120 Szenen (Seeds 7, 11, 13, 17, trocken und rutschig), ohne Hilfe von außen:
+
+| Pose | am Tor mit Abbruch | am Tor ohne Abbruch | Ort cm | gibt auf |
+|---|---|---|---|---|
+| Gyro bisher | 65 | 79 | 7,1 / 13,8 | 19 |
+| Gyro + b1 | 70 | **92** | 5,7 / 9,2 | 12 |
+| wahre Pose (Obergrenze) | 63 | 89 | 1,7 / 2,7 | 12 |
+
+- b1 gegen bisher: 27 Szenen besser, 14 schlechter, p = 0,06. Ein deutlicher Hinweis, kein Beweis. Mit Hilfe auf Nachfrage (60 Szenen, noch mit Abbruch) 42 statt 48, p = 0,29, also kein Unterschied erkennbar.
+- **Mit b1 ist die Pose im Simulator nicht mehr der Engpass:** Die wahre Pose bringt nicht mehr (89, p = 0,75). Ein noch genauerer Kopf (b2) lohnt sich für den Erfolg am Tor deshalb derzeit nicht.
+- **Was übrig bleibt [O]:** Auch mit wahrer Pose liegt die Dose in 21 von 120 Szenen nah genug, aber seitlich neben dem Tor, davon 19 um höchstens 5 cm. Das ist das Schiebenetz `ppo_e6_s0`, nicht die Pose. In rund 30 von 120 Szenen gerät außerdem eine fremde Dose in ein Tor.
+- **Nächster Schritt [O]:** kurze Live-Serie mit `--bearing-head b1@0`, nur auf Thomas' Go.
