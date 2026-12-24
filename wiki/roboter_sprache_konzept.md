@@ -190,7 +190,7 @@ Die Wörter teilen sich in einen **Kern**, der für jedes Setup gilt, und ein **
 | Perspektive | `robot` `frontal` `map` | Roboter, frontal, Karte (siehe 6.1) |
 | Prädikat | `IS` `LOOKS` `FACES` | ist (Ort), blickt (Kamera), zeigt (Körper) |
 | Status | `DONE` `RUNNING` `FAILED` | fertig, läuft, Fehler |
-| Grund | `not_found` `ambiguous` `unreachable` `precondition` `lost` `not_allowed` | nicht gefunden, mehrdeutig, unerreichbar, Vorbedingung, verloren, nicht erlaubt |
+| Grund | `not_found` `ambiguous` `unreachable` `precondition` `lost` `not_allowed` `pose_unknown` | nicht gefunden, mehrdeutig, unerreichbar, Vorbedingung, verloren, nicht erlaubt, eigene Position unbekannt |
 
 ### 5.2 Profile
 
@@ -521,6 +521,7 @@ Die Antwort ist dieselbe Aussage mit ausgefüllten Plätzen.
 | `precondition` | zum Beispiel `RELEASE` ohne Dose im Greifer |
 | `lost` | Objekt ging unterwegs verloren |
 | `not_allowed` | Kleinbefehl von LLM oder Planer, obwohl noch gegriffen oder transportiert wird |
+| `pose_unknown` | Der Roboter weiß nicht mehr, wo er ist. Von außen hilft eine `pose`, sonst `ORIENT` |
 
 Ob Meldungen nach jeder Aktion fest kommen oder nur auf Anfrage, ist offen **[O]**. Die Sprache kann beides.
 

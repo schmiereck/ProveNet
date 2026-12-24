@@ -353,3 +353,34 @@ Der Gewinn ist also Zeit, nicht Trefferquote. Er kostet mehr Eingriffe, und die 
 | Verzögerung, Median | 18 Schritte | 14 Schritte |
 
 - **Vorschlag [O]:** Beim Alarm bleibt der Roboter stehen und meldet `FAILED lost`. Von außen kommt dann die richtige `pose`; ohne Hilfe von außen macht er `ORIENT`. Kein Training nötig.
+
+### Eigener Alarm gebaut (2026-12-24)
+
+Schalter `live_fsm.py --lost-alarm SEK`, Standard aus (`robot/planner/lost_alarm.py`).
+
+- **Ablauf [E]:** Beim Alarm bleibt der Roboter stehen und meldet `FAILED pose_unknown` (eigener Grund, weil `lost` die verlorene Dose meint). Von außen kommen `pose` und die restlichen Befehle.
+- **Ohne Antwort:** Nach SEK Sekunden macht er selbst `ORIENT`, höchstens zweimal je Lauf, und setzt den Befehl fort. Eine Dose im Schieber stellt er vorher ab und greift sie danach neu.
+- **Vertrauen:** Nach einer neuen Pose schweigt der Alarm 20 Schritte.
+
+**Mit Hilfe von außen**, 18 Szenen über den Tisch, ganzer Ablauf mit echtem Policy-Server und simuliertem Helfer:
+
+| | Dose am Tor | Schritte gesamt | Nachrichten je Lauf |
+|---|---|---|---|
+| Helfer wartet auf `FAILED` (höchstens 2 Nachrichten) | 15 | 6184 | 1,3 |
+| Helfer überwacht `/status.pose` und stoppt (höchstens 4) | 16 | 4706 | 2,3 |
+| **eigener Alarm (höchstens 4)** | **18** | 4733 | 1,7 |
+
+**Ohne Hilfe**, 60 schwere Szenen, bis 400 Schritte:
+
+| | Dose am Tor | nach 240 Schritten |
+|---|---|---|
+| ohne Alarm | 30 | 28 |
+| Alarm, dreht mit der Dose im Schieber (verworfen) | 28 | 23 |
+| **Alarm, stellt die Dose vorher ab** | **32** | 26 |
+
+- **Mit Hilfe:** beste der drei Varianten, der Vorsprung ist bei 18 Szenen aber nicht belegt. Der Helfer muss die Position nicht mehr ständig überwachen.
+- **Ohne Hilfe:** kein belegter Unterschied (7 Szenen gewonnen, 5 verloren).
+- **`ORIENT` ist genau:** 51 von 51 Antworten brauchbar, im Mittel 8 cm und 7° daneben.
+- **Drehen mit Dose verliert sie immer** (43 von 43). Das gilt auch für ein `ORIENT` von außen: vorher `RELEASE`, danach `GRAB`.
+- **Fehlalarme beim Schieben:** In der Simulation war die Position nur in 25 von 44 Fällen mehr als 20 cm oder 25° falsch, weil `v18c@1` mit Dose im Schieber ferne Tore übersieht. An den gespeicherten echten Läufen waren es 92 von 98, beim jeweils ersten Alarm eines Laufs 14 von 19.
+- **Nächster Schritt:** Live-Serie über den Tisch mit `--lost-alarm 20` und `--raw-dir data/raw/live_fsm`, nur auf Go von Thomas. Der Helfer muss `pose_unknown` mit `pose` und Restbefehlen beantworten.
