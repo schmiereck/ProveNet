@@ -384,3 +384,23 @@ Schalter `live_fsm.py --lost-alarm SEK`, Standard aus (`robot/planner/lost_alarm
 - **Drehen mit Dose verliert sie immer** (43 von 43). Das gilt auch für ein `ORIENT` von außen: vorher `RELEASE`, danach `GRAB`.
 - **Fehlalarme beim Schieben:** In der Simulation war die Position nur in 25 von 44 Fällen mehr als 20 cm oder 25° falsch, weil `v18c@1` mit Dose im Schieber ferne Tore übersieht. An den gespeicherten echten Läufen waren es 92 von 98, beim jeweils ersten Alarm eines Laufs 14 von 19.
 - **Nächster Schritt:** Live-Serie über den Tisch mit `--lost-alarm 20` und `--raw-dir data/raw/live_fsm`, nur auf Go von Thomas. Der Helfer muss `pose_unknown` mit `pose` und Restbefehlen beantworten.
+
+### Live mit eigenem Alarm (vd5, 2026-12-24)
+
+Vier Aufgaben über den Tisch, `--lost-alarm 20`, höchstens 4 Folgebefehle, Dosen frei verteilt. Die Deckenkamera hat Abweichungen nur gemessen, nicht gestoppt.
+
+| Lauf | Aufgabe | am Tor | Abstand | Folgebefehle | Schritte | Alarme (Fehler der Position) |
+|---|---|---|---|---|---|---|
+| 1798099285 | Gelb→B | ja | 6,4 cm | 4 | 1069 | 910 (8 cm/34°), 939 (17 cm/5°), 1007 (20 cm/94°) |
+| 1798100914 | Rot→B | ja | 4,3 cm | 0 | 89 | keiner |
+| 1798101427 | Grün→A | ja | 4,0 cm | 3 | 472 | 363 (45 cm/94°) |
+| 1798101895 | Blau→A | ja | 8,0 cm | 4 | 745 | 640 (34 cm/111°) |
+
+- **Ergebnis [E]:** 4 von 4 am Tor, einer davon ohne Hilfe. Bei vd3 waren es mit denselben Aufgaben 2 von 4 und keiner ohne Hilfe. Die Dosen lagen anders, der Vergleich ist also nur ein Anhalt.
+- **Alarm richtig, aber zu selten:** 4 von 5 Alarmen waren berechtigt (mehr als 20 cm oder 25°). Von 13 Strecken mit stark falscher Position (mehr als 30 cm oder 45°, mindestens 6 Schritte) endeten nur 3 mit einem Alarm.
+- **Warum er schweigt:** Er prüft nur, wenn die eigene Position ein Tor in 0,35 bis 1,2 m voraus erwartet. In den 10 verpassten Strecken kam das selten vor, und wenn, dann wurde das Tor auch erkannt. In Lauf 1 steckte der Roboter rund 250 Schritte in der Ecke neben Tor B, ohne dass die Regel greifen konnte.
+- **Falsches `DONE`:** 3 der 11 Folgebefehle waren nötig, weil der Roboter die Dose am Tor glaubte (zweimal 12 cm seitlich daneben, einmal 33 cm entfernt).
+- **Weitere Gründe:** `unreachable` 4, Alarm 3, Stopp von außen am Tor 1.
+- **`ORIENT` live:** zweimal nach dem Alarm. Drehfehler 94° auf unter 10°, Position danach 7 bis 13 cm daneben.
+- **Fremde Dosen:** in den Läufen nach B um 39 und 29 cm verschoben, in den Läufen nach A höchstens 2 cm.
+- **Rohbilder:** 240×320, JPEG, rund 16 KB je Bild.
