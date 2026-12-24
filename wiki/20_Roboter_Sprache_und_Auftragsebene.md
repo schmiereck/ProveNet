@@ -498,3 +498,33 @@ vg3 ist ein einzelner Lauf, und das Filter ist dort nur nachgerechnet, nicht gef
 - **Gesichert ist:** Die Richtung stimmt viel besser, und der Roboter braucht weniger als halb so viel Hilfe. **Nicht gesichert ist**, dass mehr Dosen ankommen.
 - **Was danach übrig bleibt (ohne Hilfe, 23 Fehlschläge):** In 12 Läufen landet meist eine fremde Dose im Tor (Abbruch durch den Simulator), in 9 steht die eigene Dose nah am Tor, aber seitlich daneben. Der Ort ist weiter um rund 9 cm falsch.
 - **Offen [O]:** Fahrt mit der neuen Pose am echten Roboter. Danach der Ort (Weg je Schritt, seitliches Absetzen) und die fremden Dosen.
+
+### Erster Lauf mit der Gyro-Pose (vd6_1) und zwei Verbesserungen (2026-12-24)
+
+**vd6_1** (`live_fsm_live_task7_1798112672`, Gelb→B, erste Fassung des Filters), daneben der Lauf mit derselben Aufgabe aus vd5. Aufstellung und Verlauf sind verschieden, es ist je ein Lauf:
+
+| | vd5 L1 (E3a) | vd6_1 (Gyro) |
+|---|---|---|
+| Dose am Tor | ja | ja, an der Platte |
+| Schritte | 1069 | 714 |
+| Folgebefehle | 4 | 3 (2× `unreachable`, 1× Alarm) |
+| stark verirrte Schritte | 25 % | 1 % |
+| Fehler Richtung, Median / p90 | 15° / 103° | 9,5° / 19° |
+| Fehler Ort, Median / p90 | 9 / 22 cm | 12 / 20 cm |
+
+**Zwei Ursachen für den Rest [E]:**
+- **Torsichtungen am Bildrand und aus der Nähe:** Der Encoder meldet die Platte 20 bis 30° zu weit in der Bildmitte. Das zog die gute Gyro-Richtung mit. Der Gyro selbst driftete nur 17° auf 600 Schritte.
+- **Bande:** Mit der Nase zur Seitenbande und weniger als 5 cm vor dem Anschlag kommt der Roboter nur auf rund 30 % des Weges aus der Tabelle, frei auf rund 90 %. Seine Mitte kommt nie weiter als etwa x 0,64 / y 0,28 bis 0,30 m.
+
+**Zweite Fassung** (HexaPush `06a7c5f`): Torrichtung mit 18° statt 8° Unsicherheit, Anschlag an den Banden, halber Weg kurz davor. Gewählt nach mehreren Varianten an den gespeicherten Läufen. Nachgerechnet, Median von Ort / Richtung und Anteil stark verirrter Schritte:
+
+| | erste Fassung | zweite Fassung |
+|---|---|---|
+| 56 ältere Läufe | 8,5 cm / 4,5° / 4,7 % | 6,9 cm / 3,9° / 1,9 % |
+| 19 Läufe seit or1 | 10,3 cm / 4,4° / 5,8 % | 7,7 cm / 2,9° / 0,1 % |
+| vg3 (echter Gyro) | 18,0 cm / 1,7° / 0 % | 11,2 cm / 1,5° / 0 % |
+| vd6_1 (echter Gyro) | 12,5 cm / 9,6° / 1,0 % | 8,3 cm / 4,2° / 0 % |
+
+Simulator, dieselben 60 Szenen: ohne Hilfe 38 am Tor (erste Fassung 37, E3a 30; gegen E3a p = 0,17), mit Hilfe auf Nachfrage 48 (45, 48) bei 39 Folgebefehlen (38, 88). Fehler Ort ohne Hilfe 7,2 statt 9,3 cm.
+
+**Übrig [O]:** Ohne Hilfe enden 13 der 22 Fehlschläge im Abbruch, meist weil eine fremde Dose im Tor liegt.
