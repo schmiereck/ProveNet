@@ -528,3 +528,30 @@ vg3 ist ein einzelner Lauf, und das Filter ist dort nur nachgerechnet, nicht gef
 Simulator, dieselben 60 Szenen: ohne Hilfe 38 am Tor (erste Fassung 37, E3a 30; gegen E3a p = 0,17), mit Hilfe auf Nachfrage 48 (45, 48) bei 39 Folgebefehlen (38, 88). Fehler Ort ohne Hilfe 7,2 statt 9,3 cm.
 
 **Übrig [O]:** Ohne Hilfe enden 13 der 22 Fehlschläge im Abbruch, meist weil eine fremde Dose im Tor liegt.
+
+### Serie vd6 (Gyro-Pose) und die gestauchte Richtung des Encoders (2026-12-24)
+
+vd6_1 mit der ersten, vd6_2 bis 4 mit der zweiten Fassung des Filters:
+
+| Lauf | Aufgabe | am Tor | Folgebefehle | Schritte | stark verirrt | Ort / Richtung (Median) |
+|---|---|---|---|---|---|---|
+| vd6_1 | Gelb→B | ja, −0,9 cm | 3 | 714 | 1 % | 12 cm / 9,5° |
+| vd6_2 | Rot→A | ja, 5,7 cm | 0 | 135 | 0 % | 12 cm / 6,3° |
+| vd6_3 | Grün→B | nein, 13 cm seitlich | 2 | 297 | 0 % | 7 cm / 3,8° |
+| vd6_4 | Blau→A | ja, 5,3 cm | 1 | 127 | 0 % | 7 cm / 3,6° |
+
+- **Vergleich mit vd5** (4 von 4 am Tor, 1 ohne Hilfe, 11 Folgebefehle): 3 von 4 am Tor, 1 ohne Hilfe, 6 Folgebefehle. Bei je vier Läufen ist der Unterschied am Tor nicht aussagekräftig. Das Verirren ist praktisch weg.
+- **Fehlschlag vd6_3:** Vor dem Tor glaubte sich der Roboter rund 12 cm weiter in der Mitte und meldete deshalb zweimal `DONE`. Ein neuer `GRAB` mit Pose aus der Tischmitte half nicht, weil der Fehler auf dem Weg zum Tor wieder wuchs.
+
+**Ursache [E]:** Der Encoder `v18c@1` meldet Richtungen zu weit in der Bildmitte. 68 Läufe unter der Deckenkamera, Kopf geradeaus, Abstand 0,3 bis 1,1 m, wahre Richtung bis ±25°:
+
+| | gemeldete Richtung | n |
+|---|---|---|
+| Dosen | 0,73 · wahr + 2,3° | 2930 |
+| Tore, Greifer leer | 0,61 · wahr + 2,0° | 2385 |
+| Tore, Dose im Greifer | 0,33 · wahr + 1,6° | 430 |
+
+- In ruhigen Momenten (Drehung unter 3° je Schritt) ist es genauso, es liegt also nicht am Zeitversatz. Bei den Toren hängt es kaum vom Abstand ab. Der Streuung nach (7°) kommt noch zufälliger Fehler dazu.
+- Mit Dose im Greifer ist die Torrichtung fast wertlos, also gerade beim `TRANSPORT`.
+- **Im Filter herausrechnen hilft kaum:** Die Schieflage der Pose verschwindet, der Seitenfehler am Tor sinkt aber nur um rund 1 cm, und in den älteren Läufen findet das Filter schlechter zurück. Deshalb nicht übernommen.
+- **Offen [O]:** Woher kommt die Stauchung (Training, Beschriftung, Abstand zwischen Simulator und Wirklichkeit)? Anfrage an NetResearch. Ein Nachtraining nur auf Thomas' Go.
