@@ -615,3 +615,37 @@ Neu: Liegt die Dose laut eigener Pose mehr als 9,5 cm neben der Mitte, schiebt d
 - Die Prüfung allein ist mit b1 nicht gesichert (6 besser, 1 schlechter, p = 0,13). Sie griff in 18 Szenen ein, meist genügten 1 bis 3 Schritte.
 - Übrig sind 23 Fehlschläge: 13 seitlich daneben, 10 zu weit weg; in 7 davon gibt der Roboter auf.
 - **Vorschlag für die Live-Serie [O], nur auf Thomas' Go:** `--home-e3a gyro --bearing-head b1@0 --side-steps 12`, Dosen frei verteilt. Hauptmaß: am Tor ohne Hilfe. Dazu wird aus denselben Bildern nachgerechnet, wo sich der Roboter ohne b1 geglaubt hätte. Vorhersage: Seitenfehler der Pose am Tor im Median unter 6 cm und kleiner als ohne b1.
+
+### Serie vd7: Greifsignal bei Gelb, zwei Dosen in der Ecke, falsche Tore (2026-12-25)
+
+Drei von vier geplanten Läufen mit `--home-e3a gyro --bearing-head b1@0 --side-steps 12`, Dosen frei verteilt. Lauf 4 fiel aus, weil Blau und Grün nicht mehr zu sehen waren.
+
+| Lauf | Ergebnis | Hauptgrund |
+|---|---|---|
+| 1, Rot nach A | am Tor ohne Hilfe, Lücke 5,5 cm | |
+| 2, Gelb nach B | nicht am Tor, 4 Folgebefehle | Greifsignal fehlt, die Dose geht beim Drehen verloren und landet an der Bande |
+| 3, Grün nach A | nicht am Tor, 4 Folgebefehle | Gelb lag seit Lauf 2 neben Grün in der Ecke, der Roboter schob beide hinein |
+
+**Pose, nachgerechnet aus denselben Bildern** (Median / p90): ohne b1 Ort 5,9 / 17,0 cm, Seitenfehler am Tor 3,7 / 14,1 cm; mit b1 wie gefahren 5,1 / 19,2 und 3,3 / 14,7 cm. Die Vorhersage (Median unter 6 cm und kleiner als ohne b1) ist erfüllt, der Abstand ist aber klein, und der p90 war mit b1 nicht besser. Die Seitenprüfung kam nie zum Einsatz.
+
+**Falsche Tore:** In Lauf 3 meldete der Encoder in der Ecke 61-mal Tor B, 32-mal davon war es gar nicht im Bild. Nach 5 unpassenden Sichtungen wurde das Filter unsicher und übernahm eine falsche; die Pose sprang um bis zu 1,1 m. Jetzt zweifelt es erst nach 8: grob verirrt in vd7 0,5 statt 7,3 % der Schritte, p90 des Ortes 12,1 statt 19,2 cm. In den 80 älteren Läufen und im Simulator ändert sich praktisch nichts. Das ist der neue Standard.
+
+**Greifsignal:** Anteil der Bilder, in denen „Zieldose im Schieber“ gemeldet wird, wenn sie laut Deckenkamera dort ist (gespeicherte Läufe): Rot 92 %, Blau 76 %, Grün 53 %, Gelb 23 %, Gelb in Lauf 2 nur 5 %. In der Simulation sind es bei Gelb 46 %, die Szenen dort sind für Gelb also zu leicht. Nachspielen von Lauf 2 mit dem echten Programm (99 % gleiche Entscheidungen): Beim Drehen zum Tor rutscht die Dose im Schieber etwas zur Seite, und weil „leer“ gemeldet wird, dreht das Netz zurück oder setzt zurück.
+
+Neu ist `live_fsm.py --capture-map` (Simulator-Spieler `_map`, Standard aus): Eine gegriffene Dose gilt auch dann als im Schieber, wenn das Pixel-Bit irgendeine Dose dort zeigt und die eigene Karte die Zieldose dort hat. Live-Bilder seit vc: Gelb 52 statt 32 %, Fehlmeldungen 2,4 statt 1,4 %, andere Farben unverändert. In Lauf 2 hätte das Netz den Griff in 64 statt 4 % der Bilder gemeldet bekommen und nie zurückgesetzt (vorher 18 von 82).
+
+Simulator, 60 Szenen (Seeds 11, 17), b1 und Seitenprüfung an, ohne Hilfe; „schwach“ = nur 10 % der Meldungen kommen beim Tragen durch:
+
+| | Signal normal | Signal schwach |
+|---|---|---|
+| bisher | 50 | 50 |
+| Griff gemerkt, bis die Dose woanders gesehen wird | 23 | 22 |
+| Karten-Regel | 49 | **55** |
+| Karten-Regel und Gedächtnis von 4 Bildern | 51 | 51 |
+| **eingebaut** (Karten-Regel, Zweifel nach 8) | 50 | **55** |
+
+- **Verworfen:** den Griff länger merken. Eine herausgerutschte Dose fällt dann nicht mehr auf.
+- **Nicht gesichert:** 55 gegen 50 sind 8 Szenen besser, 3 schlechter, p = 0,23. Das schwache Signal allein kostet im Simulator nichts; es erklärt Lauf 2 also vermutlich nicht vollständig. Die Regel ist eingebaut, weil sie im Simulator nicht schadet und im nachgespielten Lauf 2 die Rückzieher beseitigt.
+- **Grenze:** Das Pixel-Bit kennt keine Farbe. Liegen zwei Dosen zusammen vor dem Schieber wie in Lauf 3, meldet die Regel häufiger fälschlich einen Griff (27 statt 6 % der Bilder ohne Zieldose).
+- **Offen [O]:** Der Roboter merkt nicht, dass er feststeckt. In Lauf 3 drückte er rund 1000 Schritte in die Ecke, und die Folgebefehle wiederholten nur denselben Auftrag. Ein eigener Grund „steckt fest“ nach etwa 60 Schritten ohne Weg würde der Seite außen früher helfen.
+- **Nächste Serie [O], nur auf Thomas' Go:** wie vd7, dazu `--capture-map`. Dosen, die in einer Ecke aneinanderliegen, vorher auseinanderziehen.
