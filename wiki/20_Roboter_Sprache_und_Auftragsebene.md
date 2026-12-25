@@ -704,4 +704,27 @@ Beim Ergebnis am Tor ist das kein Unterschied, es sollte nur nicht schaden. Umge
 
 - **Offen [O]:** Liegende Dosen erkennt ProveNet auf der Seite außen mit der Deckenkamera (Form statt nur Farbe), hält an und sagt Thomas Bescheid. Zum Einstellen legt Thomas je Farbe einmal eine Dose hin. Der Roboter selbst kann mit einer liegenden Dose nichts anfangen.
 - **Offen [O]:** Drehen mit einer Dose direkt an der Bande kann sie umwerfen. Bisher ein Fall.
-- **Nächste Serie [O], nur auf Thomas' Go:** wie vd9, dazu `--cable-twist`, mit dem fehlenden Lauf Blau nach B und noch einmal Rot nach B.
+- Nächste Serie: siehe vd10 unten.
+
+### Serie vd10: drei von drei, und ein verlorener Befehl (2026-12-25)
+
+Nach dem Tausch des Servos vorne links, neuer Kalibrierung und geradem Kabel. Schalter wie vd9, dazu `--cable-twist` und die Umfall-Prüfung bei Ereignissen.
+
+| Lauf | Abstand am Ende | Folgebefehle | Pose Median / p90 (cm) |
+|---|---|---|---|
+| 1, Blau nach B | 1,9 cm | 0 bis zum Tor, 1 auf dem Heimweg | 11,6 / 35,6 |
+| 2, Rot nach B | 7,9 cm | 0 | 10,0 / 13,5 |
+| 3, Grün nach A | 7,9 cm | 1 (STOP von außen, Dose an der Bande) | 8,5 / 14,2 |
+
+**Lauf 1, Heimweg: Der Roboter lief rückwärts, obwohl „rechts drehen“ befohlen war**, etwa bei Schritt 63 bis 100, von x = +0,38 bis −0,66. Ursache ist die Übertragung, nicht das Netz oder die Pose. Der PC schickt beim Wechsel zwei Befehle ohne Trennzeichen (`DS`, dann `right`). Hier kamen sie in einem Paket an, der Server kannte `DSright` nicht und verwarf beides (Protokoll des Roboters, 22:44:52). Weil der PC denselben Gang nicht noch einmal sendet, blieb es dabei. Danach stimmte die Pose nicht mehr, daher `unreachable`.
+
+- **Selten, aber nicht neu:** In 618 gespeicherten Läufen gibt es zwei weitere längere Fälle, in denen der Roboter statt zu drehen im alten Gang weiterlief (`1797356955`, `1798192552`, 10 und 13 Schritte). Dazu passt dieselbe Ursache, das Protokoll von damals ist aber nicht mehr geprüft. Im Protokoll vom 25.12. ist es 1 von 1136 Empfängen.
+- **Auch ein Stopp kann so verloren gehen** (`DSTS`).
+- **Behoben (Adeept_RaspClaws `be62695`):** Der Server zerlegt empfangene Daten in einzelne Befehle, alle Paare von Befehlen sind getestet. Clients brauchen keine Änderung. **Noch nicht auf dem Roboter [O]**, erst mit Thomas' Ja.
+
+**Gang nach dem Servotausch** (je 8 Schritte, Median Gyro): links +17,3°, rechts −18,7°, vorwärts 3,44 cm und +1,0°, Linksbogen +4,75°, Rechtsbogen −5,4°. In vd7 bis vd9 waren es beim Drehen meist 13 bis 15°. Simulator, 60 Szenen mit den neuen Werten für Drehen und Vorwärts: 58 statt 59 am Tor, ohne Hilfe 42 wie bisher. Empfindlich sind die Bögen: um 3,2° nach links verschoben (angenommen, nicht gemessen) nur noch 53 am Tor und 33 ohne Hilfe. Die gemessenen Bögen liegen im bisherigen Bereich.
+
+**Umgekippte Dosen** lassen sich aus der Form im Deckenbild nicht sicher erkennen (liegend zur Bildmitte sieht aus wie stehend, Gelb flackert). Statt eines automatischen Abbruchs schaut ProveNet bei `not_found`, `lost` und STOP auf einen gespeicherten Ausschnitt. In Lauf 3 erstmals benutzt: Grün stand.
+
+- **Offen [O]:** Fremde Dosen werden mitgeschoben (Rot in Lauf 1, Gelb in Lauf 3 bis vor Tor A).
+- **Nächste Serie [O], nur auf Thomas' Go und erst mit dem neuen Server:** 4 Läufe, Dosen frei verteilt, gleiche Schalter. Nach dem Neustart des Dienstes beginnt der Drehzähler neu, der Bezugswert fürs Kabel muss mitgezogen werden.
