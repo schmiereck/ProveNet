@@ -720,11 +720,24 @@ Nach dem Tausch des Servos vorne links, neuer Kalibrierung und geradem Kabel. Sc
 
 - **Selten, aber nicht neu:** In 618 gespeicherten Läufen gibt es zwei weitere längere Fälle, in denen der Roboter statt zu drehen im alten Gang weiterlief (`1797356955`, `1798192552`, 10 und 13 Schritte). Dazu passt dieselbe Ursache, das Protokoll von damals ist aber nicht mehr geprüft. Im Protokoll vom 25.12. ist es 1 von 1136 Empfängen.
 - **Auch ein Stopp kann so verloren gehen** (`DSTS`).
-- **Behoben (Adeept_RaspClaws `be62695`):** Der Server zerlegt empfangene Daten in einzelne Befehle, alle Paare von Befehlen sind getestet. Clients brauchen keine Änderung. **Noch nicht auf dem Roboter [O]**, erst mit Thomas' Ja.
+- **Behoben (Adeept_RaspClaws `be62695`):** Der Server zerlegt empfangene Daten in einzelne Befehle, alle Paare von Befehlen sind getestet. Clients brauchen keine Änderung. **Seit 25.12., 23:53 auf dem Roboter.** Zwei Abfragen in einem Paket werden dort beide beantwortet (ohne Bewegung geprüft). Alte Fassung in `/home/pi/backup_vor_be62695/`. Dazu meldet `/status` jetzt die ausgeführte Aktion `act` und den Gyro-Winkel `gyro` (HexaPush `111337e`), damit die Seite außen prüfen kann, ob der Roboter tut, was befohlen ist.
 
 **Gang nach dem Servotausch** (je 8 Schritte, Median Gyro): links +17,3°, rechts −18,7°, vorwärts 3,44 cm und +1,0°, Linksbogen +4,75°, Rechtsbogen −5,4°. In vd7 bis vd9 waren es beim Drehen meist 13 bis 15°. Simulator, 60 Szenen mit den neuen Werten für Drehen und Vorwärts: 58 statt 59 am Tor, ohne Hilfe 42 wie bisher. Empfindlich sind die Bögen: um 3,2° nach links verschoben (angenommen, nicht gemessen) nur noch 53 am Tor und 33 ohne Hilfe. Die gemessenen Bögen liegen im bisherigen Bereich.
 
 **Umgekippte Dosen** lassen sich aus der Form im Deckenbild nicht sicher erkennen (liegend zur Bildmitte sieht aus wie stehend, Gelb flackert). Statt eines automatischen Abbruchs schaut ProveNet bei `not_found`, `lost` und STOP auf einen gespeicherten Ausschnitt. In Lauf 3 erstmals benutzt: Grün stand.
 
 - **Offen [O]:** Fremde Dosen werden mitgeschoben (Rot in Lauf 1, Gelb in Lauf 3 bis vor Tor A).
-- **Nächste Serie [O], nur auf Thomas' Go und erst mit dem neuen Server:** 4 Läufe, Dosen frei verteilt, gleiche Schalter. Nach dem Neustart des Dienstes beginnt der Drehzähler neu, der Bezugswert fürs Kabel muss mitgezogen werden.
+- **Nächste Serie [O], nur auf Thomas' Go:** Dosen frei verteilt, gleiche Schalter.
+
+### Serie vd11: abgebrochen, beide Dosen an der Seitenbande (2026-12-25)
+
+Zwei von vier geplanten Läufen, noch mit dem alten Server, Dosen frei verteilt. Keine Dose kam ans Tor, beide standen noch.
+
+| Lauf | Ergebnis | Pose Median / p90 (cm) |
+|---|---|---|
+| 1, Gelb nach B | `GRAB` endet mit `not_found` (t156), Dose von y +0,29 bis +0,39 an die Bande geschoben | 6,6 / 12,6 |
+| 2, Rot nach A | STOP von außen (t80), Dose von y −0,20 bis −0,33 an die Bande geschoben | 4,7 / 8,3 |
+
+- **Gleiches Muster wie Grün in vd10, Lauf 3:** Der Roboter schiebt die Dose beim Greifen seitlich an die Bande und dreht dann davor hin und her, ohne sie wieder wegzubekommen. Drei der fünf Läufe vom Abend blieben so hängen. Pose und Übertragung waren hier in Ordnung.
+- Die Suchgrenze (540°) hat in Lauf 1 zum ersten Mal live gegriffen, wie vorgesehen.
+- **Offen [O], jetzt der wichtigste Punkt:** Dosen an der Seitenbande.
