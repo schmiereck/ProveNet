@@ -666,3 +666,42 @@ Wie vd7, dazu `--capture-map` und auf der Seite außen die Festfahr-Regel von Pr
 - **Alarm geändert:** Beim Tragen sind jetzt 6 statt 3 fehlende Tor-Sichtungen nötig. 87 gespeicherte Läufe mit Gyro-Pose nachgerechnet: beim Tragen war 1 von 10 Alarmen richtig, ohne Dose 6 von 7; mit der neuen Regel sind insgesamt 7 von 10 statt 7 von 17 richtig. Lange Strecken mit falscher Pose bemerkt der Alarm weiterhin selten (2 von 13).
 - Simulator, 60 Szenen (Seeds 11, 17) mit Hilfe auf Nachfrage: 27 statt 39 Folgebefehle, 58 statt 57 am Tor, 41 statt 35 davon ganz ohne Hilfe.
 - **Nächste Serie [O], nur auf Thomas' Go:** gleiche Schalter, 6 Läufe, Dosen frei verteilt, auch nah an der Bande. Hauptmaß: am Tor ohne Hilfe.
+
+### Serie vd9: vier von fünf, und eine umgekippte Dose (2026-12-25)
+
+Schalter wie vd8, HexaPush `8d12617`, Dosen frei verteilt. Vor Lauf 5 neu verteilt; Blau nach B wurde nicht gefahren, weil das Zurückstellen scheiterte.
+
+| Lauf | Lücke | Folgebefehle | Ort cm, Median / p90 | Kopf meldet den Griff | nur die Karten-Regel |
+|---|---|---|---|---|---|
+| 1, Rot nach A | 4,0 cm | 0 | 4,1 / 7,2 | 83 % | 3 Bilder |
+| 2, Grün nach B | 1,1 cm | 1 (STOP, er schob am Tor weiter) | 3,1 / 13,7 | 54 % | 10 |
+| 3, Blau nach A | 5,0 cm | 0 | 7,6 / 17,2 | 83 % | 2 |
+| 4, Gelb nach A | 1,2 cm | 0 | 5,6 / 9,6 | 26 % | 5 |
+| 5, Rot nach B | **29,5 cm** | 4 | 4,8 / 19,8 | 32 % | 9 |
+
+**Lauf 5: Die rote Dose ist umgekippt**, etwa bei Schritt 40, als der Roboter sie an der Bande drehte. Sie lag rund 800 der 847 Schritte auf der Seite (gespeicherte Roboterbilder). Der Lauf sagt deshalb nichts über das Schieben stehender Dosen.
+
+- **Der Encoder kennt keine liegenden Dosen.** Im letzten `GRAB` lag Rot fünfmal gut sichtbar 40 bis 60 cm vor dem Roboter, gemeldet wurde „sichtbar“ mit 0,0 bis 0,4. Er drehte sich in diesem einen Befehl um 1940° nach links; insgesamt kamen 3080° zusammen, und das Kabel verdrillte sich.
+- **Das falsche `held` kam nicht von `--capture-map`.** Vor den beiden STOPs (t79, t217) hielt die Regel in je 60 Schritten nur bei t38, t40 und t211, die Dose war dabei wirklich 5, 1 und 11 cm vom Schieber entfernt. `held` blieb stehen, weil die geschätzte Lage der liegenden Dose oft im Schieber lag (1 bis 8 statt 10 bis 18 cm).
+- **Die Pose sprang um 74° und 110°**, obwohl der Gyro im ganzen Lauf auf etwa 6° stimmte. Nach 8 unpassenden Tor-Sichtungen machte das Filter auch die Richtung um 30° unsicher und übernahm dann eine falsche.
+
+**Geändert (HexaPush `2e86c26`):**
+- **Zweifel an der Richtung 15 statt 30°.** Lauf 5 nachgerechnet: Richtung p90 8 statt 17°, grob verirrt 3,7 statt 8,7 % der Schritte; alle anderen Läufe unverändert oder minimal besser. Preis: Eine wirklich falsche Richtung (115°) wird aus beiden Toren erst nach 17 statt 8 Bildern gefunden.
+- **Suche mit Ende.** 540° in eine Richtung, ohne die Zieldose zu sehen: `GRAB` endet mit `not_found`, `TRANSPORT` mit `lost`. In den Läufen, die am Tor endeten, waren es höchstens rund 340°.
+- **Kabel entdrillen** (Idee von Thomas): `live_fsm.py --cable-twist GRAD` (Verdrillung zu Laufbeginn, links positiv; Simulator-Spieler `_unwind`; Standard aus). Ab 90° Verdrillung dreht der Roboter beim Suchen und bei Drehungen ab 135° auf dem Heimweg andersherum. Solange die Zieldose auf der Karte steht, entscheidet das Netz allein. `/status` meldet `twist`, die Aufzeichnung `cmd_twist` und `cmd_unwinds`.
+
+Simulator, 60 Szenen (Seeds 11, 17) mit Hilfe auf Nachfrage, alles drei zusammen:
+
+| | bisher | neu |
+|---|---|---|
+| am Tor | 58 | 59 |
+| am Tor ganz ohne Hilfe | 41 | 42 |
+| am Tor und gut zu Hause | 37 | 36 |
+| Verdrillung am Ende, Median / p90 | 349 / 1063° | **8 / 357°** |
+| Schritte im Mittel | 160 | 155 |
+
+Beim Ergebnis am Tor ist das kein Unterschied, es sollte nur nicht schaden. Umgekippte Dosen kommen im Simulator nicht vor.
+
+- **Offen [O]:** Liegende Dosen erkennt ProveNet auf der Seite außen mit der Deckenkamera (Form statt nur Farbe), hält an und sagt Thomas Bescheid. Zum Einstellen legt Thomas je Farbe einmal eine Dose hin. Der Roboter selbst kann mit einer liegenden Dose nichts anfangen.
+- **Offen [O]:** Drehen mit einer Dose direkt an der Bande kann sie umwerfen. Bisher ein Fall.
+- **Nächste Serie [O], nur auf Thomas' Go:** wie vd9, dazu `--cable-twist`, mit dem fehlenden Lauf Blau nach B und noch einmal Rot nach B.
