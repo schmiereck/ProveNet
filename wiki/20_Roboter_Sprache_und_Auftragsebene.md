@@ -649,3 +649,20 @@ Simulator, 60 Szenen (Seeds 11, 17), b1 und Seitenprüfung an, ohne Hilfe; „sc
 - **Grenze:** Das Pixel-Bit kennt keine Farbe. Liegen zwei Dosen zusammen vor dem Schieber wie in Lauf 3, meldet die Regel häufiger fälschlich einen Griff (27 statt 6 % der Bilder ohne Zieldose).
 - **Offen [O]:** Der Roboter merkt nicht, dass er feststeckt. In Lauf 3 drückte er rund 1000 Schritte in die Ecke, und die Folgebefehle wiederholten nur denselben Auftrag. Ein eigener Grund „steckt fest“ nach etwa 60 Schritten ohne Weg würde der Seite außen früher helfen.
 - **Nächste Serie [O], nur auf Thomas' Go:** wie vd7, dazu `--capture-map`. Dosen, die in einer Ecke aneinanderliegen, vorher auseinanderziehen.
+
+### Serie vd8: vier von vier am Tor (2026-12-25)
+
+Wie vd7, dazu `--capture-map` und auf der Seite außen die Festfahr-Regel von ProveNet (60 Schritte im Umkreis von 8 cm → anhalten, loslassen, zur Mitte, neu greifen). Dosen frei verteilt, keine in einer Ecke.
+
+| Lauf | Lücke | Folgebefehle | Ort cm, Median / p90 | Kopf meldet den Griff | nur die Karten-Regel |
+|---|---|---|---|---|---|
+| 1, Gelb nach A | 2,4 cm | 1 (Alarm) | 4,3 / 14,8 | 11 % | 34 Bilder |
+| 2, Rot nach B | 8,7 cm | 0 | 5,1 / 14,6 | 90 % | 1 |
+| 3, Grün nach A | 4,1 cm | 0 | 7,5 / 14,4 | 68 % | 8 |
+| 4, Blau nach B | 7,3 cm | 1 (Alarm) | 4,7 / 10,1 | 88 % | 4 |
+
+- Festfahr-Regel und Seitenprüfung kamen nicht zum Einsatz. Vier Läufe ohne Dosen in Ecken sind kein Beweis, dass die Fälle aus vd7 gelöst sind.
+- **Beide Alarme waren unnötig** (19 cm / 5° und 7 cm / 5° daneben; gedacht ist er ab 20 cm / 25°), beide beim Tragen, wo die Dose oft das Tor verdeckt.
+- **Alarm geändert:** Beim Tragen sind jetzt 6 statt 3 fehlende Tor-Sichtungen nötig. 87 gespeicherte Läufe mit Gyro-Pose nachgerechnet: beim Tragen war 1 von 10 Alarmen richtig, ohne Dose 6 von 7; mit der neuen Regel sind insgesamt 7 von 10 statt 7 von 17 richtig. Lange Strecken mit falscher Pose bemerkt der Alarm weiterhin selten (2 von 13).
+- Simulator, 60 Szenen (Seeds 11, 17) mit Hilfe auf Nachfrage: 27 statt 39 Folgebefehle, 58 statt 57 am Tor, 41 statt 35 davon ganz ohne Hilfe.
+- **Nächste Serie [O], nur auf Thomas' Go:** gleiche Schalter, 6 Läufe, Dosen frei verteilt, auch nah an der Bande. Hauptmaß: am Tor ohne Hilfe.
