@@ -782,4 +782,53 @@ Nur `--can-bearing` an der Bande: 34 ohne Hilfe (p 0,13), der größere Teil kom
 
 - **Gegenprobe ohne klares Ergebnis:** Im Zustands-Simulator mit den aufgezeichneten Live-Fehlern ist die Dose nach 60 Schritten in 80 % der Fälle weg, mit den Fehlern der neuen Eingaben in 74 % (80 Starts). Er zeigt also keinen Gewinn. Er bildet das Hängenbleiben auch nicht so stark nach wie live (59 %), es fehlt dort vermutlich noch etwas. Ob die Schalter live helfen, kann nur eine Serie zeigen.
 - **Verworfen:** feste Regeln beim Hängenbleiben. Drei Schritte zurück ist schlechter (62 statt 80 % nach 60 Schritten), zielen und vorwärts bringt nichts (81 %).
-- **Offen [O]:** Live-Serie mit beiden Schaltern, nur auf Thomas' Go. Bleiben Dosen dann noch hängen, ist ein Nachtraining mit Bandenszenen und echten Eingabefehlern der nächste Vorschlag.
+- **Live-Serie mit beiden Schaltern:** siehe vd12 unten. Bleiben Dosen weiter hängen, ist ein Nachtraining mit Bandenszenen und echten Eingabefehlern der nächste Vorschlag.
+
+### Serie vd12: vier von vier, und ein falsches Wand-Signal hält den Roboter fest (2026-12-26)
+
+Mit `--can-bearing` und `--wall-map` (HexaPush `334b24d`), sonst wie vd11.
+
+| Lauf | Abstand am Ende | Folgebefehle | Schritte | Pose Median / p90 (cm) |
+|---|---|---|---|---|
+| 1, Gelb nach B | 2,4 cm | 3 | 512 | 8,5 / 22,1 |
+| 2, Rot nach A | 8,8 cm | 0 | 96 | 5,3 / 14,3 |
+| 3, Grün nach B (stand schon nah) | 3,8 cm | 0 | 66 | 6,0 / 8,2 |
+| 4, Blau nach A | 0,6 cm | 0 | 117 | 4,6 / 10,1 |
+
+**Lauf 1:** Gelb wurde wieder an die Bande geschoben, erst der dritte Anlauf hat die Dose geholt. Von Schritt 290 bis 391 kam der Roboter gar nicht voran:
+- Er drehte 83-mal vor der Bande und rutschte dabei langsam rückwärts, von y +0,10 bis −0,04. Das Bewegungsmodell kennt beim Drehen keinen Weg, und ohne Tor im Bild fehlt jede Korrektur. Die eigene Pose blieb bei y +0,24, am Ende 28 cm daneben.
+- **`--wall-map` meldete deshalb in 76 von 101 Schritten fälschlich „Wand nah“** und sperrte vorwärts. Das Bild meldete in dieser Zeit nichts. Ohne den Schalter wäre dort also nichts gesperrt gewesen. Geholfen hat erst die Pose von außen.
+
+### Serie vd13 und die Pose an der Bande (2026-12-26)
+
+Ohne `--wall-map`, mit `--can-bearing` (HexaPush `334b24d`), jede Dose zum fernen Tor. Danach Schluss für diesen Tag.
+
+| Lauf | Ergebnis | Schritte | Pose Median / p90 (cm) |
+|---|---|---|---|
+| 1, Rot nach B | am Tor, 8,8 cm | 146 | 7,4 / 12,5 |
+| b1, Grün nach A | am Tor, 10,0 cm | 107 | 3,5 / 8,0 |
+| b2, Blau nach B | am Tor, 8,4 cm | 97 | 8,9 / 16,4 |
+| b3, Gelb nach A | Stillstand (t165) an der kurzen Bande neben Tor A, beendet | 169 | 8,6 / 20,7 |
+
+Die drei Erfolge brauchten keinen Folgebefehl. Dabei wurden wieder fremde Dosen mitgeschoben (Grün in den Eingang von B, Rot an die Stirnbande).
+
+**Zwei verschiedene Ursachen für die falsche Pose vor einer Bande:**
+1. **Wegrutschen beim Drehen (vd12 Lauf 1):** Vor einer Bande schiebt sich der Roboter bei jedem Dreh-Schritt im Mittel 3,3 mm zurück (1080 Abschnitte aus 88 Live-Läufen), frei auf dem Tisch 1 mm. Die Pose rechnete mit 0.
+2. **Schräg gegen die kurze Bande drücken (vd13 b3):** Der Roboter stand fest, die Pose wanderte an der Bande entlang, von y −0,13 bis +0,01 statt −0,19.
+
+**Abhilfe für 1: `--rail-pose`** (braucht `--can-bearing`, Standard aus, HexaPush `5e586b8`):
+- Drehen vor einer Bande (näher als 26 cm) schiebt die Pose um 3,3 mm je Schritt zurück.
+- Eine Dose kann nicht hinter der Bande stehen. Liegt eine gesehene Dose laut Karte mehr als 5 cm dahinter, wird die Position um den Rest korrigiert, die Blickrichtung bleibt beim Gyro.
+
+| gespeicherte Läufe nachgerechnet | ohne | mit |
+|---|---|---|
+| Pose p90, alle 27 Läufe | 14,4 cm | 13,7 cm |
+| Pose p90, vd12 Lauf 1 | 22,2 cm | 8,0 cm |
+| „Wand nah“ falsch gemeldet | 9,3 % | 3,2 % |
+| „Wand nah“ richtig erkannt | 83 % | 78 % |
+| **nur vd13** (nicht zum Einstellen der 5 cm benutzt): Pose p90 | 16,0 cm | 15,9 cm |
+
+- **Ehrlich eingeordnet:** Der große Gewinn kommt aus dem Lauf, der die Regel veranlasst hat. In vd13 hilft sie nicht, denn dort war es Ursache 2. In einem Lauf (`1798186132`) wird die Blickrichtung schlechter (p90 6 auf 12°), die Position besser (14,1 auf 8,8 cm).
+- **Für 2 gibt es noch keine gute Lösung.** An der kurzen Bande kommt der Roboter seitlich nur auf etwa 15 % des angenommenen Wegs, die Pose rechnet mit 50 %. Den gemessenen Wert einzusetzen hilft vd13 b3 (20 auf 13 cm), macht aber `1798186132` schlechter (9 auf 13 cm) und bringt insgesamt nichts. Nicht übernommen.
+- **Simulator mit Kamerabildern (108 Szenen), beide anderen Schalter an, ohne gegen mit `--rail-pose`:** kein Schaden nachweisbar. Am Tor 100 gegen 105, ohne Hilfe 75 gegen 73 (Dose an der Bande 39 gegen 34 von 48, p 0,27; normale Aufstellungen 36 gegen 39 von 60). Das Wegrutschen beim Drehen kennt der Simulator nicht, den Gewinn live kann er also nicht zeigen.
+- **Offen [O]:** Dosen werden beim Greifen weiter an die Bande geschoben. Nächste Serie mit `--can-bearing --wall-map --rail-pose` nur auf Thomas' Go.
