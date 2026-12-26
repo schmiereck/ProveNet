@@ -1,8 +1,8 @@
 # Architektur-Notiz 20 — Roboter-Sprache & Auftragsebene
 
-**Stand: 2026-12-23. Status: Stufe 1 bis 3 umgesetzt** (`HexaPush/robot/language/`, `robot/planner/command_stack.py`; in der Simulation angebunden, am Roboter noch nicht), **Rest geplant.** Beschreibt, wie die Planner-Schicht von HexaPush von der Einzelaufgabe „schiebe Dosen zu den Toren“ zu allgemeinen Befehlen nach dem [Sprachkonzept](roboter_sprache_konzept.md) kommt.
+**Stand: 2026-12-26. Status: Stufe 1 bis 3 umgesetzt** (`HexaPush/robot/language/`, `robot/planner/command_stack.py`; am Roboter erprobt `vd1`–`vd13`), **Architektur-Leitplanken & Fahrplan festgezogen (Abschnitt 10), Stufe 4 als nächster großer Trainings-Meilenstein nach `res_v1`.** Beschreibt, wie die Planner-Schicht von HexaPush von der Einzelaufgabe „schiebe Dosen zu den Toren“ zu allgemeinen Befehlen nach dem [Sprachkonzept](roboter_sprache_konzept.md) kommt.
 
-> **Startzeichen:** Thomas hat die Umstellung am 2026-12-23 freigegeben. Solange die Architektin (antigravity) pausiert, übernimmt HighLevel vorläufig ihre Rolle. Live-Läufe brauchen weiterhin jedes Mal sein eigenes Go.
+> **Architekten- & Review-Rolle [E, 2026-12-26]:** Thomas hat die Rolle der **Architektin und Reviewerin** ab 2026-12-26 wieder bei **antigravity** in den Vordergrund gestellt (Dank an HighLevel für die sehr saubere Zwischenführung in Stufen 1–3 und `vd1`–`vd13`). Sie überwacht die Einhaltung der Leitplanken aus Abschnitt 10 und gibt das Review vor neuen Verträgen, Schaltern und Stufenübergängen. Live-Läufe brauchen weiterhin jedes Mal Thomas' eigenes Go.
 
 Kennzeichen wie im Sprachkonzept: **[E]** von Thomas entschieden, **[V]** Vorschlag, **[O]** offen.
 
@@ -862,3 +862,42 @@ Der Simulator lässt den Roboter schon ab etwa 17,5 cm nicht mehr näher heran, 
 - **Eher günstig gerechnet:** Der Simulator rutscht mit genau den 3,3 mm zurück, die `--rail-pose` annimmt. Live schwankt das.
 
 **Folge:** `--can-bearing` und `--wall-map` nur zusammen mit `--rail-pose` benutzen. Den Vergleich 48, 64 und 128 Pixel hat NetResearch auf Thomas' Wunsch als `res_v1` gestartet (dort im LOGBUCH).
+
+---
+
+## 10. Architektur-Review, Leitplanken & verbindlicher Fahrplan (2026-12-26) [E]
+
+Architektur-Review am 2026-12-26 auf Basis von `vd1`–`vd13`, `command_stack.py`, `command_link.py`, `gyro_pose.py` und `res_v1`; von Thomas am 2026-12-26 freigegeben **[E]**.
+
+**Befund:** Die Grundarchitektur (Sprachvertrag `order_v1` + autonome Skills + 50-Hz-Gyro + `arrival.py` + `rail_live`) stimmt. Drei schleichende Drifts werden ab sofort aktiv eingefangen:
+1. **Deckenkamera-Babysitting („zu viel Außen-Gehirn“):** Externe Überwachung (`pose`-Nachschub, 8-cm-Festfahr-Watchdog, Tor-Stopps, `/crop`-Prüfung) verdeckt Lücken der Roboter-Autonomie und passt nicht zum Ziel „kleines LLM mit wenig Ressourcen, ohne Dauer-Deckenkamera“.
+2. **Gyro als Kamera-Ersatz:** Bisher misst keine Komponente visuelle Eigenbewegung (`frame[t-1] → frame[t]`). Der Gyro ist ein wertvoller Fusions-Sensor, darf aber die Orientierung durch die Kamera nicht ersetzen.
+3. **Schalter-Wildwuchs statt Stufe 4:** ~13 „Standard-aus“-Schalter in 3 Tagen erhöhen Wechselwirkungen (`--wall-map` ohne `--rail-pose` in `vd12`), während das eigentliche RL-Netz (`ppo_e6_s0`) seit 2026-12-22 eingefroren ist (nur Tore, kein `avoid`, kein `rail_live`).
+
+### 10.1 Rollenverteilung [E]
+
+| Rolle | Verantwortung |
+|---|---|
+| **Architektin & Reviewerin (antigravity)** | Hütet die fünf Leitplanken, gibt vor neuen Verträgen (`obs_v2`, VO/Gyro-Fusion), neuen Schaltern und Stufenübergängen das Architektur-Review. |
+| **HighLevel** | Umsetzung auf Sprach-, Ausführer- und Stack-Ebene (`robot/language/`, `CommandStack`, Konsolidierung, interner `stuck`-Melder). Neue Schalter/Verträge laufen vorher kurz über das Architektur-Review. |
+| **NetResearch** | Wahrnehmung, Trainings & wissenschaftliche Abnahmen (`res_v1`, visuelle Eigenbewegung, `obs_v2`-RL) mit Forecast-/LOGBUCH-Disziplin. |
+| **ProveNet** | Hardware, Live-Tests & Deckenkamera-Messung (Oracle). Live-Serien weiter nur auf Thomas' Go; Auswertungen trennen „ohne Hilfe“ und „mit Hilfe“ strikt. |
+
+### 10.2 Fünf verbindliche Architektur-Leitplanken [E]
+
+1. **Kamera zuerst, Gyro als Fusion (kein Ersatz):** Visuelle Eigenbewegung (`Δyaw` + Stillstand aus `frame[t-1] → frame[t]` über raum-unabhängigen Bildversatz / optischen Fluss an Hintergrund, Banden und Dosen — kein Hintergrund-Auswendiglernen) wird eine explizite Komponente. Jede Orientierungs-Abnahme wird **mit und ohne Gyro** gemessen.
+2. **Kein Decken-Babysitting (Balance LLM vs. Roboter):** Das LLM plant Aufgaben und sendet nur große Sprachbefehle (`GRAB`, `TRANSPORT`, `RELEASE`, `GO`, `FACE`, `ORIENT`). Festfahren, Stillstand und Selbst-Orientierung liegen **im Roboter**. Haupt-Abnahmemaß ist immer **„am Tor ohne Hilfe / ohne Decken-`pose`“**; die Deckenkamera bleibt Messgerät, nicht Dauer-GPS.
+3. **Schalter-Stopp & Konsolidierung:** Keine neuen dauerhaften „Standard-aus“-Schalter ohne Architektur-Review. Experiment-Schalter werden zeitnah entweder ins eine Standard-Profil übernommen oder wieder entfernt.
+4. **Stufe 4 (`obs_v2`) vor neuen Skript-Pflastern:** Fremddosen-Ausweichen, `avoid`, Banden-Befreiung (`rail_live`) und beliebige Zielpunkte (Ecken, neben Dosen) werden im **RL-Skill gelernt**, nicht als neue Sonderregeln in `CommandStack` nachgebaut.
+5. **Echter Klein-LLM-Test:** Die Sprachschnittstelle wird früh mit einem **echten kleinen LLM** (nicht nur Claude) gegen `robot/language` geprüft, bevor Stufe 5/6 zementiert wird.
+
+### 10.3 Verbindlicher Fahrplan (Schritte 0–5) [E]
+
+| Schritt | Inhalt | Fertig, wenn | Zuständig |
+|---|---|---|---|
+| **0. Festzurren** ✅ | Rollen, 5 Leitplanken & Fahrplan in `wiki/20` + `HexaPush/STAND.md` verankern und per ACC mit allen Peers abstimmen | Alle Peers bestätigt | Architektin |
+| **1. `res_v1` (läuft)** | Auflösungs-Studie (`48` / `64` / `128` + Kontrollen auf 8.170 Live-Rohbildern) abschließen und schlankstes hinreichendes Format wählen | Format-Entscheidung im LOGBUCH + Review | NetResearch, Architektin |
+| **2. Visuelle Eigenbewegung (`VO`)** | Raum-unabhängige visuelle Drehung (`Δyaw`) + Stillstand aus `frame[t-1] → frame[t]` auf Live-Rohbildern + Sim prüfen und als **Kamera-VO + Gyro-Fusion** einbauen | Orientierungs-Abnahme **ohne und mit Gyro** liegt vor | NetResearch, Architektin, HighLevel |
+| **3. Konsolidierung & Autonomie** | Bewährte Schalter auf **ein** Standard-Profil eindampfen, überholte entfernen; internen `stuck`-Melder in `CommandStack` einbauen (Decken-Watchdog abbauen) | Ein klares Standard-Profil, alle Tests grün, kein Decken-Watchdog im Normalbetrieb | HighLevel, Architektin (Review) |
+| **4. Stufe 4 (`obs_v2`-RL)** | Vertrag `obs_v2` (beliebige Zielpunkte inkl. Ecken/Banden, `avoid`, Toleranz) festziehen und auf `sim_s1_v7 --rail-live` mit dem stabilen `VO/Gyro`-Rauschen trainieren | Abnahme auf neuen Zielen, signifikant weniger Fremddosen-Schaden, Banden-Befreiung gelernt | Architektin (Vertrag), NetResearch (Training) |
+| **5. Klein-LLM-Test & Live ohne Hilfe** | Erst Trockentest (10 Aufgaben + 5 Fehlerfälle) mit einem echten kleinen LLM gegen `robot/language`, dann Live-Abnahme über `/command` + `/status` ohne Decken-`pose` | Kleines LLM steuert sicher; selbständige Live-Quote ohne Decken-Hilfe gemessen | HighLevel, ProveNet, Architektin (Review) |
