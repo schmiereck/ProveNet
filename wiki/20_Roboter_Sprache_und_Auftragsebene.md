@@ -833,3 +833,32 @@ Die drei Erfolge brauchten keinen Folgebefehl. Dabei wurden wieder fremde Dosen 
 - **Stillstand aus dem Bild, gemessen, nicht eingebaut:** Verglichen werden die mittleren 16 Zeilen der Fovea über drei Vorwärts- oder Bogenschritte bei ruhigem Kopf. In 25 älteren Läufen trennt das Stehen und Laufen mit 0,93 (1 = perfekt), in vd12 und vd13 mit 0,87. Unter der Schwelle 14 werden dort 65 % der Stillstände erkannt, bei 7 % falschen Treffern. Hält man die Pose nur dann an, wenn laut Karte auch eine Bande voraus ist (unter 26 cm), sinkt p90 in vd13 b3 von rund 20 auf 14 cm, und kein Lauf wird im p90 merklich schlechter. Über alle 27 Läufe ist der Gewinn klein (13,8 auf 13,4 cm). Nicht eingebaut, weil er bisher nur an einem Lauf hängt und 14 cm Fehler bleiben. Erst wenn der Hänger in der nächsten Serie wiederkommt, lohnt es sich.
 - **Simulator mit Kamerabildern (108 Szenen), beide anderen Schalter an, ohne gegen mit `--rail-pose`:** kein Schaden nachweisbar. Am Tor 100 gegen 105, ohne Hilfe 75 gegen 73 (Dose an der Bande 39 gegen 34 von 48, p 0,27; normale Aufstellungen 36 gegen 39 von 60). Das Wegrutschen beim Drehen kennt der Simulator nicht, den Gewinn live kann er also nicht zeigen.
 - **Offen [O]:** Dosen werden beim Greifen weiter an die Bande geschoben. Nächste Serie mit `--can-bearing --wall-map --rail-pose` nur auf Thomas' Go.
+
+### Die Bande im Simulator wie live, und `--rail-pose` darin geprüft (2026-12-26)
+
+Frage von Thomas: Lässt sich das nicht auch in der Simulation prüfen? Dafür musste der Simulator an der Bande erst realistischer werden: `rail_live` in `sim/hexapush_sim.py`, im Prüfstand `--rail-live` (HexaPush `9b718c4`, Standard aus).
+
+| Verhalten an der Bande | live | Simulator bisher | mit `--rail-live` |
+|---|---|---|---|
+| Drehen davor, Weg zurück je Schritt | 3,3 mm | 1,2 mm | 3,0 bis 3,3 mm |
+| Weg entlang der Bande, 14 bis 17 cm davor (kurze / Seitenbande), Anteil des befohlenen | 0,37 / 0,58 | 0,57 / 0,68 | 0,25 bis 0,36 / 0,41 |
+
+Der Simulator lässt den Roboter schon ab etwa 17,5 cm nicht mehr näher heran, live steht er oft bei 10 bis 14 cm.
+
+**108 Szenen mit Kamerabildern** (48 mit der Zieldose an der Bande, 60 normale), alle mit `--rail-live`:
+
+| Dose am Tor | alter Stand | `--can-bearing --wall-map` | dazu `--rail-pose` |
+|---|---|---|---|
+| ohne Hilfe, Dose an der Bande | 28 | 26 | **36** |
+| ohne Hilfe, normal | 40 | 37 | 40 |
+| ohne Hilfe, zusammen | 68 | 63 | **76** |
+| mit Hilfe, zusammen | 100 | 101 | 105 |
+| Eingriffe von außen | 62 | 62 | 45 |
+| Pose, p90 der Läufe an der Bande | 8,7 cm | 11,5 cm | 7,8 cm |
+
+- **`--rail-pose` gehört dazu:** gegen die beiden anderen Schalter allein p = 0,015 (19 Szenen besser, 6 schlechter).
+- **Die beiden Schalter allein bringen hier nichts mehr.** Ihr Gewinn vom Vormittag (26 auf 39 an der Bande) kam aus einem Simulator ohne das Zurückrutschen. Mit ihm wird die Pose schlechter, wie live in vd12 Lauf 1.
+- **Alle drei gegen den alten Stand: noch nicht gesichert** (68 auf 76, p = 0,27).
+- **Eher günstig gerechnet:** Der Simulator rutscht mit genau den 3,3 mm zurück, die `--rail-pose` annimmt. Live schwankt das.
+
+**Folge:** `--can-bearing` und `--wall-map` nur zusammen mit `--rail-pose` benutzen. Den Vergleich 48, 64 und 128 Pixel hat NetResearch auf Thomas' Wunsch als `res_v1` gestartet (dort im LOGBUCH).
