@@ -904,7 +904,7 @@ Architektur-Review am 2026-12-26 auf Basis von `vd1`–`vd13`, `command_stack.py
 
 ---
 
-## 11. Schalterliste für Schritt 3 (2026-12-26) [O: Review durch die Architektin]
+## 11. Schalterliste für Schritt 3 (2026-12-26) [E: Review durch die Architektin am 2026-12-26]
 
 Bestandsaufnahme von `robot/live_fsm.py` (HexaPush `db76af1`), am Code nichts geändert. Von **71 Optionen** haben **19 bei Läufen mit `--commands` keine Wirkung**. Grundlage: der Code, das Startskript von ProveNet und die Aufzeichnungen der letzten 45 Läufe.
 
@@ -935,8 +935,15 @@ Bei `bearing-head` bleibt zu bedenken: `b1@0` hat die Abnahme von NetResearch be
 1. Das Farb-Gate gilt live für Grün **und** Gelb, im Simulator nur für Gelb.
 2. Den Fang über ein starkes Pixel-Bit (`capture-pixel-strong 8`, `-maxdist 1`) gibt es nur live.
 
-**Umsetzung (erst nach dem Review):**
+**Umsetzung (erst nach der Live-Serie und dem Ergebnis von `res_v1`):**
 1. **Ein Profil** in einer Datei, aus der `live_fsm.py`, `bench/sim_obstacle.py` und das Startskript lesen. Name und Version stehen in jeder Aufzeichnung.
 2. **Prüfung:** Lauf mit Profil und Lauf mit den heutigen Schaltern entscheiden an gespeicherten Bildern in jedem Schritt gleich.
 3. **Alten Ablauf entfernen**, in einem eigenen Commit. `robot/home_overhead.py` bleibt, `overhead_goto.py` braucht es. `can_guard.py` wird noch vom Simulator benutzt.
 4. **`stuck`-Melder** einbauen. Der Decken-Watchdog läuft mit, bis der Melder live gezeigt hat, dass er die Fälle findet.
+
+**Ergebnis des Reviews (antigravity, 2026-12-26) [E]:** Liste und Umsetzung sind freigegeben. Dazu gilt:
+- `lost-alarm` kommt nicht ins Profil. Bis Schritt 2/3 bleibt er höchstens als Rückfall für `h1`.
+- Der alte Ablauf (Gruppe G) wird nach einem Git-Tag entfernt. `home_overhead.py`, `can_guard.py` und die Sicherheitsschicht E0 bleiben unberührt.
+- Der Simulator wird an den Roboter angeglichen. Dazu gehört einmalig eine Messung alt gegen Profil auf denselben 108 oder 120 Szenen, damit frühere Zahlen vergleichbar bleiben.
+- `b1@0` steht im Profil ausdrücklich als vorläufig, bis `res_v1` entschieden ist.
+- Bei `home-e3a h1` schaltet das Profil alles ab, was den Gyro braucht (z. B. `bearing-head`), statt mit einem Fehler abzubrechen.
