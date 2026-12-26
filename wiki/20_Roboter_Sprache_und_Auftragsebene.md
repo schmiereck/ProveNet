@@ -901,3 +901,42 @@ Architektur-Review am 2026-12-26 auf Basis von `vd1`–`vd13`, `command_stack.py
 | **3. Konsolidierung & Autonomie** | Bewährte Schalter auf **ein** Standard-Profil eindampfen, überholte entfernen; internen `stuck`-Melder in `CommandStack` einbauen (Decken-Watchdog abbauen) | Ein klares Standard-Profil, alle Tests grün, kein Decken-Watchdog im Normalbetrieb | HighLevel, Architektin (Review) |
 | **4. Stufe 4 (`obs_v2`-RL)** | Vertrag `obs_v2` (beliebige Zielpunkte inkl. Ecken/Banden, `avoid`, Toleranz) festziehen und auf `sim_s1_v7 --rail-live` mit dem stabilen `VO/Gyro`-Rauschen trainieren | Abnahme auf neuen Zielen, signifikant weniger Fremddosen-Schaden, Banden-Befreiung gelernt | Architektin (Vertrag), NetResearch (Training) |
 | **5. Klein-LLM-Test & Live ohne Hilfe** | Erst Trockentest (10 Aufgaben + 5 Fehlerfälle) mit einem echten kleinen LLM gegen `robot/language`, dann Live-Abnahme über `/command` + `/status` ohne Decken-`pose` | Kleines LLM steuert sicher; selbständige Live-Quote ohne Decken-Hilfe gemessen | HighLevel, ProveNet, Architektin (Review) |
+
+---
+
+## 11. Schalterliste für Schritt 3 (2026-12-26) [O: Review durch die Architektin]
+
+Bestandsaufnahme von `robot/live_fsm.py` (HexaPush `db76af1`), am Code nichts geändert. Von **71 Optionen** haben **19 bei Läufen mit `--commands` keine Wirkung**. Grundlage: der Code, das Startskript von ProveNet und die Aufzeichnungen der letzten 45 Läufe.
+
+| Gruppe | Anzahl | Optionen | Vorschlag |
+|---|---|---|---|
+| **A. In allen Serien gleich** | 22 | `full-stack`, `commands`, `rl-weights`, `encoder`, `cip-encoder`, `range-head`, `home-e3a`, `stack-look-head`, `stack-fix-pan`, `target-memory`, `pixel-target-color`, `release-steps`, `capture-learned`, `-learned-thr`, `-pixel-gate`, `-pixel-gate-colors`, `-head-needs-pixel`, `-head-votes`, `-pixel-strong`, `-pixel-strong-maxdist`, `-window`, `-votes` | **ins Profil** mit den heutigen Werten |
+| **B. Belegt, in den letzten Serien an** | 3 | `bearing-head b1@0`, `side-steps 12`, `capture-map` | **ins Profil** (Belege unten) |
+| **C. Banden-Schalter** | 3 | `can-bearing`, `wall-map`, `rail-pose` | **nach der Live-Serie entscheiden**, nur alle drei zusammen |
+| **D. Eigener Alarm** | 1 | `lost-alarm` | **nicht ins Profil**, durch `stuck`-Melder und VO ersetzen (unten) |
+| **E. Vergleich ohne Gyro** | 2 | `home-e3a-weights`, `home-e3a-yaw-var-scale` (nur für `home-e3a h1`) | bis Schritt 2 **behalten**: `h1` ist heute der einzige Vergleich ohne Gyro (Leitplanke 1). `pf` und `b1` als Posequelle entfernen |
+| **F. Angaben je Lauf und Technik** | 21 | `task`, `command`, `command-port`, `command-wait`, `steps`, `home-steps`, `cable-twist`, `overhead`, `raw-dir`, `out-dir`, `gyro-log`, `gyro-still`, `dry-run`, `host`, `port`, `start-server`, `no-gui`, `dt`, `hold`, `head-dt`, `settle` | **bleiben**. `raw-dir` im Profil an |
+| **G. Nur alter Ablauf** | 19 | `fsm-npz`, `home-npz`, `home-only`, `home-stack`, `home-check`, `home-overhead`, `home-without-capture`, `goal-guard`, `can-guard`, `expert`, `expert-cans`, `gru`, `mirror`, `nudge-steps`, `-colors`, `-wall-m`, `capture-creep`, `capture-done`, `no-timeout-capture` | **entfernen**, samt altem Ablauf. Vorher ein Git-Tag |
+
+**Belege zu B und C** (Simulator mit Kamerabildern, am Tor ohne Hilfe):
+
+| Schalter | Wirkung | gesichert? |
+|---|---|---|
+| `bearing-head` + `side-steps` | 79 → 97 von 120 | ja, p = 0,004 |
+| `side-steps` allein, mit b1 | 92 → 97 von 120 | nein, p = 0,13; live in 2 von 25 Läufen eingegriffen |
+| `capture-map` | 50 → 55 von 60 bei schwachem Signal | nein, p = 0,23; schadet im Simulator nicht, live oft gebraucht (bis 34 Schritte je Lauf) |
+| `can-bearing` + `wall-map` + `rail-pose` | 68 → 76 von 108 | nein, p = 0,27; `rail-pose` gegen die beiden anderen allein p = 0,015 |
+
+Bei `bearing-head` bleibt zu bedenken: `b1@0` hat die Abnahme von NetResearch bei starkem Raumrauschen nicht bestanden. Bringt `res_v1` einen neuen Encoder, muss dieser Punkt neu geprüft werden.
+
+**Zu D, der eigene Alarm lohnt sich mit dem Gyro nicht mehr:** In den 29 Läufen mit Gyro-Pose schlug er 4-mal an, davon einmal zu Recht (37 cm daneben; die anderen 16, 18 und 9 cm bei höchstens 8°). In drei Läufen war die Pose in 9, 15 und 20 % der Schritte stark falsch (über 30 cm oder 45°), und er schwieg. Mit der Posequelle `h1` waren es in vd5 noch 4 von 5 berechtigt.
+
+**Zwei Unterschiede zwischen Simulator und Roboter**, beim Zusammenlegen mit zu beheben:
+1. Das Farb-Gate gilt live für Grün **und** Gelb, im Simulator nur für Gelb.
+2. Den Fang über ein starkes Pixel-Bit (`capture-pixel-strong 8`, `-maxdist 1`) gibt es nur live.
+
+**Umsetzung (erst nach dem Review):**
+1. **Ein Profil** in einer Datei, aus der `live_fsm.py`, `bench/sim_obstacle.py` und das Startskript lesen. Name und Version stehen in jeder Aufzeichnung.
+2. **Prüfung:** Lauf mit Profil und Lauf mit den heutigen Schaltern entscheiden an gespeicherten Bildern in jedem Schritt gleich.
+3. **Alten Ablauf entfernen**, in einem eigenen Commit. `robot/home_overhead.py` bleibt, `overhead_goto.py` braucht es. `can_guard.py` wird noch vom Simulator benutzt.
+4. **`stuck`-Melder** einbauen. Der Decken-Watchdog läuft mit, bis der Melder live gezeigt hat, dass er die Fälle findet.
