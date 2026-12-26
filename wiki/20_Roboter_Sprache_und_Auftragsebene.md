@@ -756,7 +756,18 @@ Zwei von vier geplanten Läufen, noch mit dem alten Server, Dosen frei verteilt.
 
 **Zwei neue Schalter in `live_fsm.py` (HexaPush `334b24d`), ohne Angabe bleibt alles wie bisher:**
 - `--can-bearing` (braucht `--bearing-head`): Auch die Richtung der Dosen kommt aus b1, der Abstand weiter aus dem Encoder.
-- `--wall-map` (braucht `--commands`): Das Bit „Wand nah“ kommt aus der eigenen Karte, solange die Pose gültig ist. Die Sicherheitsschicht selbst (`apply_safety_shield_v1`) ist unverändert, sie bekommt aber eine andere Eingabe. Der formale Nachweis gilt nur, soweit dieses Bit stimmt. Stimmt die Pose nicht, ist auch das Bit falsch. Was das Bild gesagt hat, steht im Lauf als `cmd_wall_picture`.
+- `--wall-map` (braucht `--commands`): Das Bit „Wand nah“ kommt aus der eigenen Karte. Mit der Gyro-Pose gilt das immer: Sie meldet sich nie als ungültig, auch nicht, wenn sie unsicher ist (Hinweis von ProveNet). Die Sicherheitsschicht selbst (`apply_safety_shield_v1`) ist unverändert, sie bekommt aber eine andere Eingabe. Der formale Nachweis gilt damit nur relativ zur Pose. Stimmt die Pose nicht, ist auch das Bit falsch. Was das Bild gesagt hat, steht im Lauf als `cmd_wall_picture`.
+
+**Wand-Signal je nach wahrem Fehler der Pose** (3864 Live-Schritte, Deckenkamera als Wahrheit; erkannt = Bande unter 20 cm voraus und gemeldet, falsch = gemeldet, aber nicht nah):
+
+| Fehler der Pose | nahe Schritte | Bild erkannt / falsch | Karte erkannt / falsch | eins von beiden erkannt / falsch |
+|---|---|---|---|---|
+| bis 5 cm | 368 | 6 / 17 % | 96 / 3 % | 96 / 20 % |
+| 5 bis 10 cm | 183 | 2 / 22 % | 85 / 8 % | 86 / 30 % |
+| 10 bis 20 cm | 18 | 0 / 16 % | 17 / 20 % | 17 / 34 % |
+| über 20 cm | 32 | 3 / 30 % | 72 / 20 % | 75 / 50 % |
+
+Bei unsicherer Pose zusätzlich das Bild zu nehmen (Vorschlag von ProveNet) lohnt also nicht: Es erkennt fast keine Bande mehr, sperrt aber deutlich öfter grundlos. Ab 10 cm Fehler ist die Karte ein schwacher Schutz, das Bild war dort auch keiner. Läuft der Roboter dann gegen die 4,5 cm hohe Bande, fangen das nur der Stillstand-Wächter und die Deckenkamera ab. Geprüft wird nur geradeaus, seitliches Streifen in Bögen bleibt wie bisher ungeschützt.
 
 **Simulator mit Kamerabildern**, alt gegen beide Schalter:
 
