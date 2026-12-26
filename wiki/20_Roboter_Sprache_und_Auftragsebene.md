@@ -740,4 +740,35 @@ Zwei von vier geplanten Läufen, noch mit dem alten Server, Dosen frei verteilt.
 
 - **Gleiches Muster wie Grün in vd10, Lauf 3:** Der Roboter schiebt die Dose beim Greifen seitlich an die Bande und dreht dann davor hin und her, ohne sie wieder wegzubekommen. Drei der fünf Läufe vom Abend blieben so hängen. Pose und Übertragung waren hier in Ordnung.
 - Die Suchgrenze (540°) hat in Lauf 1 zum ersten Mal live gegriffen, wie vorgesehen.
-- **Offen [O], jetzt der wichtigste Punkt:** Dosen an der Seitenbande.
+- **Offen [O], jetzt der wichtigste Punkt:** Dosen an der Seitenbande. Siehe nächster Abschnitt.
+
+### Dosen an der Seitenbande: Ursachen und zwei Schalter (2026-12-26)
+
+**Wie oft:** In den Live-Läufen seit dem 23.12. lag die Zieldose 44-mal an einer Seitenbande (|y| über 0,32) und der Roboter stand davor. Ohne Hilfe von außen war sie in 43 % der Fälle nach 30 Schritten wieder weg (|y| unter 0,28), in 59 % nach 60 Schritten, in 34 % nie ohne Hilfe (erst nach einem Befehl von außen, erst am Tor oder gar nicht bis zum Laufende).
+
+**Das Netz selbst kann es:** Aus den echten Hängestellen gestartet und mit wahren Eingaben bekommt es die Dose im Zustands-Simulator in 94 % der Fälle innerhalb von 60 Schritten weg. Live bekommt es an der Bande zwei falsche Eingaben:
+
+| gemessen an gespeicherten Läufen | bisher | neu |
+|---|---|---|
+| Richtung der Zieldose auf der Karte mehr als 20° falsch (14 bis 24 cm) | 43 % | 16 % (Richtungskopf b1) |
+| „Wand nah“ gemeldet, wenn sie nah ist (unter 20 cm voraus) | 4 % | 89 % (eigene Karte) |
+| „Wand nah“ gemeldet, wenn sie nicht nah ist, sperrt vorwärts und Bögen | 19 % | 9 % (eigene Karte) |
+
+**Zwei neue Schalter in `live_fsm.py` (HexaPush `334b24d`), ohne Angabe bleibt alles wie bisher:**
+- `--can-bearing` (braucht `--bearing-head`): Auch die Richtung der Dosen kommt aus b1, der Abstand weiter aus dem Encoder.
+- `--wall-map` (braucht `--commands`): Das Bit „Wand nah“ kommt aus der eigenen Karte, solange die Pose gültig ist. Die Sicherheitsschicht selbst (`apply_safety_shield_v1`) ist unverändert, sie bekommt aber eine andere Eingabe. Der formale Nachweis gilt nur, soweit dieses Bit stimmt. Stimmt die Pose nicht, ist auch das Bit falsch. Was das Bild gesagt hat, steht im Lauf als `cmd_wall_picture`.
+
+**Simulator mit Kamerabildern**, alt gegen beide Schalter:
+
+| | alt | neu | p |
+|---|---|---|---|
+| Zieldose an der Bande (48 Szenen), am Tor ohne Hilfe | 26 | **39** | 0,004 |
+| dieselben, am Tor mit Hilfe | 43 | 45 | 0,69 |
+| normale Aufstellungen (120 Szenen), am Tor ohne Hilfe | 71 | 71 | 1,0 |
+| dieselben, am Tor mit Hilfe | 113 | 110 | 0,58 |
+
+Nur `--can-bearing` an der Bande: 34 ohne Hilfe (p 0,13), der größere Teil kommt also von dort, einzeln ist er nicht gesichert.
+
+- **Gegenprobe ohne klares Ergebnis:** Im Zustands-Simulator mit den aufgezeichneten Live-Fehlern ist die Dose nach 60 Schritten in 80 % der Fälle weg, mit den Fehlern der neuen Eingaben in 74 % (80 Starts). Er zeigt also keinen Gewinn. Er bildet das Hängenbleiben auch nicht so stark nach wie live (59 %), es fehlt dort vermutlich noch etwas. Ob die Schalter live helfen, kann nur eine Serie zeigen.
+- **Verworfen:** feste Regeln beim Hängenbleiben. Drei Schritte zurück ist schlechter (62 statt 80 % nach 60 Schritten), zielen und vorwärts bringt nichts (81 %).
+- **Offen [O]:** Live-Serie mit beiden Schaltern, nur auf Thomas' Go. Bleiben Dosen dann noch hängen, ist ein Nachtraining mit Bandenszenen und echten Eingabefehlern der nächste Vorschlag.
