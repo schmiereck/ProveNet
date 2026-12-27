@@ -1072,6 +1072,20 @@ NetResearch hat die Drehung aus dem Bild (2a) nach seinen vorab festgelegten Reg
 - **Gelb** kam 2-mal ohne Hilfe an, obwohl der Schieber-Kopf es nur in 15 % und 9 % der Schritte meldete. Die eigene Karte (`capture-map`) hat 30- und 41-mal ausgeholfen.
 - **Fremde Dosen** werden weiter mitgeschoben: Gelb schob Rot in die Ecke bei A, und einmal landete Blau mit vor Tor B. Das bleibt Aufgabe von `obs_v2`.
 
+**Liegende und rollende Dosen (2026-12-28).** Entscheidung von Thomas: keine Bestätigung vor dem Start, stattdessen sollen Erkennung und Umgang besser werden. Messung von HighLevel in vd16, Schritte mit der Zieldose wirklich im Schieber (Deckenkamera, Kopf geradeaus). Anteil, in dem der jeweilige Sinn sie dort meldet:
+
+| Lauf | Schieber-Kopf (`v17s`) | Pixel-Bit | Positionskopf (näher als 18 cm, höchstens 5 cm seitlich) | Richtungsfehler zur Dose (Median) |
+|---|---|---|---|---|
+| **Rot, liegend** (1798413317, 103 Schritte) | 22 % | 11 % | 32 % | 12,9° |
+| Rot, stehend (1798411492) | 100 % | 64 % | 98 % | 5,7° |
+| Blau, stehend (2 Läufe) | 95 und 100 % | 73 und 97 % | 100 % | 3,4 und 6,4° |
+| Grün, stehend (2 Läufe) | 51 und 38 % | 37 und 73 % | 70 und 88 % | 5,2 und 9,9° |
+| **Gelb, stehend** (2 Läufe) | 15 und 11 % | 28 und 57 % | 48 und 41 % | 12,7 und 12,6° |
+
+- **Es ist ein Problem der Wahrnehmung, nicht der Regeln.** Bei der liegenden Dose versagen alle drei Sinne zugleich. Eine neue Regel im Roboter hätte nichts, worauf sie sich stützen kann. Es ist nur ein Lauf.
+- **Gelb stehend ist fast genauso schlecht** und kommt viel häufiger vor. Neue Trainingsbilder sollten beides abdecken.
+- **Vorschlag [V]:** (1) NetResearch lernt liegende und rollende Dosen im Simulator mit, live wird nur geprüft. (2) In die Übungswelt für `obs_v2` kommen eine Dose, die wegrollt, und ein Schieber-Signal, das so oft ausfällt wie hier. Das Netz soll das Nachfassen lernen. (3) Keine neue Regel im Roboter. Ist die Dose verloren, bleibt es bei `FAILED lost` und bis zu zwei neuen Greifversuchen.
+
 **Abnahme 2b (Stillstand aus dem Bild), gerechnet von NetResearch (`d5633d3`): knapp nicht bestanden.** 27 Stillstände aus 6 Läufen, 292 Fenster mit Fahrt, Regeln unverändert (`98fed69`).
 
 | Maß | gefunden (verlangt 45 %) | Fehlalarm (erlaubt 8 %) | Trennung |
