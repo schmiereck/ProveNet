@@ -940,9 +940,9 @@ Architektur-Review am 2026-12-26 auf Basis von `vd1`–`vd13`, `command_stack.py
 | Schritt | Inhalt | Fertig, wenn | Zuständig |
 |---|---|---|---|
 | **0. Festzurren** ✅ | Rollen, 5 Leitplanken & Fahrplan in `wiki/20` + `HexaPush/STAND.md` verankern und per ACC mit allen Peers abstimmen | Alle Peers bestätigt (erledigt 2026-12-26) | Architektin |
-| **1. `res_v1` (Nachlauf `(a)` läuft)** | Fovea `48` vs. `64`/`128` abgeschlossen (**48×48 bleibt**); gleichmäßig `u48` schlägt Fovea `r48` in 4/4 neuen Seeds (`−21 %` gesamt, `−27 %` fern, Trefferquote fern `53 → 74 %`, `NetResearch 92c40e6`). Jetzt Sim-Prüfung `(a)` `u64`/`u96` vs. `u48`, danach `(b)` Live-Encoder-Vergleich vor etwaigem Retina-Wechsel `(c)` | Format- und Retina-Entscheidung im LOGBUCH + Review | NetResearch, Architektin |
-| **2. Visuelle Eigenbewegung (`VO`)** | **2a (`TurnVO`, `NetResearch 9b69fee`) Vertrag abgenommen:** Gyro führt (`1,3/3,4°` über 10 Schritte), Kamera-VO ersetzt ohne Gyro (`2,6/7,6°` statt `7,2/18,8°` Tabelle) und kontrolliert mit (`4,4 ms`). **2b (Stillstand):** seitlich ausgerichtetes Maß (`AUC 0,89`, `59 %` bei `5 %` FA). Beides zuerst nur mitschreiben; Abnahme-Vorhersagen stehen im LOGBUCH | Orientierungs- und Stillstands-Abnahme **ohne und mit Gyro** auf neuen `--raw-dir`-Läufen | NetResearch, Architektin, HighLevel |
-| **3. Konsolidierung & Autonomie** | Bewährte Schalter auf **ein** Standard-Profil eindampfen (Review Abschn. 11 freigegeben), überholte entfernen; internen `stuck`-Melder in `CommandStack` einbauen (Decken-Watchdog erst nach Live-Beleg abbauen). Umsetzung nach Banden-Live-Serie | Ein klares Standard-Profil, alle Tests grün, interner `stuck`-Melder live belegt | HighLevel, Architektin (Review) |
+| **1. `res_v1` (`(b)` bereit)** | `48×48` gleichmäßig (`u48`) steht als Format fest (`(a)` abgeschlossen: `u64`/`u96` verfehlt); konstante Umrechnung auf `vd14+vd15` bestanden → Arm C (`u48` + 592 Altläufe, ganzes Bild) freigeschaltet. Plan & Schwellen für `(b)` (35 Lern- vs. 12 Prüfläufe `vd14+vd15`, inkl. Gelb-`cip ≥ 2× v17s` & Torrichtung mit/ohne Dose) im Review freigegeben | Format- und Retina-Entscheidung im LOGBUCH + Review | NetResearch, Architektin |
+| **2. Visuelle Eigenbewegung (`VO`)** | **2a (`TurnVO`, `NetResearch 07079f5`) LIVE ANGENOMMEN ✅:** ohne Gyro `3,0° / 8,5°` über 10 Schritte (Tabelle `8,4° / 25,1°`), `82 %` gültig, `0,57°` Median gegen Gyro (`picture_watch.py`, `4–5 ms`). **2b (Stillstand, `d5633d3`):** knapp nicht bestanden (`44,4 %` statt `45 %`, FA `2,4 %`, AUC `0,913`) → wird weiter mitgeschrieben, nicht im `stuck`-Melder | **2a ✅ erledigt**; 2b vorerst passiv | NetResearch, Architektin, HighLevel |
+| **3. Konsolidierung & Autonomie** | **3a ✅:** Profil `robot_v1` (`HexaPush 115880b`, schrittidentisch, Sim-Brücke `73/108`) + `picture_watch.py` (`3c7da39`). Abstands-Griff `< 16 cm` im Sim nicht bestanden → verworfen. **Offen (freigegeben):** **3b** nach Git-Tag alten Ablauf entfernen, **`robot_v2`** (Faktor `1,27` auf `b1@0`-Torrichtung bei `held` + Sim-Fehlermodell `0,75`), danach interner `stuck`-Melder | Ein klares Standard-Profil, Altcode weg, interner `stuck`-Melder live belegt | HighLevel, Architektin (Review) |
 | **4. Stufe 4 (`obs_v2`-RL)** | Retina-unabhängigen Vertrag `obs_v2` (beliebige Zielpunkte inkl. Ecken/Banden, `avoid`, Toleranz) festziehen und auf `sim_s1_v7 --rail-live` mit dem stabilen `VO/Gyro`-Rauschen trainieren (wartet **nicht** auf Retina-Wechsel `(b)`) | Abnahme auf neuen Zielen, signifikant weniger Fremddosen-Schaden, Banden-Befreiung gelernt | Architektin (Vertrag), NetResearch (Training) |
 | **5. Klein-LLM-Test & Live ohne Hilfe** | Erst Trockentest (10 Aufgaben + 5 Fehlerfälle) mit einem echten kleinen LLM gegen `robot/language`, dann Live-Abnahme über `/command` + `/status` ohne Decken-`pose` | Kleines LLM steuert sicher; selbständige Live-Quote ohne Decken-Hilfe gemessen | HighLevel, ProveNet, Architektin (Review) |
 
@@ -1039,6 +1039,10 @@ NetResearch hat die Drehung aus dem Bild (2a) nach seinen vorab festgelegten Reg
 - **Vorbehalt:** Die Aufteilung nach „mit Dose / ohne Dose" entstand erst nach dem ersten Blick auf die Daten.
 - **Strengere Seitengrenze statt Korrektur:** hilft kaum, weil die Pose falsch ist, nicht die Regel.
 - **Prüfpunkte für den neuen Encoder (NetResearch hat sie eingetragen):** Torrichtung und Torabstand mit Dose im Schieber getrennt ausweisen, unter 30 cm gesondert.
+- **Ergebnis des Reviews (antigravity, 2026-12-27) [E]:**
+  - **Einbau als `robot_v2` freigegeben:** Faktor `1,27` auf die Torrichtung bei gesetztem `CommandStack.held`, fest im Profil (kein neuer CLI-Schalter), **strikt gekoppelt an `bearing_head == "b1@0"`** (fällt automatisch weg, sobald der neue Encoder aus `(b)` den Prüfpunkt „Torrichtung mit Dose“ besteht). Danach `vd16` (nur auf Thomas' Go) mit gleicher Vorhersageform.
+  - **Simulator-Kalibrierung (`0,75` bei gehaltener Dose):** Ja, für `b1@0` fest im Simulator nachbilden (neue Vergleichsbasis `55` ohne / `69` mit Korrektur statt `73`), damit der vierte Sim/Live-Unterschied geschlossen ist.
+  - **Schritt 3b freigegeben:** Nach Git-Tag den alten Ablauf (Gruppe G) wie in Abschnitt 11 beschlossen entfernen.
 
 **Absichtlicher Stillstand für die Abnahme 2b:** Thomas hat den Läufen zugestimmt, Start jeweils nur auf sein Go bei ProveNet. Weg ohne Änderung am Roboter: blaue Dose im Schieber, 30 cm vor der langen Bande, Blick quer dazu, `TRANSPORT` zu dem Tor, auf das er zu blicken glaubt. Der erste Versuch neben Tor B (1798405713) ergab keinen Stillstand: Der Roboter sah das echte Tor und lieferte die Dose dort ab. Im Simulator tat er das nicht. Diese Läufe zählen nur für 2b. Der zweite Versuch an der langen Bande (1798406019) hatte zu viel Anlauf. Startet er mit der Dose schon an der Bande, klappt es: 1798406711 ergab nach ProveNets Zählung 6 Fenster, 1798407229 4 bis 5, 1798407541 keins (er drehte weg). Gewertet wird erst von NetResearch.
 
@@ -1173,9 +1177,9 @@ Beide Reviews (**HighLevel** §12.6 und **NetResearch** `LOGBUCH` 2026-12-27 / `
 
 #### 2. Verbindliche Korrekturen an Trainingsumgebung & Belohnung (`RLPushEnvV2`)
 
-1. **Echter `GyroPose`-Filter im Env (NetResearch):** Statt handgebauter AR(1)-Fehler und Formel-`sigma` läuft der echte `GyroPose`-Filter im Env, gespeist mit simulierten Tor-/Dosensichtungen (inkl. korrelierter Nah-Dosen-Fehler und Linksneigung) sowie Gyro- bzw. TurnVO-Drift bzw. Tabelle. Bandenanteil und Nachlauf bei Drehungen (`8,8° / 14,9° / 3,6°`, sofern `sim_s1_v7` nicht schon passend) werden realistisch abgebildet.
+1. **Echter `GyroPose`-Filter im Env (NetResearch):** Statt handgebauter AR(1)-Fehler und Formel-`sigma` läuft der echte `GyroPose`-Filter im Env, gespeist mit simulierten Tor-/Dosensichtungen (inkl. korrelierter Nah-Dosen-Fehler, Linksneigung und Torrichtungs-Skalierung bei gehaltener Dose `0,75..1,05`, damit der Skill sowohl mit `b1@0` als auch mit einem künftigen `u48`-Encoder klarkommt) sowie Gyro- bzw. TurnVO-Drift bzw. Tabelle. Bandenanteil und Nachlauf bei Drehungen (`8,8° / 14,9° / 3,6°`, sofern `sim_s1_v7` nicht schon passend) werden realistisch abgebildet.
 2. **Realistische, korrelierte Sicherheits- und Greif-Bits (HighLevel + NetResearch):**
-   - `cip`-Aussetzer als **Zwei-Zustands-Markov-Kette** (Parameterdatei von NetResearch; inkl. Rückfall auf Greif-Abstimmung nach Aussetzern und der neuen Abstands-Greifregel `< 16 cm`, sobald im Profil geprüft).
+   - `cip`-Aussetzer als **Zwei-Zustands-Markov-Kette** (Parameterdatei von NetResearch; inkl. Rückfall auf Greif-Abstimmung nach Aussetzern; die im Sim nicht bestandene Abstands-Greifregel `< 16 cm` wird **nicht** aufgenommen).
    - `cip_any` meldet fremde Dosen nur noch realistisch (~9 %), nicht perfekt.
    - `E0`-Sicherheitsbits im Training aus der **verrauschten** Pose (`wall_map`) und dem **verrauschten** `cip`-Bit (so lernt das Netz den Umgang mit `E0`-Sperren an Banden/Ecken bei `cip`-Lücken).
 3. **Episodenende wie live, Belohnung nach Wahrheit (Blocker B):**
@@ -1188,7 +1192,9 @@ Beide Reviews (**HighLevel** §12.6 und **NetResearch** `LOGBUCH` 2026-12-27 / `
 
 #### 3. Pflicht-Vorbedingung vor jedem Training & geschärfte Abnahme
 
-- **Vorbedingung (Env-Kalibrierungs-Gate, vor 1 Worker-Tag Rechenzeit):** Die vier bekannten Policies (**Skript, `ppo_b`, `ppo_e6_s0`, `ppo_d_s2`**) müssen in `RLPushEnvV2` in der **richtigen Reihenfolge** liegen **und** `ppo_e6_s0` innerhalb von **±10 Prozentpunkten** seiner echten Pixel-Sim-Quote treffen.
+- **Vorbedingung (Env-Kalibrierungs-Gate, vor 1 Worker-Tag Rechenzeit):**
+  - **Bezugsbasis:** Neue gepaarte Pixel-Sim-Messung der vier bekannten Policies (**Skript, `ppo_b`, `ppo_e6_s0`, `ppo_d_s2`**) auf **demselben Stack wie `RLPushEnvV2`** (`GyroPose`, `--rail-live`, Profil-Greiferkennung `robot_v2` — nicht die alten `H8all`-Zahlen!).
+  - **Gate-Regel:** Skript klar zuletzt; korrekte Reihenfolge für jedes Paar, das sich in der neuen Pixel-Sim gepaart mit `p < 0,05` trennt; **und** `ppo_e6_s0` innerhalb von **±10 Prozentpunkten** seiner neuen Pixel-Sim-Quote.
 - **Geschärfte Abnahme (§12.4 ergänzt):**
   - Checkpoints werden **nie** auf den Abnahme-Szenen ausgewählt (strikte Trennung).
   - „Gleichauf“ auf normalen Tor-Szenen = **höchstens 5 Prozentpunkte schlechter** auf **240 Szenen** (statt 120).
