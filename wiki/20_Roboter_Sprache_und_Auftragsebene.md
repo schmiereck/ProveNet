@@ -865,6 +865,34 @@ Der Simulator lässt den Roboter schon ab etwa 17,5 cm nicht mehr näher heran, 
 
 **Folge:** `--can-bearing` und `--wall-map` nur zusammen mit `--rail-pose` benutzen. Den Vergleich 48, 64 und 128 Pixel hat NetResearch auf Thomas' Wunsch als `res_v1` gestartet (dort im LOGBUCH).
 
+### Serie vd14 mit allen drei Banden-Schaltern (2026-12-27)
+
+`--can-bearing --wall-map --rail-pose`, Dosen frei verteilt, je zum fernen Tor, `--raw-dir` an. **Ohne Hilfe 2 von 4 am Tor, mit Hilfe 4 von 4.**
+
+| Lauf | Aufgabe | Folgebefehle | Abstand | Pose p90 | Was war |
+|---|---|---|---|---|---|
+| 1798368952 | Rot→A | 0 | 3,3 cm | 3,1 cm | 97 s, sauber |
+| 1798369077 | Grün→A | 2 | 6,1 cm | 11,5 cm | falsches `DONE`, danach falscher Alarm |
+| 1798369445 | Blau→B | 0 | 1,3 cm | 9,3 cm | sauber |
+| 1798369733 | Gelb→B | 1 | 5,8 cm | 17,1 cm | Griff nicht erkannt, `unreachable` |
+
+- **Die Bande war diesmal nicht das Problem.** Kein Hänger. `--rail-pose` ändert nachgerechnet nichts (p90 12,4 gegen 12,6 cm). Ob die drei Schalter ins Profil gehören, zeigt die Serie also nicht. Falsch „Wand nah“ meldete die Karte 29-mal, das Bild hätte es 87-mal getan.
+- **Gelb: Der Roboter hatte die Dose und merkte es nicht.** In 86 von 160 Schritten lag sie laut Deckenkamera im Schieber, der Schieber-Kopf (Schwelle 0,5) meldete es nie. Die eigene Pose war anfangs gut (2 bis 4 cm) und lief erst beim Herumschieben davon (22 cm in y). Der Pose-Fehler ist hier Folge, nicht Ursache.
+- **Grün: falsches `DONE`.** Die Dose stand 14 cm neben der Mitte, laut eigener Karte 9 cm, erlaubt sind 9,5 cm.
+- **Eigener Alarm:** wieder falsch (Pose 11 cm daneben). Seit dem Gyro sind es 5 Alarme in 33 Läufen, einer davon berechtigt.
+
+**Griff erkennen über den gemessenen Abstand [V, noch nicht eingebaut].** Der Entfernungskopf des Encoders misst die Dose ohnehin in jedem Bild. 26 Läufe mit Gyro, Kopf geradeaus, Wahrheit aus der Deckenkamera:
+
+| Dose im Schieber gemeldet | Rot | Grün | Blau | Gelb | falsch, Dose über 20 cm weg (Gelb) |
+|---|---|---|---|---|---|
+| Schieber-Kopf ≥ 0,5 | 89 % | 70 % | 93 % | **18 %** | 0,6 % |
+| Pixel-Bit | 65 % | 68 % | 73 % | 43 % | 2,5 % |
+| Abstand unter 16 cm | 79 % | 80 % | 97 % | **48 %** | 0,6 % |
+
+- **Durchgespielt an allen 58 Greifphasen:** Zählt „Abstand unter 16 cm in 3 von 8 Schritten“ zusätzlich als Griff, hätte der Roboter ihn in 9 Phasen früher gemeldet und zusammen 230 Schritte gespart. In 8 davon war die Dose laut Deckenkamera wirklich da (höchstens 16 cm), in einer fehlt die Messung. In 1798369733 wäre es Schritt 64 gewesen statt des Abbruchs bei 184.
+- **Einschränkung:** beste von vier Varianten auf denselben Läufen. Der Gewinn kommt fast nur von Gelb. Was der Roboter nach dem früheren Griff getan hätte, zeigt das Nachspielen nicht.
+- **Vorschlag [O: Review Architektin]:** kein neuer Dauerschalter, sondern Teil der Griff-Erkennung im Profil. Erst im Simulator prüfen, dann live.
+
 ---
 
 ## 10. Architektur-Review, Leitplanken & verbindlicher Fahrplan (2026-12-26) [E]
