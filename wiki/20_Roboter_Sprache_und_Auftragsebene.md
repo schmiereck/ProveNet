@@ -1026,11 +1026,21 @@ NetResearch hat die Drehung aus dem Bild (2a) nach seinen vorab festgelegten Reg
 
 - **Der Simulator hat diesen Fehler nicht** (dort 0,93 unter 30 cm). Seine 73 von 108 sind deshalb zu günstig. Mit künstlich eingesetztem Fehler (Faktor 0,75, nur mit Dose) fallen dieselben 108 Szenen ohne Hilfe auf **55** (+8 −26, p = 0,003), die Folgebefehle steigen von 56 auf 87. Das ist der **vierte Unterschied zwischen Simulator und Roboter**.
 - **Vorschlag [O], nicht eingebaut:** Faktor 1,27 auf die Torrichtung, nur solange der Roboter eine Dose trägt (eigener Zustand `held`, nicht das flackernde Bit). Nachgerechnet mit der echten GyroPose: Seitenfehler beim „Fertig" in vd14 und vd15 im Median 3,8 → 3,0 cm, p90 6,3 → 5,0. Von den 5 falschen Meldungen würden 2 aufgehalten, von den 9 richtigen keine. In den älteren Läufen kein Gewinn (1,6 → 1,5 cm), dort würden 3 statt 1 von 16 richtigen aufgehalten.
+- **Im Simulator gemessen (108 Szenen, ohne Hilfe):**
+
+| Fehler eingesetzt | Korrektur 1,27 | ohne Hilfe | mit Hilfe | Folgebefehle |
+|---|---|---|---|---|
+| nein | nein (heute) | 73 | 102 | 56 |
+| ja | nein | **55** | 101 | 87 |
+| ja | ja | **69** | 101 | 68 |
+| nein | ja | 77 | 104 | 49 |
+
+  Mit Fehler bringt die Korrektur 55 → 69 (+26 −12, p = 0,03). Fehlt der Fehler, schadet sie nicht (73 → 77, p = 0,54). Der eingesetzte Fehler ist eine Annahme (Faktor 0,75, im wahren Bereich von NetResearch), live belegt ist der Gewinn damit nicht.
 - **Vorbehalt:** Die Aufteilung nach „mit Dose / ohne Dose" entstand erst nach dem ersten Blick auf die Daten.
 - **Strengere Seitengrenze statt Korrektur:** hilft kaum, weil die Pose falsch ist, nicht die Regel.
 - **Prüfpunkte für den neuen Encoder (NetResearch hat sie eingetragen):** Torrichtung und Torabstand mit Dose im Schieber getrennt ausweisen, unter 30 cm gesondert.
 
-**Absichtlicher Stillstand für die Abnahme 2b:** Thomas hat den Läufen zugestimmt, Start jeweils nur auf sein Go bei ProveNet. Weg ohne Änderung am Roboter: blaue Dose im Schieber, 30 cm vor der langen Bande, Blick quer dazu, `TRANSPORT` zu dem Tor, auf das er zu blicken glaubt. Der erste Versuch neben Tor B (1798405713) ergab keinen Stillstand: Der Roboter sah das echte Tor und lieferte die Dose dort ab. Im Simulator tat er das nicht. Diese Läufe zählen nur für 2b.
+**Absichtlicher Stillstand für die Abnahme 2b:** Thomas hat den Läufen zugestimmt, Start jeweils nur auf sein Go bei ProveNet. Weg ohne Änderung am Roboter: blaue Dose im Schieber, 30 cm vor der langen Bande, Blick quer dazu, `TRANSPORT` zu dem Tor, auf das er zu blicken glaubt. Der erste Versuch neben Tor B (1798405713) ergab keinen Stillstand: Der Roboter sah das echte Tor und lieferte die Dose dort ab. Im Simulator tat er das nicht. Diese Läufe zählen nur für 2b. Der zweite Versuch an der langen Bande (1798406019) hatte zu viel Anlauf. Startet er mit der Dose schon an der Bande, klappt es: 1798406711 ergab nach ProveNets Zählung 6 Fenster, 1798407229 4 bis 5, 1798407541 keins (er drehte weg). Gewertet wird erst von NetResearch.
 
 ---
 
