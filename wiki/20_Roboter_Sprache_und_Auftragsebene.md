@@ -1001,6 +1001,11 @@ Bei `bearing-head` bleibt zu bedenken: `b1@0` hat die Abnahme von NetResearch be
 - **Prüfpunkt für den neuen Encoder:** Bei Gelb und Grün zählt der Schieber-Kopf nur zusammen mit dem Pixel-Bit (`capture-head-needs-pixel`). Das ist bei Gelb im Schieber nur in 37 % der Schritte an (NetResearch, `results/hexa_cip_unseen.json`). Beim Schieben käme also auch ein perfekter Kopf nicht darüber. Bis dahin bleibt die Regel, sie verhindert Fehlgriffe 16 bis 26 cm vor der Dose.
 - **Offen:** alten Ablauf entfernen (nach Git-Tag), `stuck`-Melder.
 
+**Serie vd15, vor dem Start festgelegt (2026-12-27) [V]:** 8 Läufe mit Profil `robot_v1`, zwei Aufstellungen, mindestens 2-mal Gelb, einige Zieldosen nahe der Seitenbande, Rohbilder an, kein eigener Alarm. Start nur auf Thomas' Go.
+- **Zweck:** Die Messungen aus dem Bild an neuen Läufen prüfen und neue Prüfläufe für den Encoder-Vergleich sammeln. Das Verhalten ist dasselbe wie in vd14.
+- **Vorhersage:** ohne Hilfe 4 von 8 am Tor (3 bis 6), mit Hilfe mindestens 7. Drehung aus dem Bild in mindestens 75 % der Schritte verwertbar, Abweichung vom Gyro im Median höchstens 0,7° je Schritt.
+- **Stillstand:** Schwelle 7,4 und die Abnahmeregeln von NetResearch (LOGBUCH, `98fed69`) bleiben unverändert. Kommen zu wenige Stillstände vor, gibt es kein Urteil.
+
 ---
 
 ## 12. Vertrag `obs_v2` — allgemeiner RL-Skill für Stufe 4 (2026-12-27) [E: konsolidiert in §12.7]
