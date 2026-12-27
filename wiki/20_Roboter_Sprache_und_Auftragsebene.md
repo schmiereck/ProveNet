@@ -1062,12 +1062,12 @@ NetResearch hat die Drehung aus dem Bild (2a) nach seinen vorab festgelegten Reg
 |---|---|---|---|
 | Seitenfehler beim „Fertig" am Tor (geglaubt gegen wahr), Median | höchstens 3,0 cm | **1,0 cm** (p90 2,0; größter 4,3; 9 Meldungen) ✅ | vd15 4,6 (p90 6,7), vd14 und vd15 zusammen 3,8 |
 | „Fertig" neben dem Tor | höchstens 1 | **1 von 9** ✅ | 5 von 14 |
-| Am Tor ohne Hilfe | 4 (3 bis 6) | **6 von 7 gültigen Läufen** ✅ | vd15 2 von 8 |
-| Mit Hilfe | mindestens 7 | 7 von 7 gültigen; der ungültige endete auch am Tor ✅ | vd15 6 von 8 |
+| Am Tor ohne Hilfe | 4 (3 bis 6) | **6 von 8** ✅ | vd15 2 von 8 |
+| Mit Hilfe | mindestens 7 | 8 von 8 ✅ | vd15 6 von 8 |
 
-- **Nicht in der Torquote:** 1798413317 (Rot → A), die Dose lag laut Thomas schon beim Start. Die Vorprüfung von ProveNet hat sie nicht erkannt.
-- **Eigene Kategorie „Robustheit: liegende Dose" (Wunsch von Thomas), bisher 1 Lauf:** In 1798413317 rollte der Roboter die liegende Dose bis vor Tor A. Dabei wechselte er rund 20-mal zwischen Greifen und Schieben, verlor sie einmal (`FAILED lost`) und fing sie selbst wieder ein. Dann kamen ein Tor-STOP und ein Folgebefehl, streng gezählt also mit Hilfe. Ende: 5,3 cm neben der Mitte, 5,0 cm vor dem Tor. Gezielt trainiert wurde das nicht: Im Code der Simulatoren und Netze kommen liegende Dosen nirgends vor. Der Lauf dient als Nachspielfall für neue Profile und Encoder. Nachspielen (`tools/live_replay.py`) zeigt aber nur, ob dieselben Bilder zu denselben Entscheidungen führen, nicht, ob der Roboter es wieder schaffen würde.
-- **Wie sicher:** 6 von 7 gegen 2 von 8 ist knapp gesichert (Fisher, zweiseitig p = 0,04). Zählt man den ungültigen Lauf als Misserfolg (6 von 8), ist es das nicht mehr. Die Aufstellungen waren nicht dieselben wie in vd15. Am deutlichsten ist der Seitenfehler, und genau dort setzt die Korrektur an.
+- **Berichtigt am 2026-12-28: 1798413317 (Rot → A) ist gültig.** Zuerst galt der Lauf als ungültig, weil die Dose schon beim Start gelegen habe. Die Bilder der Roboterkamera zeigen sie aber bis Schritt 34 stehend. In Schritt 35 fiel sie um: Der Roboter hatte sie an der Seitenbande gegriffen (8,8 cm davor) und drehte sich mit ihr nach rechts, dabei drückte er sie gegen die Bande. Bildfolge: `HexaPush/data/fallcheck/vd16e_2_robot_camera_topple.png` (lokal). Die automatische Prüfung „steht" beim Start war richtig.
+- **Danach rollte er die liegende Dose bis vor Tor A.** Er wechselte rund 20-mal zwischen Greifen und Schieben, verlor sie einmal (`FAILED lost`) und fing sie selbst wieder ein. Dann kamen ein Tor-STOP und ein Folgebefehl, der Lauf zählt also mit Hilfe. Er bleibt zugleich der Prüffall „Robustheit: liegende Dose" (ab Schritt 35). Nachspielen (`tools/live_replay.py`) zeigt nur, ob dieselben Bilder zu denselben Entscheidungen führen.
+- **Wie sicher:** 6 von 8 gegen 2 von 8 ist ein gutes Zeichen, aber nicht gesichert (Fisher, zweiseitig p = 0,13). Die Aufstellungen waren nicht dieselben wie in vd15. Am deutlichsten ist der Seitenfehler, und genau dort setzt die Korrektur an.
 - **Das eine falsche „Fertig" ist kein Messfehler mehr** (1798413064, Grün → B): Der Roboter wusste auf 0,2 cm genau, dass die Dose 15,5 cm neben der Mitte lag. Er schob die erlaubten 12 Schritte (`side-steps`), kam an der Bande neben der Platte nicht weiter und meldete danach trotzdem `DONE`. **Vorschlag [V]:** Sind die 12 Schritte verbraucht und die Dose liegt laut Karte noch daneben, meldet er `FAILED unreachable` statt `DONE`. Das Wort gibt es in der Sprache schon.
 - **Gelb** kam 2-mal ohne Hilfe an, obwohl der Schieber-Kopf es nur in 15 % und 9 % der Schritte meldete. Die eigene Karte (`capture-map`) hat 30- und 41-mal ausgeholfen.
 - **Fremde Dosen** werden weiter mitgeschoben: Gelb schob Rot in die Ecke bei A, und einmal landete Blau mit vor Tor B. Das bleibt Aufgabe von `obs_v2`.
@@ -1076,13 +1076,14 @@ NetResearch hat die Drehung aus dem Bild (2a) nach seinen vorab festgelegten Reg
 
 | Lauf | Schieber-Kopf (`v17s`) | Pixel-Bit | Positionskopf (näher als 18 cm, höchstens 5 cm seitlich) | Richtungsfehler zur Dose (Median) |
 |---|---|---|---|---|
-| **Rot, liegend** (1798413317, 103 Schritte) | 22 % | 11 % | 32 % | 12,9° |
+| **Rot, liegend ab Schritt 35** (1798413317, 103 Schritte, davon 6 noch stehend) | 22 % (nur liegend 20 %) | 11 % | 32 % | 12,9° |
 | Rot, stehend (1798411492) | 100 % | 64 % | 98 % | 5,7° |
 | Blau, stehend (2 Läufe) | 95 und 100 % | 73 und 97 % | 100 % | 3,4 und 6,4° |
 | Grün, stehend (2 Läufe) | 51 und 38 % | 37 und 73 % | 70 und 88 % | 5,2 und 9,9° |
 | **Gelb, stehend** (2 Läufe) | 15 und 11 % | 28 und 57 % | 48 und 41 % | 12,7 und 12,6° |
 
-- **Es ist ein Problem der Wahrnehmung, nicht der Regeln.** Bei der liegenden Dose versagen alle drei Sinne zugleich. Eine neue Regel im Roboter hätte nichts, worauf sie sich stützen kann. Es ist nur ein Lauf.
+- **Es ist ein Problem der Wahrnehmung, nicht der Regeln.** Bei der liegenden Dose versagen alle drei Sinne zugleich. Eine neue Regel im Roboter hätte nichts, worauf sie sich stützen kann. Gemessen ist es an einem Lauf, in vd9 fiel derselbe Mangel schon auf.
+- **Der Roboter hat die Dose selbst umgeworfen**, beim Drehen an der Seitenbande. Im Simulator kippt dort nie eine Dose. Dosen, die erst unterwegs umfallen, gehören deshalb mit in die Übungswelt, nicht nur solche, die schon beim Start liegen. Besser noch lernt das Netz, sich mit einer Dose an der Bande nicht auf der Stelle zu drehen.
 - **Gelb stehend ist fast genauso schlecht** und kommt viel häufiger vor. Neue Trainingsbilder sollten beides abdecken.
 - **Vorschlag [V]:** (1) NetResearch lernt liegende und rollende Dosen im Simulator mit, live wird nur geprüft. (2) In die Übungswelt für `obs_v2` kommen eine Dose, die wegrollt, und ein Schieber-Signal, das so oft ausfällt wie hier. Das Netz soll das Nachfassen lernen. (3) Keine neue Regel im Roboter. Ist die Dose verloren, bleibt es bei `FAILED lost` und bis zu zwei neuen Greifversuchen.
 
