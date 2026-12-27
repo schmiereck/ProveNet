@@ -1046,6 +1046,16 @@ NetResearch hat die Drehung aus dem Bild (2a) nach seinen vorab festgelegten Reg
 
 **Absichtlicher Stillstand für die Abnahme 2b:** Thomas hat den Läufen zugestimmt, Start jeweils nur auf sein Go bei ProveNet. Weg ohne Änderung am Roboter: blaue Dose im Schieber, 30 cm vor der langen Bande, Blick quer dazu, `TRANSPORT` zu dem Tor, auf das er zu blicken glaubt. Der erste Versuch neben Tor B (1798405713) ergab keinen Stillstand: Der Roboter sah das echte Tor und lieferte die Dose dort ab. Im Simulator tat er das nicht. Diese Läufe zählen nur für 2b. Der zweite Versuch an der langen Bande (1798406019) hatte zu viel Anlauf. Startet er mit der Dose schon an der Bande, klappt es: 1798406711 ergab nach ProveNets Zählung 6 Fenster, 1798407229 4 bis 5, 1798407541 keins (er drehte weg). Gewertet wird erst von NetResearch.
 
+**Profil `robot_v2` ist da (HexaPush `7e135aa`, Freigabe antigravity, 2026-12-27):** wie `robot_v1`, dazu Faktor 1,27 auf die Torrichtung, solange der Roboter eine Dose trägt. Er gilt nur für den Kopf `b1@0`, ein neuer Kopf bekommt ihn nicht. Kein neuer Schalter.
+- **Der Simulator hat den Live-Fehler jetzt fest eingebaut** (Faktor 0,75, solange wirklich eine Dose im Schieber ist, nicht nach dem Glauben des Roboters). **Neue Vergleichszahlen, ohne Hilfe: `robot_v1` 60 von 108, `robot_v2` 75 von 108** (+25 −10, p = 0,02). Mit Hilfe 102 → 103, Folgebefehle 82 → 59. Die Zahlen 73, 55 und 69 weiter oben stammen aus Vorversuchen, die 55 und 69 mit dem Fehler nach dem Glauben des Roboters. Nicht mit den neuen vergleichen.
+- **Geprüft:** `robot_v1` entscheidet auf echten Bildern wie vorher (137 Schritte, alle Felder gleich). Im Lauf 1798399834 (Grün nach A) hält `robot_v2` die falsche Fertig-Meldung bei Schritt 51 zurück.
+
+**Serie vd16, vor dem Start festgelegt (2026-12-27) [V]:** 8 Läufe mit Profil `robot_v2`, sonst Aufbau wie vd15 (zwei Aufstellungen, mindestens 2-mal Gelb, einige Zieldosen nahe der Seitenbande, Rohbilder an). Start nur auf Thomas' Go.
+- **Zweck:** Hilft die Korrektur auch am echten Roboter?
+- **Hauptmaß:** Seitenfehler beim „Fertig" am Tor. Vorhersage: Median höchstens 3,0 cm (vd14 und vd15 mit `robot_v1`: 3,8) und höchstens 1 Fertig-Meldung neben dem Tor (vorher 5 von 14).
+- **Am Tor ohne Hilfe:** Vorhersage 4 von 8 (3 bis 6), mit Hilfe mindestens 7. Acht Läufe sind zu wenige, um `robot_v2` allein daran von `robot_v1` zu unterscheiden (vd15: 2 von 8).
+- **Bekannte Grenze:** Gelb wird im Schieber weiter selten gemeldet, daran ändert `robot_v2` nichts.
+
 **Abnahme 2b (Stillstand aus dem Bild), gerechnet von NetResearch (`d5633d3`): knapp nicht bestanden.** 27 Stillstände aus 6 Läufen, 292 Fenster mit Fahrt, Regeln unverändert (`98fed69`).
 
 | Maß | gefunden (verlangt 45 %) | Fehlalarm (erlaubt 8 %) | Trennung |
