@@ -980,7 +980,7 @@ Bei `bearing-head` bleibt zu bedenken: `b1@0` hat die Abnahme von NetResearch be
 
 ---
 
-## 12. Entwurf Vertrag `obs_v2` — allgemeiner RL-Skill für Stufe 4 (2026-12-27) [O: Review HighLevel & NetResearch]
+## 12. Vertrag `obs_v2` — allgemeiner RL-Skill für Stufe 4 (2026-12-27) [E: konsolidiert in §12.7]
 
 Entwurf der Architektin (`antigravity`) für **Schritt 4** des Fahrplans (§10.3). Noch **keine Code-Änderung in `HexaPush` und kein Training** — zuerst Gegenprüfung durch **HighLevel** (`CommandStack` / `order_v1`) und **NetResearch** (Wahrnehmungs-Realismus: Fehler, Ausfälle, Verzug).
 
@@ -1079,3 +1079,43 @@ Geprüft gegen `command_stack.py`, `resolver.py`, `arrival.py`, `rl_push.py` und
 - **`avoid` gilt nur für `GRAB` und `TRANSPORT`.** `GO` läuft weiter über `_route`, das `avoid` nicht kennt. Bitte im Vertrag nennen.
 - **`avoid_clearance`:** Bitte festlegen, zwischen welchen Mittelpunkten die 0,18 m gelten. Von der Robotermitte aus wäre es zu wenig, die Schieberspitzen reichen 0,175 m weit.
 - **`obs_v2` live mitschreiben**, dann lassen sich Training und Wirklichkeit Feld für Feld vergleichen.
+
+### 12.7 Konsolidierter Vertrag `obs_v2` (Architektur-Entscheidung 2026-12-27) [E]
+
+Beide Reviews (**HighLevel** §12.6 und **NetResearch** `LOGBUCH` 2026-12-27 / `results/hexa_obsv2_live.json`) haben unabhängig dieselben echten Blocker aufgedeckt. Alle Korrekturen werden verbindlich übernommen — damit steht **Vertrag `obs_v2` (46 `float32`)** fest:
+
+#### 1. Endgültiges Vektor-Layout `obs_v2` (46 `float32`, abwärtskompatibel zu `obs_v1` `[0:36]`)
+
+- **`[0:36]` identisch zu `obs_v1`:** So kann `ppo_e6_s0` direkt mit Null-Gewichten auf `[36:46]` weiterlernen (kein Umsortieren). Bei `has_target = 0` werden `[7:12]` genullt; bei `TRANSPORT` relativ zu einer anderen Dose verschiebt `CommandStack` `target_xy` je Schritt mit der aktuellen Kartenlage der Bezugsdose (bei `between` dem Mittel beider, begrenzt auf den Tisch).
+- **`[36:46]` (+10 neue Felder hinten angehängt, alle strikt aus der verrauschten Karte / Wahrnehmung, nie aus der Wahrheit):**
+  - `[36]`: `has_target` (`0,0` bei reinem `GRAB` ohne `hint_xy`, sonst `1,0`)
+  - `[37]`: `is_transport` (`0,0 = GRAB`, `1,0 = TRANSPORT`; ersetzt das redundante `held_flag`, das in 1533/1533 Aufrufen identisch war)
+  - `[38]`: `tol_norm = clip(tol_m / 0.10, 0.0, 2.0)` (Skala `/ 0,10 m` statt `0,25 m`)
+  - `[39:42]`: `foreign_is_avoid[0..2]` (`1,0`, wenn Fremddose `i ∈ Order.avoid`, in derselben Abstandsreihenfolge wie `[12:24]`; `avoid` gilt ausdrücklich für `GRAB` und `TRANSPORT`, nicht für `GO`)
+  - `[42:45]`: **Banden-Geometrie der Zieldose** (aus verrauschter Karte, nie Wahrheit): `can_wall_clear = clip(min_wall_gap / 0.15, 0.0, 1.5)` (`1,0` wenn unbekannt), plus Richtung zur nächsten Bande im Roboter-Frame `sin(dir), cos(dir)` (`0, 0` wenn unbekannt)
+  - `[45]`: `cip_silent = clip(steps_since_cip / 20.0, 0.0, 1.0)` (Schritte seit letzter Schieber-Meldung, bei gedrehtem Kopf angehalten — trennt kurzes Flackern von echtem Verlust)
+- **Live-Protokollierung:** `obs_v2` wird künftig im Live-Lauf mitgeschrieben, damit Training und Wirklichkeit Feld für Feld vergleichbar bleiben.
+
+#### 2. Verbindliche Korrekturen an Trainingsumgebung & Belohnung (`RLPushEnvV2`)
+
+1. **Echter `GyroPose`-Filter im Env (NetResearch):** Statt handgebauter AR(1)-Fehler und Formel-`sigma` läuft der echte `GyroPose`-Filter im Env, gespeist mit simulierten Tor-/Dosensichtungen (inkl. korrelierter Nah-Dosen-Fehler und Linksneigung) sowie Gyro- bzw. TurnVO-Drift bzw. Tabelle. Bandenanteil und Nachlauf bei Drehungen (`8,8° / 14,9° / 3,6°`, sofern `sim_s1_v7` nicht schon passend) werden realistisch abgebildet.
+2. **Realistische, korrelierte Sicherheits- und Greif-Bits (HighLevel + NetResearch):**
+   - `cip`-Aussetzer als **Zwei-Zustands-Markov-Kette** (Parameterdatei von NetResearch; inkl. Rückfall auf Greif-Abstimmung nach Aussetzern und der neuen Abstands-Greifregel `< 16 cm`, sobald im Profil geprüft).
+   - `cip_any` meldet fremde Dosen nur noch realistisch (~9 %), nicht perfekt.
+   - `E0`-Sicherheitsbits im Training aus der **verrauschten** Pose (`wall_map`) und dem **verrauschten** `cip`-Bit (so lernt das Netz den Umgang mit `E0`-Sperren an Banden/Ecken bei `cip`-Lücken).
+3. **Episodenende wie live, Belohnung nach Wahrheit (Blocker B):**
+   - Die Episode endet nach dem **exakten Live-Prüfer** (`check`, `GoalRange`, `side_steps`, `_is_lost`, `GRAB` beim ersten bestätigten Fang — alles auf der verrauschten Karte).
+   - Die Belohnung rechnet nach **Wahrheit** mit **`goal_margin(...) >= 0`** als einziger Zieldefinition (kleine Strafe bei falschem Prüfer-Ende).
+4. **Belohnung ohne Greif-Schleife & ohne Kipppunkte (Blocker A):**
+   - `capture_bonus` (sowie Tor-Stufen / `GRAB`-Bonus) **höchstens einmal je Episode** (oder `drop_penalty = -capture_bonus` überall) → keine Loslassen/Wiedergreifen-Schleife mehr.
+   - `rail_pin_penalty` **je Meter** statt je Schritt.
+   - **`avoid`-Abstimmung als 2-Arm-Pilot:** Arm 1 startet konservativ mit `avoid_move_penalty = -8,0`, `avoid_wrong_capture = -1,0` (ohne `avoid_clearance`), Arm 2 prüft `-15,0` / `-1,5`.
+
+#### 3. Pflicht-Vorbedingung vor jedem Training & geschärfte Abnahme
+
+- **Vorbedingung (Env-Kalibrierungs-Gate, vor 1 Worker-Tag Rechenzeit):** Die vier bekannten Policies (**Skript, `ppo_b`, `ppo_e6_s0`, `ppo_d_s2`**) müssen in `RLPushEnvV2` in der **richtigen Reihenfolge** liegen **und** `ppo_e6_s0` innerhalb von **±10 Prozentpunkten** seiner echten Pixel-Sim-Quote treffen.
+- **Geschärfte Abnahme (§12.4 ergänzt):**
+  - Checkpoints werden **nie** auf den Abnahme-Szenen ausgewählt (strikte Trennung).
+  - „Gleichauf“ auf normalen Tor-Szenen = **höchstens 5 Prozentpunkte schlechter** auf **240 Szenen** (statt 120).
+  - Kriterium 3 (Nicht-Tor-Ziele, 5-cm-Toleranz): Vergleich gegen `push_point` (keine starre Quote) **zusätzlich mit wahrer Pose** gemessen, um Skill-Qualität vom 5–8-cm-Kartenfehler zu trennen.
+- **Reihenfolge & Budget:** Trainingsstart (~1 Worker-Tag: Lehrer+BC, Pilot 3×1 Seed, Hauptlauf 2×3 Seeds) erst **nach Schritt 3**, bestandenem **Env-Kalibrierungs-Gate** und **Thomas' Go**.
