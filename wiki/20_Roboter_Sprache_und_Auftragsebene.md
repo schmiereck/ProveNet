@@ -891,7 +891,21 @@ Der Simulator lässt den Roboter schon ab etwa 17,5 cm nicht mehr näher heran, 
 
 - **Durchgespielt an allen 58 Greifphasen:** Zählt „Abstand unter 16 cm in 3 von 8 Schritten“ zusätzlich als Griff, hätte der Roboter ihn in 9 Phasen früher gemeldet und zusammen 230 Schritte gespart. In 8 davon war die Dose laut Deckenkamera wirklich da (höchstens 16 cm), in einer fehlt die Messung. In 1798369733 wäre es Schritt 64 gewesen statt des Abbruchs bei 184.
 - **Einschränkung:** beste von vier Varianten auf denselben Läufen. Der Gewinn kommt fast nur von Gelb. Was der Roboter nach dem früheren Griff getan hätte, zeigt das Nachspielen nicht.
-- **Vorschlag [O: Review Architektin]:** kein neuer Dauerschalter, sondern Teil der Griff-Erkennung im Profil. Erst im Simulator prüfen, dann live.
+- **Vorschlag war:** kein neuer Dauerschalter, sondern Teil der Griff-Erkennung im Profil. Erst im Simulator prüfen, dann live.
+
+**Ergebnis im Simulator (2026-12-27): nicht einbauen [V].** Gepaart, je 48 Szenen (Seeds 11 und 17, mit und ohne Schlupf), alle drei Banden-Schalter an. Bei „Gelb“ kommen nur 3 % der Griff-Meldungen durch, das ahmt den schwachen Schieber-Kopf nach.
+
+| Regel gilt | Szenen | ohne Hilfe am Tor | p | mit Hilfe |
+|---|---|---|---|---|
+| beim Greifen und Schieben | Gelb | 32 → 28 | 0,48 | 46 → 46 |
+| beim Greifen und Schieben | Fremddose 8 bis 11 cm neben der Zieldose | 28 → 27 | 1,0 | 45 → 45 |
+| beim Greifen und Schieben | normal | 32 → 28 | 0,34 | 47 → 46 |
+| nur beim Greifen | Gelb | 32 → 29 | 0,63 | 46 → 45 |
+| überall, aber nicht für „am Tor angekommen“ | Gelb | 32 → **11** | < 0,001 | 46 → 46 |
+
+- **Der Griff wird viel früher erkannt** (Gelb: Schritt 16 statt 35, im Median), und keine einzige Meldung der Regel war falsch. Ohne Hilfe ans Tor kommt der Roboter dadurch trotzdem nicht öfter. Mit der Regel ist häufiger ein falsches „fertig“ der erste Grund für Hilfe (12- statt 3-mal, nur beim Greifen 6-mal).
+- **Grenze der Prüfung:** Im Simulator wird auch der schwach gemeldete Griff irgendwann erkannt. In 1798369733 geschah das live nie. Für genau diesen Fall sagt der Vergleich wenig. Die Varianten „nur beim Greifen“ und „nicht für angekommen“ sind nur mit Gelb geprüft.
+- **Folge:** Die Schwäche bei Gelb gehört in den neuen Encoder (NetResearch misst Gelb im Schieber mit), nicht in eine weitere Regel.
 
 ---
 
@@ -977,6 +991,13 @@ Bei `bearing-head` bleibt zu bedenken: `b1@0` hat die Abnahme von NetResearch be
 - Der Simulator wird an den Roboter angeglichen. Dazu gehört einmalig eine Messung alt gegen Profil auf denselben 108 oder 120 Szenen, damit frühere Zahlen vergleichbar bleiben.
 - `b1@0` steht im Profil ausdrücklich als vorläufig, bis `res_v1` entschieden ist.
 - Bei `home-e3a h1` schaltet das Profil alles ab, was den Gyro braucht (z. B. `bearing-head`), statt mit einem Fehler abzubrechen.
+
+**Stand der Umsetzung (2026-12-27):**
+- **Profil `robot_v1` ist da** (HexaPush `profiles/robot_v1.json`): die Werte aus vd14, dazu Gruppe C. Vorläufig sind darin `bearing-head`, `can-bearing`, `wall-map` und `rail-pose`. `lost-alarm` fehlt wie beschlossen. `live_fsm.py` und `bench/sim_obstacle.py` lesen es mit `--profile robot_v1`. Die Aufzeichnung enthält den Namen und jeden abweichenden Wert.
+- **Schrittidentisch geprüft:** `tools/live_replay.py` lässt `live_fsm.py` auf den Bildern eines echten Laufs laufen. Alte Schalter gegen Profil: in allen 649 Schritten der vier vd14-Läufe sind alle Felder gleich.
+- **Dritter Unterschied zwischen Simulator und Roboter gefunden:** Der Simulator rechnete mit dem Schieber-Kopf `v17sfyc`, live läuft `v17s`. Das Profil nimmt für beide `v17s`.
+- **Läuft noch:** einmaliger Vergleich bisheriger Simulator gegen Profil auf 108 Szenen.
+- **Offen:** alten Ablauf entfernen (nach Git-Tag), `stuck`-Melder, TurnVO und Stillstand-Maß zum Mitschreiben.
 
 ---
 
