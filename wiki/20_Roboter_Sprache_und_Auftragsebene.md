@@ -1229,6 +1229,9 @@ Beide Reviews (**HighLevel** §12.6 und **NetResearch** `LOGBUCH` 2026-12-27 / `
    - `capture_bonus` (sowie Tor-Stufen / `GRAB`-Bonus) **höchstens einmal je Episode** (oder `drop_penalty = -capture_bonus` überall) → keine Loslassen/Wiedergreifen-Schleife mehr.
    - `rail_pin_penalty` **je Meter** statt je Schritt.
    - **`avoid`-Abstimmung als 2-Arm-Pilot:** Arm 1 startet konservativ mit `avoid_move_penalty = -8,0`, `avoid_wrong_capture = -1,0` (ohne `avoid_clearance`), Arm 2 prüft `-15,0` / `-1,5`.
+5. **Liegende/rollende Dosen & Gelb-Aussetzer im Env (Thomas 2026-12-28):**
+   - Kleiner Anteil (~5–10 %) der `RLPushEnvV2`-Episoden startet mit einer liegenden/wegrollenden Dose (Simulator-Flag + Lage-Etikett `liegt/steht` durch HighLevel), kombiniert mit der schweren `cip`-Ausfall-Markov-Kette (deckt stehendes Gelb ~11–15 % und liegende Dosen ~22 % gemeinsam ab), damit der RL-Skill das Nachfassen lernt.
+   - **Kein** zusätzliches Feld `liegt` im Encoder und **kein** neues Feld im 46er-`obs_v2`-Vektor; keine neue Skript-Regel im Roboter (Leitplanke 4). Wahrnehmung lernt liegende/rollende Dosen erst **nach** Abschluss von Schritt 1 `(b)` im Simulator (Bedingung: kein Rückschritt bei stehenden Dosen).
 
 #### 3. Pflicht-Vorbedingung vor jedem Training & geschärfte Abnahme
 
