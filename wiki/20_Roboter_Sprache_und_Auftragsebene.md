@@ -949,3 +949,73 @@ Bei `bearing-head` bleibt zu bedenken: `b1@0` hat die Abnahme von NetResearch be
 - Der Simulator wird an den Roboter angeglichen. Dazu gehört einmalig eine Messung alt gegen Profil auf denselben 108 oder 120 Szenen, damit frühere Zahlen vergleichbar bleiben.
 - `b1@0` steht im Profil ausdrücklich als vorläufig, bis `res_v1` entschieden ist.
 - Bei `home-e3a h1` schaltet das Profil alles ab, was den Gyro braucht (z. B. `bearing-head`), statt mit einem Fehler abzubrechen.
+
+---
+
+## 12. Entwurf Vertrag `obs_v2` — allgemeiner RL-Skill für Stufe 4 (2026-12-27) [O: Review HighLevel & NetResearch]
+
+Entwurf der Architektin (`antigravity`) für **Schritt 4** des Fahrplans (§10.3). Noch **keine Code-Änderung in `HexaPush` und kein Training** — zuerst Gegenprüfung durch **HighLevel** (`CommandStack` / `order_v1`) und **NetResearch** (Wahrnehmungs-Realismus: Fehler, Ausfälle, Verzug).
+
+### 12.1 Geltungsbereich & Architektur-Prinzipien
+
+- **Zuständigkeit des Skills:** Ein gemeinsamer, gelernter RL-Skill über `E0` (`safety_v2.8`) ersetzt das bisherige `obs_v1` (`ppo_e6_s0`) **und** das Skript-Fallback `push_point` (`_route + E2 + E1`):
+  - Deckt **`GRAB`** (mit oder ohne Folgeziel `hint_xy`) **und jedes `TRANSPORT`** (Tore A/B, Ecken, Banden, freie Feldpunkte, neben/zwischen anderen Dosen) ab.
+  - **`GO`, `RELEASE`, `FACE`, `LOOK`, `ORIENT`**, aktive Kopfschwenks (`LOOK_LEFT/RIGHT/HOME`), Kabel-Entdrillen und die Abbruch-/Erfolgsprüfung (`_judge`, `GoalRange`, `_beside`, `_is_lost`, künftiger `stuck`-Melder) bleiben klar getrennt in `CommandStack` / `RLPushStack`.
+- **Strikt retina-unabhängig (Pflichtregel aus Schritt 1 / Leitplanke 4):** `obs_v2` nimmt **keine Rohpixel, keine Fovea-/Peripherie-Indizes, keine Encoder-Latents und keine farb-spezifischen Sonderfälle** entgegen — ausschließlich metrische/semantische Größen aus `E3aState`, `CaptureState` und `Order` (`order_v1`). Ein späterer Wechsel von `r48` auf `u48` oder neuer Köpfe entwertet kein trainiertes `obs_v2`-Netz.
+- **Aktionsraum & Sicherheitsschicht unverändert:** 7 Fahraktionen (`0=STOP, 1=FWD, 2=BWD, 3=TL, 4=TR, 5=AL, 6=AR`), maskiert durch `legal_action_mask(safety_bits)` und geschützt durch `apply_safety_shield_v1` (`E0`) direkt im Trainings-`step()`.
+- **Checkpoints & Laufzeit:** Selbstbeschreibende Checkpoints (`.pt` + reines NumPy `.npz` für `ProveNet/.venv`, kein `torch` im Live-Prozess, `< 0,5 ms/Schritt`) mit `obs_version = "obs_v2"` und `obs_dim = 44`; `obs_v1` bleibt während der Übergangsphase parallel ladbar.
+
+### 12.2 Beobachtungsvektor `obs_v2` (44 `float32`, rein egozentrisch, skaliert ~`[-1, 1]`)
+
+Gegenüber `obs_v1` (36 Werte) kommen genau **+8 gezielte Werte** hinzu — jedes neue Feld bildet direkt einen offenen Punkt aus `order_v1` oder den Live-Serien `vd7`–`vd13` ab:
+
+| Index | Anz. | Block | Felder & Skalierung | Neu ggü. `obs_v1` / Zweck |
+|---|---:|---|---|---|
+| `[0:7]` | 7 | **Zieldose** (Roboter-Frame) | `dx/1.0, dy/1.0, r/1.5, sin(b), cos(b), known, age/60` | unverändert bewährt (`dx, dy` clip `±1,6`, `r/1.5` clip `[0, 1.5]`) |
+| `[7:15]` | 8 | **Zielpunkt & Modus** (`order_v1`) | `gx/1.5, gy/1.5, gr/1.8, sin(gb), cos(gb), has_target, is_transport, tol_m/0.25` | **+3:** `has_target` (`0` bei reinem `GRAB` ohne `hint_xy`, dann `gx..cos(gb)=0`), `is_transport` (`0=GRAB, 1=TRANSPORT`), `tol_norm` (clip `[0, 1.5]`, z. B. `0,20` für 5-cm-Tor/Ecke vs. `0,80` für `near` 20 cm) |
+| `[15:30]` | 15 | **3 Fremddosen** (nach Abstand sortiert, unbekannt zuletzt) | je 5: `dx/1.0, dy/1.0, known, age/60, is_avoid` | **+3 (1 je Fremddose):** `is_avoid = 1.0`, wenn Dose `k ∈ Order.avoid`, sonst `0.0` — schaltet `avoid` aus `order_v1` erstmals im Skill scharf |
+| `[30:35]` | 5 | **Banden-Geometrie** (egozentrisch) | `ray_wall_dists(pose)` (`front, back, left, right` in m, clip `[0, 1.6]`), `can_wall_clear` | **+1:** `can_wall_clear = clip(min(TABLE_X - |cx|, TABLE_Y - |cy|) / 0.40, 0, 1)` (`0,5` wenn unbekannt/ungültig) — meldet explizit, wenn die Zieldose an einer Bande klemmt |
+| `[35:41]` | 6 | **Greifer & Unsicherheit** | `cip_target, cip_any, held_flag, sigma_pos/0.30, sigma_yaw_rad/1.0, since_fix/40` | **+1:** `held_flag = 1.0`, wenn `CommandStack.held == tc` (trennt flackerndes Roh-Bit `cip_target` — bei Gelb ~77 % Ausfall — vom stabilen Haltezustand; echtes Verlieren bleibt über `[0:7]` + `cip_target=0` sichtbar) |
+| `[41:44]` | 3 | **Vorherige Fahraktion** | `prev_v, prev_w, prev_is_arc` | unverändert (`0..6`) |
+
+**Übergabe aus `CommandStack`:** `CommandStack._run()` ruft den RL-Skill künftig für `o.action in ("GRAB", "TRANSPORT")` (nicht mehr nur `o.goal.anchor.cls == "goal"`) mit `(o.action, o.can, target_xy, o.tol_m, o.avoid, held=(self.held == o.can))` auf, wobei bei `GRAB` `target_xy = o.hint_xy` (`has_target = o.hint_xy is not None`) gilt.
+
+### 12.3 Trainingsumgebung, Rauschmodell & Aufgabenverteilung (`RLPushEnvV2`)
+
+1. **Physik:** Zwingend `sim_s1_v7` mit **`rail_live=True`** (`HexaPush 9b718c4`: ~3,3 mm Zurückrutschen beim Drehen an der Bande, realistischer Seiten-Schlupf entlang kurzer/langer Banden) **plus** `--real-slip`-Domain-Randomisierung.
+2. **Realistisches Rauschmodell (`E3aNoiseParamsV2` — Kalibrierung durch NetResearch):**
+   - Statt des alten `H8all-s1`-Rauschens (`v2`/`stress` mit 23–130°-Giersprüngen) trainiert jede Episode auf einer **Mischung zweier real gemessener Profile** (aus `vd6`–`vd14`):
+     - **70 % Gyro+VO-Nominal:** kleine Gierdrift (`~2–4°` Median / `~8–12°` p90), Positionsdrift (`~5–8 cm` / `~14–18 cm`, inkl. Bandendrift), realistischer Dosen-Richtungsfehler, asymmetrischer `cip`-Ausfall (wie mit `capture_map`), **1-Schritt-Verzug** zwischen Aktion und Bild/Pose-Update sowie realistische `held_flag`-Simulation (exakte `_is_lost`-Logik aus `CommandStack`, damit das Netz `held_flag` nicht blind glaubt!).
+     - **30 % Ohne-Gyro / VO-Stress:** größeres Gier-Rauschen entsprechend `TurnVO` allein (`~2,6° / 7,6°` über 10 Schritte) und häufigere Banden-/Fehlsichtungen, damit der Skill auch **ohne Gyro** stabil läuft (Leitplanke 1).
+3. **Aufgaben-Mix je Episode:**
+   - **25 % Tor A/B (`GRAB + TRANSPORT`)** — klassische Aufgabe, offen und bandennah, `tol_m = 0,05–0,10 m`.
+   - **25 % Zieldose an der Bande (`GRAB + TRANSPORT`)** — Start der Zieldose 4–10 cm vor Seiten- oder Stirnbande (trainiert direkt das Wegziehen statt Festdrücken wie in `vd10`–`vd13`).
+   - **25 % Allgemeine Zielpunkte (`GRAB + TRANSPORT`)** — zufällige gültige Tischziele: Ecken (`tol_m = 0,05`), an Banden (`0,05–0,10`), freie Feldpunkte (`0,05–0,10`), neben/zwischen anderen Dosen (`0,08–0,15`).
+   - **15 % Reines `GRAB`** (halb `has_target=0`, halb mit `hint_xy`).
+   - **10 % Korridor / erzwungenes `avoid`** (eine Fremddose gezielt nahe der direkten Linie mit `is_avoid=1.0`); zusätzlich wird `is_avoid=1.0` in den übrigen Episoden zufällig (`p ≈ 0,35`) auf einer nahen Fremddose aktiviert.
+4. **Belohnungsvertrag (`RewardParamsV2`, basierend auf `PPO E6`-Lehren):**
+   - `progress_scale = 6.0` (je Meter Annäherung Zieldose → `target_xy` im Modus `TRANSPORT`; `0` bei `GRAB` ohne `hint_xy`), `approach_scale = 0.6`, `capture_bonus = +1.0` (`+4.0` Abschlussbonus bei reinem `GRAB`, wenn 2 Schritte sauber gehalten und nicht gegen Bande gedrückt), `drop_penalty = -0.3`.
+   - `rail_pin_penalty = -0.15` je Schritt, wenn die Zieldose beim `GRAB` innerhalb 10 cm einer Bande noch näher an die Bande geschoben wird.
+   - `reached_bonus = +8.0` bei `||can_xy - target_xy|| <= tol_m` (bei Toren gestuft: `+4.0` unter `0,25 m`, `+6.0` innerhalb `tol_m = 0,10 m` und seitlich `|y| <= 0,095 m`).
+   - `foreign_move_penalty = -6.0` je Meter Bewegung einer normalen Fremddose (`PPO E6`-Optimum); **`avoid_move_penalty = -15.0`** je Meter Bewegung einer `is_avoid`-Dose plus `avoid_clearance_penalty = -0.05` je Schritt unter `0,18 m` Mittenabstand.
+   - `wrong_capture_penalty = -0.8` (`-2.0` bei `is_avoid`-Dose), `e0_block_penalty = -0.05`, `step_penalty = -0.015`, `stop_penalty = -0.02`.
+
+### 12.4 Abnahme-Kriterien (gepaarte Pixel-Sim `--rail-live`, ohne externe Hilfe, Vorhersage vor Training)
+
+Ein `obs_v2`-Netz ersetzt `ppo_e6_s0` erst, wenn alle 5 Kriterien bestanden sind:
+1. **Kein Rückschritt an Toren A/B + Gewinn an der Bande:** Auf 120 normalen Szenen mindestens gleichauf mit `ppo_e6_s0`, auf 48 Banden-Szenen signifikant höhere Quote **„am Tor ohne Hilfe“** (`p < 0,05`).
+2. **Fremddosen & `avoid`:** Messbar weniger verschobene Fremddosen / falsche Griffe als `ppo_e6_s0`; bei explizitem `avoid` signifikant weniger Kontakt/Bewegung der markierten Dose im gepaarten Vergleich (`p < 0,05`, dieselben Szenen mit vs. ohne `avoid`).
+3. **Allgemeine Nicht-Tor-Ziele (60 neue Szenen: Ecken, Banden, Feldpunkte, neben/zwischen Dosen):** Klare Verbesserung der Ankunftsquote ohne Hilfe gegenüber dem bisherigen Skript `push_point` (`p < 0,05`).
+4. **Beide Pose-Modi (Leitplanke 1):** Gemessen **mit GyroPose** *und* **ohne Gyro** (VO-/Ohne-Gyro-Profil).
+5. **Laufzeit & Kompatibilität:** Reines NumPy `.npz` `< 0,5 ms/Schritt`, alle `robot/language`- und `CommandStack`-Tests grün.
+
+### 12.5 Offene Review-Fragen an HighLevel & NetResearch [O]
+
+- **An HighLevel (`CommandStack` / `order_v1`):**
+  1. Reicht `Order` (`action, can, target_xy, hint_xy, tol_m, avoid`) sauber für alle 44 Felder, oder fehlt ein Fall (z. B. `TRANSPORT` relativ zu einer anderen Dose, deren Kartenposition sich während der Fahrt leicht verschiebt — fester Punkt `o.target_xy` vs. nachgeführter Anker)?
+  2. Passt `held_flag` sauber zu `_is_lost()` / `capture_map` und den Kopf-Glances in `RLPushStack`, oder gibt es Kantenfälle beim Übergang `GRAB → TRANSPORT`?
+  3. Ist `wall_map` (Bit 0 aus Karte) im `obs_v2`-Training der richtige Standard, sobald Gruppe C live geklärt ist?
+- **An NetResearch (Wahrnehmungs-Realismus & Training):**
+  1. Passen die Rausch-Bausteine (`Gyro+VO` 70 % / `VO-only` 30 %, 1-Schritt-Verzug, `cip`-Ausfall mit `capture_map`, Bandendrift, realistische `held_flag`-Simulation) zu dem, was die Wahrnehmung live wirklich liefert — was fehlt oder ist über-/unterschätzt?
+  2. Siehst du bei `can_wall_clear`, `tol_norm` oder `avoid_move_penalty = -15.0` ein Risiko für Belohnungs-Kipppunkte (vgl. `PPO C`/`D`) oder Sim-zu-Live-Lücken?
+  3. Welcher Trainingsaufwand (Worker-Stunden / Seeds) ist für `RLPushEnvV2` realistisch, sobald Schritt 3 + die Banden-Live-Serie durch sind?
