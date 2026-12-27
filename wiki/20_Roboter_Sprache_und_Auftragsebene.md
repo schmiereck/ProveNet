@@ -1006,6 +1006,32 @@ Bei `bearing-head` bleibt zu bedenken: `b1@0` hat die Abnahme von NetResearch be
 - **Vorhersage:** ohne Hilfe 4 von 8 am Tor (3 bis 6), mit Hilfe mindestens 7. Drehung aus dem Bild in mindestens 75 % der Schritte verwertbar, Abweichung vom Gyro im Median höchstens 0,7° je Schritt.
 - **Stillstand:** Schwelle 7,4 und die Abnahmeregeln von NetResearch (LOGBUCH, `98fed69`) bleiben unverändert. Kommen zu wenige Stillstände vor, gibt es kein Urteil.
 
+**Serie vd15, Ergebnis (2026-12-27):** 8 Läufe, alle mit Profil `robot_v1`, Rohbildern und fehlerfreiem Mitschreiben.
+
+| Vorhersage | Ergebnis | erfüllt |
+|---|---|---|
+| ohne Hilfe 4 von 8 (3 bis 6) | **2 von 8** | nein |
+| mit Hilfe mindestens 7 | 6 von 8 | nein |
+| Drehung aus dem Bild in mindestens 75 % der Schritte verwertbar | 82 % (je Lauf 78 bis 91 %) | ja |
+| Abweichung vom Gyro höchstens 0,7° je Schritt (Median) | 0,57° | ja |
+| Stillstand | zu wenige Fälle, kein Urteil | offen |
+
+NetResearch hat die Drehung aus dem Bild (2a) nach seinen vorab festgelegten Regeln als Ersatz ohne Gyro angenommen (`07079f5`). Mit Gyro wird sie weiter nur mitgeschrieben.
+
+- **„Fertig" neben dem Tor:** In vd14 und vd15 stand die Dose bei 5 von 14 Fertig-Meldungen neben dem Tor (10,7 bis 14,2 cm neben der Mitte, Grenze 10,5). Der Roboter glaubte sie jedes Mal weiter in der Mitte. Dreimal war es derselbe Lauf mit nur 2 bis 8 mm zu viel.
+- **Kein „Fertig" vor dem Tor (Rot nach A):** Die Karte stimmte, aber der gemessene Abstand war 5 bis 13 cm zu groß. ProveNets Tor-STOP hat den Lauf nach 15 Schritten zu Recht beendet. Er zählt als „mit Hilfe".
+- **Gelb:** In einem Lauf schob der Roboter die Dose rund 90 Schritte quer über den Tisch bis vor das Tor. Der Schieber-Kopf meldete sie dabei in 3 Schritten. Dafür ist der neue Encoder da.
+
+**Ursache gefunden: Der Richtungskopf b1 meldet die Torrichtung zu klein, wenn eine Dose im Schieber ist (2026-12-27).** Wahr / gemeldet (NetResearch, `scripts/hexa_b1_factor.py`): mit Dose 1,27 (95 %: 1,18 bis 1,35) vor vd14 und 1,39 (1,22 bis 1,57) in vd14 und vd15, ohne Dose 1,08 und 1,04. Zuerst sah es nach einem Fehler der Nähe aus, weil er am Tor fast immer eine Dose hält.
+
+- **Der Simulator hat diesen Fehler nicht** (dort 0,93 unter 30 cm). Seine 73 von 108 sind deshalb zu günstig. Mit künstlich eingesetztem Fehler (Faktor 0,75, nur mit Dose) fallen dieselben 108 Szenen ohne Hilfe auf **55** (+8 −26, p = 0,003), die Folgebefehle steigen von 56 auf 87. Das ist der **vierte Unterschied zwischen Simulator und Roboter**.
+- **Vorschlag [O], nicht eingebaut:** Faktor 1,27 auf die Torrichtung, nur solange der Roboter eine Dose trägt (eigener Zustand `held`, nicht das flackernde Bit). Nachgerechnet mit der echten GyroPose: Seitenfehler beim „Fertig" in vd14 und vd15 im Median 3,8 → 3,0 cm, p90 6,3 → 5,0. Von den 5 falschen Meldungen würden 2 aufgehalten, von den 9 richtigen keine. In den älteren Läufen kein Gewinn (1,6 → 1,5 cm), dort würden 3 statt 1 von 16 richtigen aufgehalten.
+- **Vorbehalt:** Die Aufteilung nach „mit Dose / ohne Dose" entstand erst nach dem ersten Blick auf die Daten.
+- **Strengere Seitengrenze statt Korrektur:** hilft kaum, weil die Pose falsch ist, nicht die Regel.
+- **Prüfpunkte für den neuen Encoder (NetResearch hat sie eingetragen):** Torrichtung und Torabstand mit Dose im Schieber getrennt ausweisen, unter 30 cm gesondert.
+
+**Absichtlicher Stillstand für die Abnahme 2b:** Thomas hat den Läufen zugestimmt, Start jeweils nur auf sein Go bei ProveNet. Weg ohne Änderung am Roboter: blaue Dose im Schieber, 30 cm vor der langen Bande, Blick quer dazu, `TRANSPORT` zu dem Tor, auf das er zu blicken glaubt. Der erste Versuch neben Tor B (1798405713) ergab keinen Stillstand: Der Roboter sah das echte Tor und lieferte die Dose dort ab. Im Simulator tat er das nicht. Diese Läufe zählen nur für 2b.
+
 ---
 
 ## 12. Vertrag `obs_v2` — allgemeiner RL-Skill für Stufe 4 (2026-12-27) [E: konsolidiert in §12.7]
