@@ -997,7 +997,9 @@ Bei `bearing-head` bleibt zu bedenken: `b1@0` hat die Abnahme von NetResearch be
 - **Schrittidentisch geprüft:** `tools/live_replay.py` lässt `live_fsm.py` auf den Bildern eines echten Laufs laufen. Alte Schalter gegen Profil: in allen 649 Schritten der vier vd14-Läufe sind alle Felder gleich.
 - **Dritter Unterschied zwischen Simulator und Roboter gefunden:** Der Simulator rechnete mit dem Schieber-Kopf `v17sfyc`, live läuft `v17s`. Das Profil nimmt für beide `v17s`.
 - **Läuft noch:** einmaliger Vergleich bisheriger Simulator gegen Profil auf 108 Szenen.
-- **Offen:** alten Ablauf entfernen (nach Git-Tag), `stuck`-Melder, TurnVO und Stillstand-Maß zum Mitschreiben.
+- **Drehung und Stillstand aus dem Bild werden mitgeschrieben** (HexaPush `3c7da39`, `robot/picture_watch.py`, Felder `cmd_watch_*`), bei jedem Lauf mit `--commands`. Nichts liest sie während des Laufs. Nachgespielt auf den vier vd14-Läufen: keine Entscheidung ändert sich, 6,5 ms je Schritt. Die Drehung weicht vom Gyro im Median um 0,5° je Schritt ab (p90 1,7°) und ist in 79 bis 90 % der Schritte verwertbar. Das Stillstand-Maß (Schwelle 7,4, vorher festgelegt) fand 9 von 11 Stillständen, alle von einer Stelle in einem Lauf, bei 1 von 187 falschen Meldungen. Das ist noch kein Nachweis, dafür braucht es neue Läufe.
+- **Prüfpunkt für den neuen Encoder:** Bei Gelb und Grün zählt der Schieber-Kopf nur zusammen mit dem Pixel-Bit (`capture-head-needs-pixel`). Das ist bei Gelb im Schieber nur in 37 % der Schritte an (NetResearch, `results/hexa_cip_unseen.json`). Beim Schieben käme also auch ein perfekter Kopf nicht darüber. Bis dahin bleibt die Regel, sie verhindert Fehlgriffe 16 bis 26 cm vor der Dose.
+- **Offen:** alten Ablauf entfernen (nach Git-Tag), `stuck`-Melder.
 
 ---
 
