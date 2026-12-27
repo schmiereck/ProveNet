@@ -1056,6 +1056,21 @@ NetResearch hat die Drehung aus dem Bild (2a) nach seinen vorab festgelegten Reg
 - **Am Tor ohne Hilfe:** Vorhersage 4 von 8 (3 bis 6), mit Hilfe mindestens 7. Acht Läufe sind zu wenige, um `robot_v2` allein daran von `robot_v1` zu unterscheiden (vd15: 2 von 8).
 - **Bekannte Grenze:** Gelb wird im Schieber weiter selten gemeldet, daran ändert `robot_v2` nichts.
 
+**Serie vd16, Ergebnis (2026-12-27, 8 Läufe mit `robot_v2`, gemessen von ProveNet, Seitenfehler von HighLevel):**
+
+| | Vorhersage | vd16 | vorher mit `robot_v1` |
+|---|---|---|---|
+| Seitenfehler beim „Fertig" am Tor (geglaubt gegen wahr), Median | höchstens 3,0 cm | **1,0 cm** (p90 2,0; größter 4,3; 9 Meldungen) ✅ | vd15 4,6 (p90 6,7), vd14 und vd15 zusammen 3,8 |
+| „Fertig" neben dem Tor | höchstens 1 | **1 von 9** ✅ | 5 von 14 |
+| Am Tor ohne Hilfe | 4 (3 bis 6) | **6 von 7 gültigen Läufen** ✅ | vd15 2 von 8 |
+| Mit Hilfe | mindestens 7 | 7 von 7 gültigen; der ungültige endete auch am Tor ✅ | vd15 6 von 8 |
+
+- **Ungültig:** 1798413317 (Rot → A), die Dose lag laut Thomas schon beim Start. Die Vorprüfung von ProveNet erkennt liegende Dosen nicht.
+- **Wie sicher:** 6 von 7 gegen 2 von 8 ist knapp gesichert (Fisher, zweiseitig p = 0,04). Zählt man den ungültigen Lauf als Misserfolg (6 von 8), ist es das nicht mehr. Die Aufstellungen waren nicht dieselben wie in vd15. Am deutlichsten ist der Seitenfehler, und genau dort setzt die Korrektur an.
+- **Das eine falsche „Fertig" ist kein Messfehler mehr** (1798413064, Grün → B): Der Roboter wusste auf 0,2 cm genau, dass die Dose 15,5 cm neben der Mitte lag. Er schob die erlaubten 12 Schritte (`side-steps`), kam an der Bande neben der Platte nicht weiter und meldete danach trotzdem `DONE`. **Vorschlag [V]:** Sind die 12 Schritte verbraucht und die Dose liegt laut Karte noch daneben, meldet er `FAILED unreachable` statt `DONE`. Das Wort gibt es in der Sprache schon.
+- **Gelb** kam 2-mal ohne Hilfe an, obwohl der Schieber-Kopf es nur in 15 % und 9 % der Schritte meldete. Die eigene Karte (`capture-map`) hat 30- und 41-mal ausgeholfen.
+- **Fremde Dosen** werden weiter mitgeschoben: Gelb schob Rot in die Ecke bei A, und einmal landete Blau mit vor Tor B. Das bleibt Aufgabe von `obs_v2`.
+
 **Abnahme 2b (Stillstand aus dem Bild), gerechnet von NetResearch (`d5633d3`): knapp nicht bestanden.** 27 Stillstände aus 6 Läufen, 292 Fenster mit Fahrt, Regeln unverändert (`98fed69`).
 
 | Maß | gefunden (verlangt 45 %) | Fehlalarm (erlaubt 8 %) | Trennung |
