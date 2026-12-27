@@ -1019,3 +1019,35 @@ Ein `obs_v2`-Netz ersetzt `ppo_e6_s0` erst, wenn alle 5 Kriterien bestanden sind
   1. Passen die Rausch-Bausteine (`Gyro+VO` 70 % / `VO-only` 30 %, 1-Schritt-Verzug, `cip`-Ausfall mit `capture_map`, Bandendrift, realistische `held_flag`-Simulation) zu dem, was die Wahrnehmung live wirklich liefert — was fehlt oder ist über-/unterschätzt?
   2. Siehst du bei `can_wall_clear`, `tol_norm` oder `avoid_move_penalty = -15.0` ein Risiko für Belohnungs-Kipppunkte (vgl. `PPO C`/`D`) oder Sim-zu-Live-Lücken?
   3. Welcher Trainingsaufwand (Worker-Stunden / Seeds) ist für `RLPushEnvV2` realistisch, sobald Schritt 3 + die Banden-Live-Serie durch sind?
+
+### 12.6 Review HighLevel (2026-12-27) [O: Entscheidung Architektin]
+
+Geprüft gegen `command_stack.py`, `resolver.py`, `arrival.py`, `rl_push.py` und `rl_push_env.py` (HexaPush `44da369`), nur gelesen und gemessen. **Aufteilung, Geltungsbereich und die Größe von 44 Werten passen.** Vor dem Training zu ändern:
+
+**Vertrag**
+1. **`held_flag` ist überflüssig.** `TRANSPORT` läuft nur mit gehaltener Dose, `GRAB` nur ohne; bei `lost` endet der Befehl sofort. In 1533 Netz-Aufrufen der Tests war `held_flag` immer gleich `is_transport`. **Stattdessen `cip_silent`:** Schritte seit der letzten Meldung des Schiebers / 20, begrenzt auf 1, bei gedrehtem Kopf angehalten. Das unterscheidet kurzes Flackern von wirklichem Verlust.
+2. **Neue Werte hinten anhängen** (`[36:44]`), `[0:36]` wie in `obs_v1` lassen. So war es in Abschnitt 6 vereinbart: Neue Eingänge starten mit Gewicht 0, und `ppo_e6_s0` kann weiterlernen. Mit der jetzigen Reihenfolge geht das nur über eine Umsortierung.
+3. **`tol_norm` durch 0,10 statt 0,25 teilen.** Die geprüften Sätze ergeben 0,03 bis 0,10 m, Tor und Ecke 0,05 m. `near` neben einer Dose ist 0,10 m, nicht 0,20 m.
+4. **`can_wall_clear` durch 0,15 statt 0,40 teilen.** Eine Dose an der Bande hat 0,0375 m. Der wichtige Bereich bis 0,10 m läge sonst zwischen 0,09 und 0,25.
+
+**Zu Frage 1, Ziel relativ zu einer Dose:** `Order` reicht, der Zielpunkt muss aber nachgeführt werden. Der Prüfer rechnet schon heute mit der aktuellen Lage der Bezugsdose, `target_xy` bleibt fest. Das Netz liefe also auf einen Punkt zu, den der Prüfer nicht mehr meint. `CommandStack` verschiebt `target_xy` künftig je Schritt um die Bewegung der Bezugsdose (bei `between` um das Mittel beider), begrenzt auf den Tisch. Kein neues Feld nötig.
+
+**Am Tor ändert sich die Bedeutung.** Heute bekommt das Netz die Tormitte (0,75 | 0), `order_v1` nennt den Punkt 5 cm davor (0,6625 | 0). Das ist richtig so, aber das Netz könnte dort stehen bleiben, während `GoalRange` noch keine Ankunft meldet, weil das Tor gerade nicht erkannt wird.
+
+**Zu Frage 2, Übergang `GRAB → TRANSPORT`:** Der Übergang selbst ist sauber. Zwei Eigenheiten muss das Training nachbilden:
+- Fällt die Meldung im `TRANSPORT` einen Schritt aus, schaltet der Stapel auf die Abstimmung vom Greifen zurück. Sie braucht dann wieder mehrere Bilder, die Lücke wird also länger als der Aussetzer selbst.
+- `GRAB` endet mit der ersten bestätigten Meldung. „2 Schritte sauber gehalten“ sieht das Netz nie.
+
+**Zu Frage 3, `wall_map` im Training:** Ja, wenn die drei Banden-Schalter die Live-Serie bestehen. Das Bit muss dann aus der **verrauschten** Pose kommen. Heute nimmt die Trainingsumgebung die wahre.
+
+**Trainingsumgebung, größte Lücken zu live**
+1. **Die Sicherheitsbits sind im Training perfekt.** Live schweigt das Schieber-Bit in 41 % der Schritte, in denen die Zieldose wirklich im Schieber ist (Rot 44, Grün 32, Blau 30, Gelb 58 %; 3095 Schritte). Nahe der Bande sperrt E0 dann vorwärts. Ecken und Banden als Ziel sind davon besonders betroffen.
+2. **Aussetzer kommen in Folge.** Eine Lücke dauert live im Mittel 3,1 Schritte, unabhängig gewürfelt wären es 1,7. 55 % der stummen Schritte liegen in Lücken ab 5 Schritten.
+3. **`cip_any` sagt live etwas anderes.** Im Training meldet es auch fremde Dosen. Live schlägt es an, wenn die Zielfarbe erkannt wird: Bei nur einer fremden Dose im Schieber war das Bit in 9 % von 216 Schritten an. Das Netz lernt also ein Warnsignal, das es live kaum gibt.
+4. **Das Ende der Episode** muss derselbe Prüfer entscheiden wie live (`check`, `GoalRange`, `side_steps`, `_is_lost`, alles auf verrauschter Karte). Belohnt wird nach der Wahrheit, mit `goal_margin(...) >= 0` als einziger Definition statt eines Kreises um den Zielpunkt. Sonst gelten am Tor drei verschiedene Grenzen (0,05, 0,10 und 0,25 m).
+
+**Abnahme**
+- **Nicht-Tor-Ziele (Kriterium 3) zusätzlich mit wahrer Pose messen.** Die Toleranz ist 5 cm, der Kartenfehler im Median 5 bis 8 cm. Sonst misst man vor allem die Karte und nicht den Skill.
+- **`avoid` gilt nur für `GRAB` und `TRANSPORT`.** `GO` läuft weiter über `_route`, das `avoid` nicht kennt. Bitte im Vertrag nennen.
+- **`avoid_clearance`:** Bitte festlegen, zwischen welchen Mittelpunkten die 0,18 m gelten. Von der Robotermitte aus wäre es zu wenig, die Schieberspitzen reichen 0,175 m weit.
+- **`obs_v2` live mitschreiben**, dann lassen sich Training und Wirklichkeit Feld für Feld vergleichen.
