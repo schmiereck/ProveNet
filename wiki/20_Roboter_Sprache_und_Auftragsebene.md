@@ -1042,6 +1042,17 @@ NetResearch hat die Drehung aus dem Bild (2a) nach seinen vorab festgelegten Reg
 
 **Absichtlicher Stillstand für die Abnahme 2b:** Thomas hat den Läufen zugestimmt, Start jeweils nur auf sein Go bei ProveNet. Weg ohne Änderung am Roboter: blaue Dose im Schieber, 30 cm vor der langen Bande, Blick quer dazu, `TRANSPORT` zu dem Tor, auf das er zu blicken glaubt. Der erste Versuch neben Tor B (1798405713) ergab keinen Stillstand: Der Roboter sah das echte Tor und lieferte die Dose dort ab. Im Simulator tat er das nicht. Diese Läufe zählen nur für 2b. Der zweite Versuch an der langen Bande (1798406019) hatte zu viel Anlauf. Startet er mit der Dose schon an der Bande, klappt es: 1798406711 ergab nach ProveNets Zählung 6 Fenster, 1798407229 4 bis 5, 1798407541 keins (er drehte weg). Gewertet wird erst von NetResearch.
 
+**Abnahme 2b (Stillstand aus dem Bild), gerechnet von NetResearch (`d5633d3`): knapp nicht bestanden.** 27 Stillstände aus 6 Läufen, 292 Fenster mit Fahrt, Regeln unverändert (`98fed69`).
+
+| Maß | gefunden (verlangt 45 %) | Fehlalarm (erlaubt 8 %) | Trennung |
+|---|---|---|---|
+| ausgerichtet, Schwelle 7,4 | 12 von 27 = 44,4 % | 2,4 % | 0,913 |
+| HighLevels Maß, Schwelle 14 | 6 von 27 = 22,2 % | 3,8 % | 0,836 |
+
+- Es fehlt ein einziger Fall, die Regel wird nicht nachträglich gelockert. Von den 14 herbeigeführten Stillständen fand das Maß nur 2, von den 13 von selbst entstandenen 10 (12 davon aus einem Lauf).
+- **Folge:** Das Zeichen kommt nicht in den internen `stuck`-Melder, es wird weiter nur mitgeschrieben. Der Melder muss vorerst ohne es auskommen. Keine weiteren Festlauf-Läufe dafür, normale Serien sammeln von selbst Fälle.
+- **Einschränkung:** Alle herbeigeführten Stillstände liegen an der langen Bande, fast alle bei x = 0.
+
 ---
 
 ## 12. Vertrag `obs_v2` — allgemeiner RL-Skill für Stufe 4 (2026-12-27) [E: konsolidiert in §12.7]
