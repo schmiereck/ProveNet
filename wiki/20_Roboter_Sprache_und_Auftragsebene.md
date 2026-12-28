@@ -1520,3 +1520,13 @@ Gemessen mit `qwen3:4b-instruct` an einer neuen Prüfgruppe (x01 bis x16, vor de
 - **Keine feste Farbliste, auch nicht mit „other“:** Aus der orangen Dose wurde sofort wieder heimlich die gelbe.
 - Ollama schreibt die Felder alphabetisch, egal was im Schema steht. Deshalb heißt das Formular `asked` und steht so vor `commands`.
 - **Ende der Arbeit am 4B-Modell.** Das Formular bleibt, es gilt auch für ein größeres Modell. Jede weitere Änderung am Prompt braucht eine neue Prüfgruppe.
+
+### 13.7 Merkposten für später: Choice-/Logit-API als Decision-Adapter (Idee Thomas, 2026-12-28) [I]
+
+- **Idee:** Für Modelle wie Qwen3 eine **Choice-/Logit-API** (gezieltes Logit-Scoring / `guided_choice` / `logprobs` ähnlich einem Decision Model) auf der LLM-Seite prüfen, statt lange Befehlssätze Token für Token generieren zu lassen (`robot/language` bleibt unverändert).
+- **Erwarteter Nutzen:**
+  1. **Latenz:** Ein einzelner Forward-Pass über eine kleine Kandidatenmenge (z. B. `< 1 s` statt `22–33 s` auf CPU).
+  2. **Kalibrierte Unsicherheit:** Die Logit-Spanne zwischen Platz 1 und Platz 2 liefert ein direktes Konfidenzmaß, um bei Unsicherheit sauber nachzufragen statt falsch zu handeln.
+  3. **Passende Einsatzorte:** Besonders geeignet für **Fehler-Erholung** nach `FAILED lost / unreachable / not_found` (kleine feste Auswahl gültiger Folgeaktionen) sowie ggf. schrittweise Slot-Auswahl.
+- **Bekannte Falle aus §13.6 mitnehmen:** Geschlossene Auswahllisten (selbst mit `other`) können unbekannte Begriffe wie „orange“ still auf eine gültige Farbe abbilden — bei offenen Nutzereingaben muss entweder die Logit-Unsicherheit sauber greifen oder die freie Benennung erhalten bleiben.
+- **Timing:** Kein Umbau während Schritt 4 (`obs_v2`); erst bei einem späteren Ausbau der LLM-Anbindung in Schritt 5 wieder aufgreifen.
