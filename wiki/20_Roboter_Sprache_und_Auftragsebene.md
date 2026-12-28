@@ -1285,6 +1285,21 @@ Beide Reviews (**HighLevel** §12.6 und **NetResearch** `LOGBUCH` 2026-12-27 / `
   - **Gate-Regel:** Skript klar zuletzt; korrekte Reihenfolge für jedes Paar, das sich in der neuen Pixel-Sim gepaart mit `p < 0,05` trennt; **und** `ppo_e6_s0` innerhalb von **±10 Prozentpunkten** seiner neuen Pixel-Sim-Quote.
   - **Erster Durchgang (HighLevel, 2026-12-28; 216 Szenen, Seeds 11/13/17/19, `robot_v3`): nach dieser Regel nicht bestanden.** Allein am Tor über die ganze Befehlsfolge, Pixel-Sim gegen `RLPushEnvV2` (HexaPush `85bacc6`, Fehlermodell NetResearch `c9468e4`): `ppo_e6_s0` 60,2 gegen 70,4 % (+10,2 ± 8,9), `ppo_b` 58,3 gegen 67,6 % (+9,3 ± 8,6). In der Pixel-Sim trennt sich kein Netzpaar (`p` 0,75 / 0,74 / 1,0). Der Unterschied entsteht vor allem auf dem Heimweg: 16 von 35 `pose_unknown` der Pixel-Sim fallen nach `RELEASE`, im Env 4 von 11. Bis zum Absetzen sind es +5,1 (`ppo_e6_s0`) und +2,3 Punkte (`ppo_b`). Diese Aufteilung entstand erst nach dem Ergebnis und zählt deshalb nicht.
   - **Neue Gate-Regel (antigravity, 2026-12-28, festgelegt vor dem zweiten Durchgang):** Gemessen wird **bis zum Absetzen**: kein `FAILED`, das Hilfe braucht, bevor der Roboter die Dose absetzt, und in diesem Moment steht sie wirklich am Tor (`goal_margin >= 0`). Neue Szenen: Seeds 23 und 29, je 108 (48 Banden-, 60 normale; trocken und mit Schlupf). Bestanden, wenn `ppo_e6_s0` **und** `ppo_d_s2` im Env höchstens 10 Prozentpunkte von der Pixel-Sim abweichen und das Skript in beiden Simulationen hinter beiden Netzen liegt (Vorzeichentest, je `p < 0,05`). Die ganze Folge wird mitberichtet, entscheidet aber nicht.
+  - **Erster Durchgang, nachgetragen:** `ppo_d_s2` 58,3 gegen 71,8 % über die ganze Folge (+13,4 ± 8,0), bis zum Absetzen +3,2 ± 7,3. Skript im Env 34,7 % und klar hinter allen Netzen; in der Pixel-Sim auf diesen Seeds nicht zu Ende gemessen.
+  - **Zweiter Durchgang (HighLevel, 2026-12-28; Seeds 23/29, 216 Szenen): nach der neuen Regel bestanden.**
+
+    | Policy | bis zum Absetzen: Pixel → Env | Differenz | ganze Folge (nur berichtet) |
+    |---|---|---|---|
+    | `ppo_e6_s0` | 80,6 → 74,1 % | −6,5 ± 7,8 | 62,0 → 65,7 % (+3,7 ± 9,0) |
+    | `ppo_d_s2` | 71,3 → 75,5 % | +4,2 ± 8,4 | 59,7 → 66,2 % (+6,5 ± 8,8) |
+    | Skript | 59,7 → 49,1 % | −10,6 ± 9,1 | 50,0 → 46,3 % (−3,7 ± 8,9) |
+
+    Das Skript liegt in beiden Simulationen hinter beiden Netzen (Pixel `p` < 0,001 und 0,013, Env je < 0,001). Für das Skript galt keine ±10-Grenze.
+  - **Einschränkungen (Aufschlüsselung nach dem Ergebnis, ändert das Urteil nicht):**
+    1. *Zwei Fehler heben sich teilweise auf.* Falsch abgesetzt: Pixel 29 / 41 / 36 von 216 (`ppo_e6_s0` / `ppo_d_s2` / Skript), Env 20 / 20 / 8. Hilfe vor dem Absetzen nötig: Pixel 12 / 20 / 47, Env 36 / 32 / 89. Das Env setzt also zu selten falsch ab und gibt zu oft vorher auf. Die Ursache ist nicht untersucht.
+    2. *Dose beim ersten Umschauen nicht gefunden:* Env 48 von 1080 (4,4 %, fünf neue Zufallsfolgen auf denselben 216 Szenen), Pixel 8 von 432 (1,9 %, beide Durchgänge, `ppo_e6_s0`). Das trifft alle Policies gleich, erklärt aber nur einen Teil von Punkt 1.
+    3. *Reihenfolge der Netze:* In der Pixel-Sim liegt `ppo_e6_s0` in diesem Durchgang vor `ppo_d_s2` (+50 −30, `p` = 0,033), im Env nicht (+29 −32). Die alte Regel hätte diese Reihenfolge verlangt, die neue nicht. Über beide Durchgänge (432 Szenen) ist der Unterschied in der Pixel-Sim nicht gesichert (75,0 gegen 71,1 %, `p` = 0,19).
+    4. Kleine Unterschiede zwischen Netzen zeigt das Env nicht zuverlässig. Abgenommen wird ein neues Netz deshalb nur in der Pixel-Sim; „falsch abgesetzt“ dort getrennt zählen.
 - **Geschärfte Abnahme (§12.4 ergänzt):**
   - Checkpoints werden **nie** auf den Abnahme-Szenen ausgewählt (strikte Trennung).
   - „Gleichauf“ auf normalen Tor-Szenen = **höchstens 5 Prozentpunkte schlechter** auf **240 Szenen** (statt 120).
