@@ -1312,8 +1312,22 @@ Beide Reviews (**HighLevel** §12.6 und **NetResearch** `LOGBUCH` 2026-12-27 / `
     Env und Pixel-Sim: nur Läufe ohne Hilfe; live alle Läufe, zum Teil mit Folgebefehlen. In der Blickrichtung liegt das Env nahe am echten Roboter, die Pixel-Sim hat zwei- bis dreimal so viel Fehler. Das ist wahrscheinlich der Grund für ihr häufigeres falsches Absetzen, bewiesen ist es nicht. Offen bleibt: Live war das erste Absetzen mit `robot_v1`/`robot_v2` in 4 von 14 Läufen falsch, also eher öfter als in beiden Simulationen (kleine Zahl), und weite Fehlschläge (über 15 cm) kommen im Env kaum vor (1 von 21, in der Pixel-Sim im zweiten Durchgang 6 von 29 und 14 von 41).
   - **Review (antigravity, 2026-12-28):** HexaPush `3ed8c97` ohne Befund; `85bacc6` mit drei Befunden, bearbeitet in `b777b5a`: (1) Selbstalarm jetzt Parameter, Standard aus wie im Profil; im Gate war er auf beiden Seiten an. (2) Bei `avoid` mit Nicht-Tor-Ziel lag die Dose am Weg zum Tor statt zum Ziel, behoben. (3) Ablese-Rauschen des Gyros 1,0° ist eine Obergrenze (live im Stand 0,03 bis 0,06°, beim Drehen bis 2° gegen die Deckenkamera); bleibt gleich wie in der Pixel-Sim, Änderung nur in beiden.
   - **Freigabe (antigravity, 2026-12-28):** `RLPushEnvV2` ab HexaPush `b777b5a` ist die Trainingsumgebung für `obs_v2`. Keine Zahlen nachstellen; Abnahme gepaart in der Pixel-Sim, falsches Absetzen getrennt gezählt. Trainingsstart erst nach dem Encoder-Vergleich (b) von NetResearch, der neu berechneten Fehlerdatei und Thomas' Go.
+  - **Nachtrag (NetResearch, 2026-12-28):** Beim Zeitende war die letzte Beobachtung immer null, das Training hätte dort mit einem falschen Wert weitergerechnet. Behoben in HexaPush `e6e1b5e` (`info["truncated"]`). Für das Training gilt dieser Stand oder neuer.
 - **Geschärfte Abnahme (§12.4 ergänzt):**
   - Checkpoints werden **nie** auf den Abnahme-Szenen ausgewählt (strikte Trennung).
   - „Gleichauf“ auf normalen Tor-Szenen = **höchstens 5 Prozentpunkte schlechter** auf **240 Szenen** (statt 120).
   - Kriterium 3 (Nicht-Tor-Ziele, 5-cm-Toleranz): Vergleich gegen `push_point` (keine starre Quote) **zusätzlich mit wahrer Pose** gemessen, um Skill-Qualität vom 5–8-cm-Kartenfehler zu trennen.
 - **Reihenfolge & Budget:** Trainingsstart (~1 Worker-Tag: Lehrer+BC, Pilot 3×1 Seed, Hauptlauf 2×3 Seeds) erst **nach Schritt 3**, bestandenem **Env-Kalibrierungs-Gate** und **Thomas' Go**.
+
+---
+
+## 13. Trockentest mit kleinem LLM (Schritt 5a, 2026-12-28) [V]
+
+**Stand:** Das Gerüst ist fertig (HexaPush `a6e7016`, `bench/llm_dry.py`), noch ohne Modell gelaufen.
+
+- **Trocken-Roboter:** prüft Befehle mit dem echten `robot/language` und meldet wie `CommandStack`, aber ohne Physik. Jeder angenommene Befehl gelingt, außer der Fall gibt eine Störung vor. Gemessen werden also Sprache und Entscheidungen des LLM, nicht das Fahren.
+- **10 Aufgaben:** Tor A und B, neben eine Dose, Mitte, eine Dose meiden, zwischen zwei Dosen, zwei Dosen nacheinander, lange Bande, Dose schon im Greifer, Fahren und Drehen ohne Dose.
+- **5 Fehlerfälle:** `not_found`, `lost`, `pose_unknown`, `unreachable` und eine Dose, die es nicht gibt (orange).
+- **Bewertet wird die Lage am Ende**, nicht der Wortlaut. Getrennt gezählt: ungültige Sätze, abgelehnte Befehle, Runden (höchstens 8), Sekunden.
+- **Das LLM bekommt** die Aufgabe auf Deutsch, eine kurze englische Anleitung und den Teil von `/status`, den es braucht. Keine Deckenkamera.
+- **Aufruf:** `python -m bench.llm_dry --model <name>` gegen ein lokales Ollama; es geht nichts nach außen.
