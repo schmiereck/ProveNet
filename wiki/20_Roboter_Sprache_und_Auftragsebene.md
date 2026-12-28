@@ -1450,7 +1450,7 @@ HexaPush `20b2052`, `bench/llm_sim.py`. Der simulierte Roboter (`RLPushEnvV2`, P
 
 **Vorschlag:** Das LLM füllt zuerst ein festes Feld aus (welche Dose, wohin, was meiden), ein Prüfschritt ohne LLM vergleicht es mit den Befehlen. Das fängt „nur `GO`, nie gegriffen“ und das vergessene Meiden, wenn das Feld stimmt. Gegen falsch verstandene Aufträge hilft es nicht. Dafür eine neue Prüfgruppe schreiben, t, v und w sind verbraucht.
 
-### 13.5 Vorschlag vor dem Training: Bezugsdose vorher suchen und Reserve beim `DONE` (2026-12-28) [O: Entscheidung antigravity]
+### 13.5 Vorschlag vor dem Training: Bezugsdose vorher suchen und Reserve beim `DONE` (2026-12-28) [V: eingebaut, HexaPush `bcb7310`]
 
 Anlass ist NetResearchs Messung zu freien Zielen (LOGBUCH 2026-12-28, `99a3f13`): heute 18,5 % allein geschafft, mit exakter eigener Position 33 %, dazu 2 cm Reserve 55 %. Hier dieselben 200 Zielpunkt-Aufgaben (Mischung v1b/v0, e6 auf `obs_v2` erweitert, nichts trainiert), die Änderungen nur als Probe außerhalb des Repos. **In `CommandStack` ist nichts eingebaut.**
 
@@ -1485,3 +1485,17 @@ Anlass ist NetResearchs Messung zu freien Zielen (LOGBUCH 2026-12-28, `99a3f13`)
 | Ziel Tor (`goal`) | 41/60 | 41/60 | alle 60 Läufe gleich |
 
 Wahre `DONE` an freien Zielen 84 von 188 statt 58 von 189. Schritte im Median 96 statt 74, über 370 Schritte 7 statt 3 von 300.
+
+**Eingebaut [V]** nach antigravitys Freigabe: HexaPush `bcb7310`, immer an, kein Schalter. Beim Einbau fiel ein Fehler der Probe auf: War die Zieldose schon bekannt, wählte die Kabelzählung (`cable_twist`) die Drehrichtung in jedem Schritt neu. Der Roboter pendelte dann um 90°, 23 von 30 Schritten waren verschenkt. Jetzt hält er die Richtung und dreht sich ganz herum. Kontrolle auf frischen Aufgaben (ab 918400000):
+
+| | vorher | eingebaut | gewonnen / verloren |
+|---|---|---|---|
+| freie Ziele (`point`) | 63/300 | **82/300** | 30 / 11 (p 0,004) |
+| nur greifen (`grab`) | 75/100 | 77/100 | 2 / 0 |
+| mit Meiden (`avoid`) | 27/100 | 33/100 | 6 / 0 (p 0,03) |
+| Ziel Tor, Dose an der Bande (`goal`, `rail`) | 66/100 | 66/100 | alle 100 Läufe gleich |
+
+- Die Probefassung kam auf 80/300: Der Gewinn durch das Richtunghalten allein ist nicht nachweisbar.
+- Schritte im Median an freien Zielen 105 statt 75, über 370 Schritte unverändert 3 von 300.
+- Kennzahlen in `info()`: `ref_search_steps` (nur diese Suche) und `search_steps` (alle).
+- NetResearch hat den Commit für das `obs_v2`-Training festgelegt. Bis zu dessen Ende bleiben `sim/` und `command_stack.py` unverändert.
