@@ -1530,3 +1530,26 @@ Gemessen mit `qwen3:4b-instruct` an einer neuen Prüfgruppe (x01 bis x16, vor de
   3. **Passende Einsatzorte:** Besonders geeignet für **Fehler-Erholung** nach `FAILED lost / unreachable / not_found` (kleine feste Auswahl gültiger Folgeaktionen) sowie ggf. schrittweise Slot-Auswahl.
 - **Bekannte Falle aus §13.6 mitnehmen:** Geschlossene Auswahllisten (selbst mit `other`) können unbekannte Begriffe wie „orange“ still auf eine gültige Farbe abbilden — bei offenen Nutzereingaben muss entweder die Logit-Unsicherheit sauber greifen oder die freie Benennung erhalten bleiben.
 - **Timing:** Kein Umbau während Schritt 4 (`obs_v2`); erst bei einem späteren Ausbau der LLM-Anbindung in Schritt 5 wieder aufgreifen.
+
+### 13.7 Abnahme-Skript für `obs_v2`, und ein Fehler beim Suchen (2026-12-28) [O: Entscheidungen antigravity]
+
+**`bench/accept_obs_v2.py`** (HexaPush `6633856`) prüft ein neues Schiebenetz nach §12.4 und §12.7 im Bild-Simulator, gepaart gegen `ppo_e6_s0`.
+- **Szenen:** 240 normale Tor-Fahrten, 48 mit Dose an der Bande, 60 freie Ziele, 120 mit markierter Dose (jede auch ohne Marke). Alle neu, keine kommt im Training vor. Auf ihnen wird kein Checkpoint ausgewählt.
+- **Pose:** mit Gyro (`gyro`), ohne (`h1`), freie Ziele zusätzlich mit exakter Pose (`true`).
+- **Gelöst:** kein `FAILED` vor dem Absetzen, und die Dose steht in diesem Moment wirklich richtig. Getrennt ausgewiesen: falsch abgesetzt, Abstand zum Ziel, eigener Positionsfehler, bewegte und falsch gegriffene Dosen.
+- **Anders als beim Gate (§12.7):** Der Selbstalarm ist aus wie im Profil und im Training. Der Heimweg fehlt, er hängt nicht vom Schiebenetz ab.
+- **`robot_v4` im Bild-Simulator:** lief bisher nicht, weil evC@0 das ganze Kamerabild braucht. Das Skript reicht es weiter und setzt die Schwellen je Farbe.
+- **Rechenzeit:** etwa 7 bis 9 s je Szene mit 4 Prozessen, je Netz grob 3 Stunden für alle drei Pose-Arten.
+
+**Probe mit `ppo_e6_s0`** (je 12 Szenen, nur zum Prüfen des Skripts):
+
+| gelöst | mit Gyro | ohne Gyro | exakte Pose |
+|---|---|---|---|
+| Tor | 11/12 | 7/12 | |
+| Dose an der Bande | 9/12 | 4/12 | |
+| freie Ziele | 3/12 | 1/12 | 4/12 |
+| mit Marke / ohne Marke | 3/12, 3/12 | 1/12, 2/12 | |
+
+**Fehler beim Suchen [V], noch nicht in `main`:** Kennt der Roboter die Zieldose, aber nicht die zu meidende Dose, pendelt er beim Suchen um 90° und gibt nach 30 Schritten den ganzen Auftrag mit `not_found` auf. Es ist dasselbe Pendeln wie in §13.5, dort war es nur für die neue Suche behoben. Mit gehaltener Drehrichtung im `RLPushEnvV2` (Seeds ab 919100000): `avoid` 31 → 39 von 80 (+8 −0, p 0,008), `goal` 43 → 46 von 60 (+4 −1). Schon am Anfang gescheitert: 17 → 5 und 8 → 6. Die Korrektur liegt mit Test auf dem Zweig `steady-search` (`237a129`), weil das Training auf `bcb7310` festgelegt ist. Das Training verwirft Episoden, die enden, bevor das Netz gefragt wird. Diese Aufgaben fehlen dort also, sie verfälschen nichts.
+
+**Beobachtung [O]:** Meldet der Greifer fälschlich „Dose drin“, fährt der Roboter mit `TRANSPORT` bis zu 200 Schritte ohne Dose zum Ziel, obwohl seine Karte sie einen Meter entfernt zeigt (freies Ziel 3 mit exakter Pose). `lost` verlangt bisher, dass die Dose neben dem Greifer gesehen wird. Wie oft das vorkommt, ist nicht gemessen.
