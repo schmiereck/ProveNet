@@ -1472,3 +1472,16 @@ Anlass ist NetResearchs Messung zu freien Zielen (LOGBUCH 2026-12-28, `99a3f13`)
 - **Preis:** im Median rund 40 Schritte mehr.
 - **Grenze bleibt die eigene Position.** Auch damit ist nur rund ein Drittel der `DONE` wahr (52 von 141, heute 37 von 133).
 - **Reihenfolge:** erst einbauen, dann misst NetResearch den Ausgangswert neu und berichtigt die Vorhersage, erst dann Thomas' Go. Sonst lernt das Netz mit Regeln, die danach geändert werden.
+
+**Bestätigung mit der genauen Regel auf frischen Aufgaben [V]** (Seeds ab 917300000). Die Probe oben war zu günstig angelegt: Beide Änderungen wurden an denselben 200 Aufgaben ausgewählt, und gesucht wurden auch Dosen, die nur unter `avoid` standen. Die Regel, wie sie eingebaut würde (Punkte von NetResearch):
+- Gesucht wird nur eine Dose aus dem Zielfeld des folgenden `TRANSPORT`, einmal je Befehlsfolge, mit eigenem Budget von 30 Schritten neben `STEP_LIMIT`.
+- Reserve = min(2 cm, `tol_m`/2) an freien Zielen; `obs_v2` bleibt unverändert.
+
+| | heute | mit Regel | gewonnen / verloren |
+|---|---|---|---|
+| freie Ziele (`point`) | 58/300 | **80/300** | 25 / 3 (p < 0,001) |
+| davon neben, zwischen Dosen | 8/103 | 14/103 | |
+| Dose liegt an der Bande, Ziel Tor (`rail`) | 89/150 | 89/150 | alle 150 Läufe gleich |
+| Ziel Tor (`goal`) | 41/60 | 41/60 | alle 60 Läufe gleich |
+
+Wahre `DONE` an freien Zielen 84 von 188 statt 58 von 189. Schritte im Median 96 statt 74, über 370 Schritte 7 statt 3 von 300.
