@@ -1103,7 +1103,7 @@ NetResearch hat die Drehung aus dem Bild (2a) nach seinen vorab festgelegten Reg
 - **Es fehlt vor allem die Sicht (NetResearch `473dad5`, `af16f05`, 2026-12-28).** Bei waagerechtem Kopf liegt eine umgekippte Dose im Schieber großteils unter dem Bildrand; in 43 der 183 Live-Schritte (23 %) ist praktisch nichts von ihr zu sehen. Im Simulator (400 Szenen, heutige Netze, kein neues Training) meldet `v17s` die liegende Dose waagerecht in 15,8 %, mit 9,93° gesenktem Kopf in **75,8 %**, stehende Dosen in 98,8 und 96,5 %, ohne Dose nie. Der Positionskopf taugt bei gesenktem Kopf nicht für die Schiebertasche (stehend 28 statt 92,5 %). Live ist das nicht gemessen, und für Gelb darf man es nicht übertragen (im Simulator viel zu leicht).
 - **Entscheidung antigravity [E]:** `obs_v2` bleibt bei 46 Werten und 7 Fahraktionen, das Netz kann den Kopf also nicht senken. Zuerst (b), dann Training mit liegenden Dosen bei waagerechtem Kopf. Bleibt das klar unter den 76 %, kommt der Blick nach unten in einer späteren Fassung dazu, vorher mit einer kleinen Live-Messung auf Thomas' Go.
 
-**Interner `stuck`-Melder: gemessen, noch nicht eingebaut (HighLevel, 2026-12-28) [O: Review].** Regel: Ein Befehl (`GRAB`, `TRANSPORT`, `GO`) hat den Roboter N Schritte lang nicht um mindestens 5 cm näher an Dose oder Ziel gebracht als je zuvor. Beim Tragen und Laufen zählt die eigene Karte, beim Greifen der gemessene Abstand zur Dose. Glaubt er beim Drücken gegen die Bande zu laufen, wird der beste Abstand trotzdem bald nicht mehr besser.
+**Interner `stuck`-Melder: gemessen, in zwei Formen durchgefallen, nicht auf `main` (HighLevel, 2026-12-28) [O: Review].** Regel: Ein Befehl (`GRAB`, `TRANSPORT`, `GO`) hat den Roboter N Schritte lang nicht um mindestens 5 cm näher an Dose oder Ziel gebracht als je zuvor. Beim Tragen und Laufen zählt die eigene Karte, beim Greifen der gemessene Abstand zur Dose. Glaubt er beim Drücken gegen die Bande zu laufen, wird der beste Abstand trotzdem bald nicht mehr besser.
 - **87 echte Läufe, N = 60:** 41 von 75 gescheiterten Befehlen erkannt, 8 Fehlalarme bei 265 erfüllten. Eine reine Zeitgrenze von 100 Schritten: 41 und 10. Mit der wahren Lage aus der Deckenkamera statt der eigenen: 42 und 7, das eigene Maß ist also gut genug. N ist an denselben Läufen gewählt. Von den 22 Läufen mit `robot_v1` und `robot_v2` steckten nur wenige lange fest.
 - **Simulator, N = 60, `FAILED stuck` beendet den Befehl (Szenen 11 und 17):** ohne Hilfe 75 → 74 von 108, mit Hilfe 103 → 103.
 - **Neue Szenen (13 und 19), Melder nur mitgeschrieben:** deutlich schlechter.
@@ -1117,6 +1117,18 @@ NetResearch hat die Drehung aus dem Bild (2a) nach seinen vorab festgelegten Reg
 
 - **Folge:** Keine Grenze trennt gut genug, um den Befehl einfach abzubrechen. Im Simulator befreit sich der Roboter beim Tragen oft nach 50 bis 100 Schritten von selbst.
 - **Vorschlag [V]:** `FAILED stuck` fragt nur. Kommt in der Wartezeit keine Antwort von außen, macht er mit demselben Befehl weiter (so ähnlich wie bei `pose_unknown`). Ohne Hilfe geht dann kein Lauf verloren, und ein kleines LLM erfährt es früh. Je Befehl höchstens eine solche Frage.
+- **Ergebnis dieses Vorschlags (N = 60, dieselben 216 Szenen, Bedingungen vorher mit antigravity festgelegt): nicht bestanden.** Gefragt wird in 29 Szenen, die übrigen 187 verlaufen gleich.
+
+| | allein am Tor | am Tor | Befehle von außen | Schritte im Mittel | Schritte in den 29 Szenen |
+|---|---|---|---|---|---|
+| `robot_v3` | 130 | 204 | 138 | 174 | 289 |
+| fragt, niemand antwortet | 128 (+3 −5) | 205 | 141 | 176 | 300 |
+| fragt, Helfer antwortet | 121 (+0 −9) | 202 (+2 −4) | 157 | 171 | 266 |
+
+  - **Ohne Antwort** war verlangt, dass keine Szene verloren geht. 128 statt 130 ist im Bereich des Zufalls (p = 0,73), denn schon ein Schritt Stehen ändert den weiteren Verlauf. Belegt ist „kostet nichts" damit aber nicht.
+  - **Mit Antwort** war ein klarer Gewinn verlangt. Die betroffenen Läufe werden etwas kürzer, es kommen aber nicht mehr an, und es braucht mehr Befehle.
+  - **Deutung (nicht eigens geprüft):** Der Helfer schickt Pose und denselben Auftrag noch einmal. Das hilft, wenn der Roboter sich verirrt hat, nicht aber, wenn er beim Schieben nicht vorankommt. Das wäre Aufgabe von `obs_v2`. Andere Antworten (loslassen und neu greifen) sind nicht geprüft.
+- **Neuer Vorschlag [V]:** Kein Anhalten. Die Zahl „seit so vielen Schritten nicht näher" nur mitschreiben und in `/status` zeigen, ohne Einfluss auf das Verhalten. So lässt sie sich in den nächsten Serien mit dem Decken-Watchdog vergleichen. Der Zweig `stuck` bleibt lokal liegen.
 
 **Abnahme 2b (Stillstand aus dem Bild), gerechnet von NetResearch (`d5633d3`): knapp nicht bestanden.** 27 Stillstände aus 6 Läufen, 292 Fenster mit Fahrt, Regeln unverändert (`98fed69`).
 
