@@ -1557,6 +1557,17 @@ Gemessen mit `qwen3:4b-instruct` an einer neuen Prüfgruppe (x01 bis x16, vor de
 | freie Ziele | 3/12 | 1/12 | 4/12 |
 | mit Marke / ohne Marke | 3/12, 3/12 | 1/12, 2/12 | |
 
-**Fehler beim Suchen [V], noch nicht in `main`:** Kennt der Roboter die Zieldose, aber nicht die zu meidende Dose, pendelt er beim Suchen um 90° und gibt nach 30 Schritten den ganzen Auftrag mit `not_found` auf. Es ist dasselbe Pendeln wie in §13.5, dort war es nur für die neue Suche behoben. Mit gehaltener Drehrichtung im `RLPushEnvV2` (Seeds ab 919100000): `avoid` 31 → 39 von 80 (+8 −0, p 0,008), `goal` 43 → 46 von 60 (+4 −1). Schon am Anfang gescheitert: 17 → 5 und 8 → 6. Die Korrektur liegt mit Test auf dem Zweig `steady-search` (`237a129`), weil das Training auf `bcb7310` festgelegt ist. Das Training verwirft Episoden, die enden, bevor das Netz gefragt wird. Diese Aufgaben fehlen dort also (von NetResearch bestätigt). Betroffen sein können alle Arten: 338 der 800 Aufgaben des Ausgangswerts haben eine zu meidende Dose.
+**Fehler beim Suchen [V], behoben in `main` seit HexaPush `e3b30bd`:** Kennt der Roboter die Zieldose, aber nicht die zu meidende Dose, pendelt er beim Suchen um 90° und gibt nach 30 Schritten den ganzen Auftrag mit `not_found` auf. Es ist dasselbe Pendeln wie in §13.5, dort war es nur für die neue Suche behoben. Mit gehaltener Drehrichtung im `RLPushEnvV2` (Seeds ab 919100000): `avoid` 31 → 39 von 80 (+8 −0, p 0,008), `goal` 43 → 46 von 60 (+4 −1). Schon am Anfang gescheitert: 17 → 5 und 8 → 6. Die Korrektur (`237a129`, mit Test) kam erst nach dem Vorversuch in `main`, weil dieser auf `bcb7310` festgelegt war. Das Training verwirft Episoden, die enden, bevor das Netz gefragt wird. Diese Aufgaben fehlen dort also (von NetResearch bestätigt). Betroffen sein können alle Arten: 338 der 800 Aufgaben des Ausgangswerts haben eine zu meidende Dose.
+
+**Nachgemessen von NetResearch** (dieselben 800 Aufgaben, allein gelöst):
+
+| | alle, vorher → nachher | `avoid`, vorher → nachher |
+|---|---|---|
+| heute | 51,1 → 56,1 % | 37,3 → 53,3 % |
+| widened | 56,4 → 60,9 % | 41,3 → 56,0 % |
+
+Die gemiedene Dose wird dabei insgesamt öfter bewegt (widened 29,9 → 38,8 % über 5 cm). Vermutlich kommen nur mehr Aufträge überhaupt bis zum Schieben, belegt ist das noch nicht [O].
+
+**Vorversuch** (auf `bcb7310`, allein gelöst): heute 51,1, widened 54,6, P1 60,4, P2 58,2, P3 60,5 %; Zielpunkt 10,0 / 20,5 / 29,5 / 28,0 / 31,0 %. In den Hauptlauf gehen P1 und P3.
 
 **Beobachtung [O]:** Meldet der Greifer fälschlich „Dose drin“, fährt der Roboter mit `TRANSPORT` bis zu 200 Schritte ohne Dose zum Ziel, obwohl seine Karte sie einen Meter entfernt zeigt (freies Ziel 3 mit exakter Pose). `lost` verlangt bisher, dass die Dose neben dem Greifer gesehen wird. Wie oft das vorkommt, ist nicht gemessen.
