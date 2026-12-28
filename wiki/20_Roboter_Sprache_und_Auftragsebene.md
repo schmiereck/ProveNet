@@ -1262,7 +1262,7 @@ Beide Reviews (**HighLevel** §12.6 und **NetResearch** `LOGBUCH` 2026-12-27 / `
 
 #### 2. Verbindliche Korrekturen an Trainingsumgebung & Belohnung (`RLPushEnvV2`)
 
-1. **Echter `GyroPose`-Filter im Env (NetResearch):** Statt handgebauter AR(1)-Fehler und Formel-`sigma` läuft der echte `GyroPose`-Filter im Env, gespeist mit simulierten Tor-/Dosensichtungen (inkl. korrelierter Nah-Dosen-Fehler, Linksneigung und Torrichtungs-Skalierung bei gehaltener Dose `0,75..1,05`, damit der Skill sowohl mit `b1@0` als auch mit einem künftigen `u48`-Encoder klarkommt) sowie Gyro- bzw. TurnVO-Drift bzw. Tabelle. Bandenanteil und Nachlauf bei Drehungen (`8,8° / 14,9° / 3,6°`, sofern `sim_s1_v7` nicht schon passend) werden realistisch abgebildet.
+1. **Echter `GyroPose`-Filter im Env (NetResearch):** Statt handgebauter AR(1)-Fehler und Formel-`sigma` läuft der echte `GyroPose`-Filter im Env, gespeist mit simulierten Tor-/Dosensichtungen (inkl. korrelierter Nah-Dosen-Fehler, Linksneigung und effektiver Torrichtungs-Skalierung bei gehaltener Dose `0,65..1,05` ohne Doppel-Korrektur, damit der Skill sowohl heutiges `b1@0` als auch künftige `u48`-Encoder abdeckt; `NetResearch c9468e4`) sowie Gyro- bzw. TurnVO-Drift bzw. Tabelle. Bandenanteil und Nachlauf bei Drehungen (`8,8° / 14,9° / 3,6°`, sofern `sim_s1_v7` nicht schon passend) werden realistisch abgebildet.
 2. **Realistische, korrelierte Sicherheits- und Greif-Bits (HighLevel + NetResearch):**
    - `cip`-Aussetzer als **Zwei-Zustands-Markov-Kette** (Parameterdatei von NetResearch; inkl. Rückfall auf Greif-Abstimmung nach Aussetzern; die im Sim nicht bestandene Abstands-Greifregel `< 16 cm` wird **nicht** aufgenommen).
    - `cip_any` meldet fremde Dosen nur noch realistisch (~9 %), nicht perfekt.
