@@ -1546,7 +1546,7 @@ Gemessen mit `qwen3:4b-instruct` an einer neuen Prüfgruppe (x01 bis x16, vor de
 2. Freie Ziele: Es entscheidet die verrauschte Pose, die exakte wird berichtet.
 3. Ist evC@0 bis dahin nicht live bestätigt, wird zusätzlich ein Vergleich mit `robot_v3` an Toren und Bande berichtet.
 4. Selbstalarm aus, Heimweg weggelassen.
-5. `steady-search` kommt nach dem Training und vor der Abnahme in `main`, für beide Netze gleich, sofern NetResearch nichts einwendet. Die Probeläufe unten zählen dann nicht, das Skript lehnt Ergebnisse von verschiedenen Code-Ständen ab.
+5. `steady-search` kommt nach dem Vorversuch und vor dem Hauptlauf in `main` (vereinbart mit NetResearch und antigravity). Der Vorversuch bleibt auf `bcb7310`, Hauptlauf und Abnahme laufen für beide Netze mit `237a129`. Sonst übt das Netz genau die Aufgaben nie, die die Abnahme danach enthält. Die Probeläufe unten zählen dann nicht, das Skript lehnt Ergebnisse von verschiedenen Code-Ständen ab.
 
 **Probe mit `ppo_e6_s0`** (je 12 Szenen, nur zum Prüfen des Skripts):
 
@@ -1557,6 +1557,6 @@ Gemessen mit `qwen3:4b-instruct` an einer neuen Prüfgruppe (x01 bis x16, vor de
 | freie Ziele | 3/12 | 1/12 | 4/12 |
 | mit Marke / ohne Marke | 3/12, 3/12 | 1/12, 2/12 | |
 
-**Fehler beim Suchen [V], noch nicht in `main`:** Kennt der Roboter die Zieldose, aber nicht die zu meidende Dose, pendelt er beim Suchen um 90° und gibt nach 30 Schritten den ganzen Auftrag mit `not_found` auf. Es ist dasselbe Pendeln wie in §13.5, dort war es nur für die neue Suche behoben. Mit gehaltener Drehrichtung im `RLPushEnvV2` (Seeds ab 919100000): `avoid` 31 → 39 von 80 (+8 −0, p 0,008), `goal` 43 → 46 von 60 (+4 −1). Schon am Anfang gescheitert: 17 → 5 und 8 → 6. Die Korrektur liegt mit Test auf dem Zweig `steady-search` (`237a129`), weil das Training auf `bcb7310` festgelegt ist. Das Training verwirft Episoden, die enden, bevor das Netz gefragt wird. Diese Aufgaben fehlen dort also, sie verfälschen nichts.
+**Fehler beim Suchen [V], noch nicht in `main`:** Kennt der Roboter die Zieldose, aber nicht die zu meidende Dose, pendelt er beim Suchen um 90° und gibt nach 30 Schritten den ganzen Auftrag mit `not_found` auf. Es ist dasselbe Pendeln wie in §13.5, dort war es nur für die neue Suche behoben. Mit gehaltener Drehrichtung im `RLPushEnvV2` (Seeds ab 919100000): `avoid` 31 → 39 von 80 (+8 −0, p 0,008), `goal` 43 → 46 von 60 (+4 −1). Schon am Anfang gescheitert: 17 → 5 und 8 → 6. Die Korrektur liegt mit Test auf dem Zweig `steady-search` (`237a129`), weil das Training auf `bcb7310` festgelegt ist. Das Training verwirft Episoden, die enden, bevor das Netz gefragt wird. Diese Aufgaben fehlen dort also (von NetResearch bestätigt). Betroffen sein können alle Arten: 338 der 800 Aufgaben des Ausgangswerts haben eine zu meidende Dose.
 
 **Beobachtung [O]:** Meldet der Greifer fälschlich „Dose drin“, fährt der Roboter mit `TRANSPORT` bis zu 200 Schritte ohne Dose zum Ziel, obwohl seine Karte sie einen Meter entfernt zeigt (freies Ziel 3 mit exakter Pose). `lost` verlangt bisher, dass die Dose neben dem Greifer gesehen wird. Wie oft das vorkommt, ist nicht gemessen.
