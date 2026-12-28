@@ -1296,10 +1296,21 @@ Beide Reviews (**HighLevel** §12.6 und **NetResearch** `LOGBUCH` 2026-12-27 / `
 
     Das Skript liegt in beiden Simulationen hinter beiden Netzen (Pixel `p` < 0,001 und 0,013, Env je < 0,001). Für das Skript galt keine ±10-Grenze.
   - **Einschränkungen (Aufschlüsselung nach dem Ergebnis, ändert das Urteil nicht):**
-    1. *Zwei Fehler heben sich teilweise auf.* Falsch abgesetzt: Pixel 29 / 41 / 36 von 216 (`ppo_e6_s0` / `ppo_d_s2` / Skript), Env 20 / 20 / 8. Hilfe vor dem Absetzen nötig: Pixel 12 / 20 / 47, Env 36 / 32 / 89. Das Env setzt also zu selten falsch ab und gibt zu oft vorher auf. Die Ursache ist nicht untersucht.
-    2. *Dose beim ersten Umschauen nicht gefunden:* Env 48 von 1080 (4,4 %, fünf neue Zufallsfolgen auf denselben 216 Szenen), Pixel 8 von 432 (1,9 %, beide Durchgänge, `ppo_e6_s0`). Das trifft alle Policies gleich, erklärt aber nur einen Teil von Punkt 1.
+    1. *Falsches Absetzen ist im Env seltener.* Beide Durchgänge zusammen (432 Szenen), falsch oder gar nicht abgesetzt: `ppo_e6_s0` Pixel 68, Env 50; `ppo_d_s2` Pixel 75, Env 46. Hilfe vor dem Absetzen nötig: 40 gegen 61 und 50 gegen 63. Erfolg fast gleich: 75,0 gegen 74,3 % und 71,1 gegen 74,8 %. Zwei weitere Env-Durchgänge auf Seeds 23/29 mit neuen Zufallszahlen bestätigen das (Erfolg über alle drei 76,1 und 74,2 %, falsch abgesetzt 9,4 und 7,9 %).
+    2. *Dose beim ersten Umschauen nicht gefunden:* Env 48 von 1080 (4,4 %), Pixel 8 von 432 (1,9 %, `ppo_e6_s0`), echte Läufe mit `v18c@1` 0 von 87. Hier ist das Env vermutlich zu streng. Im Training zählt es nicht: Episoden, die enden, bevor das Netz gefragt wird, werden verworfen.
     3. *Reihenfolge der Netze:* In der Pixel-Sim liegt `ppo_e6_s0` in diesem Durchgang vor `ppo_d_s2` (+50 −30, `p` = 0,033), im Env nicht (+29 −32). Die alte Regel hätte diese Reihenfolge verlangt, die neue nicht. Über beide Durchgänge (432 Szenen) ist der Unterschied in der Pixel-Sim nicht gesichert (75,0 gegen 71,1 %, `p` = 0,19).
     4. Kleine Unterschiede zwischen Netzen zeigt das Env nicht zuverlässig. Abgenommen wird ein neues Netz deshalb nur in der Pixel-Sim; „falsch abgesetzt“ dort getrennt zählen.
+  - **Ursachensuche zu 1 (HighLevel, 2026-12-28): kein Fehler im Env gefunden, der den Unterschied erklärt.** Kartenfehler (Median; Pose des Roboters gegen die Wahrheit, live gegen die Deckenkamera):
+
+    | | Median im Lauf | beim Absetzen |
+    |---|---|---|
+    | Env, `ppo_e6_s0` | 5,3 cm / 1,9° | 3,3 cm / 2,5° (179) |
+    | Pixel-Sim, `ppo_e6_s0` | 5,6 cm / 5,1° | nicht aufgezeichnet |
+    | live `robot_v1` (9 Läufe) | 5,8 cm / 2,7° | 3,4 cm / 1,8° (6) |
+    | live `robot_v2` (8 Läufe) | 5,3 cm / 1,6° | 2,0 cm / 2,6° (8) |
+
+    Env und Pixel-Sim: nur Läufe ohne Hilfe; live alle Läufe, zum Teil mit Folgebefehlen. In der Blickrichtung liegt das Env nahe am echten Roboter, die Pixel-Sim hat zwei- bis dreimal so viel Fehler. Das ist wahrscheinlich der Grund für ihr häufigeres falsches Absetzen, bewiesen ist es nicht. Offen bleibt: Live war das erste Absetzen mit `robot_v1`/`robot_v2` in 4 von 14 Läufen falsch, also eher öfter als in beiden Simulationen (kleine Zahl), und weite Fehlschläge (über 15 cm) kommen im Env kaum vor (1 von 21, in der Pixel-Sim im zweiten Durchgang 6 von 29 und 14 von 41).
+  - **Review (antigravity, 2026-12-28):** HexaPush `3ed8c97` ohne Befund; `85bacc6` mit drei Befunden, bearbeitet in `b777b5a`: (1) Selbstalarm jetzt Parameter, Standard aus wie im Profil; im Gate war er auf beiden Seiten an. (2) Bei `avoid` mit Nicht-Tor-Ziel lag die Dose am Weg zum Tor statt zum Ziel, behoben. (3) Ablese-Rauschen des Gyros 1,0° ist eine Obergrenze (live im Stand 0,03 bis 0,06°, beim Drehen bis 2° gegen die Deckenkamera); bleibt gleich wie in der Pixel-Sim, Änderung nur in beiden.
 - **Geschärfte Abnahme (§12.4 ergänzt):**
   - Checkpoints werden **nie** auf den Abnahme-Szenen ausgewählt (strikte Trennung).
   - „Gleichauf“ auf normalen Tor-Szenen = **höchstens 5 Prozentpunkte schlechter** auf **240 Szenen** (statt 120).
