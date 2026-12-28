@@ -1103,6 +1103,21 @@ NetResearch hat die Drehung aus dem Bild (2a) nach seinen vorab festgelegten Reg
 - **Es fehlt vor allem die Sicht (NetResearch `473dad5`, `af16f05`, 2026-12-28).** Bei waagerechtem Kopf liegt eine umgekippte Dose im Schieber großteils unter dem Bildrand; in 43 der 183 Live-Schritte (23 %) ist praktisch nichts von ihr zu sehen. Im Simulator (400 Szenen, heutige Netze, kein neues Training) meldet `v17s` die liegende Dose waagerecht in 15,8 %, mit 9,93° gesenktem Kopf in **75,8 %**, stehende Dosen in 98,8 und 96,5 %, ohne Dose nie. Der Positionskopf taugt bei gesenktem Kopf nicht für die Schiebertasche (stehend 28 statt 92,5 %). Live ist das nicht gemessen, und für Gelb darf man es nicht übertragen (im Simulator viel zu leicht).
 - **Entscheidung antigravity [E]:** `obs_v2` bleibt bei 46 Werten und 7 Fahraktionen, das Netz kann den Kopf also nicht senken. Zuerst (b), dann Training mit liegenden Dosen bei waagerechtem Kopf. Bleibt das klar unter den 76 %, kommt der Blick nach unten in einer späteren Fassung dazu, vorher mit einer kleinen Live-Messung auf Thomas' Go.
 
+**Interner `stuck`-Melder: gemessen, noch nicht eingebaut (HighLevel, 2026-12-28) [O: Review].** Regel: Ein Befehl (`GRAB`, `TRANSPORT`, `GO`) hat den Roboter N Schritte lang nicht um mindestens 5 cm näher an Dose oder Ziel gebracht als je zuvor. Beim Tragen und Laufen zählt die eigene Karte, beim Greifen der gemessene Abstand zur Dose. Glaubt er beim Drücken gegen die Bande zu laufen, wird der beste Abstand trotzdem bald nicht mehr besser.
+- **87 echte Läufe, N = 60:** 41 von 75 gescheiterten Befehlen erkannt, 8 Fehlalarme bei 265 erfüllten. Eine reine Zeitgrenze von 100 Schritten: 41 und 10. Mit der wahren Lage aus der Deckenkamera statt der eigenen: 42 und 7, das eigene Maß ist also gut genug. N ist an denselben Läufen gewählt. Von den 22 Läufen mit `robot_v1` und `robot_v2` steckten nur wenige lange fest.
+- **Simulator, N = 60, `FAILED stuck` beendet den Befehl (Szenen 11 und 17):** ohne Hilfe 75 → 74 von 108, mit Hilfe 103 → 103.
+- **Neue Szenen (13 und 19), Melder nur mitgeschrieben:** deutlich schlechter.
+
+| N | hätte Läufe unterbrochen, die allein ankamen (Szenen 13, 19) | alle 216 Szenen | schlägt an in Läufen, die Hilfe brauchten oder scheiterten (216 Szenen) |
+|---|---|---|---|
+| 40 | 16 von 55 | 23 von 130 | 33 von 86 |
+| 60 | 8 von 55 | 9 von 130 | 20 von 86 |
+| 80 | 6 von 55 | 7 von 130 | 13 von 86 |
+| 100 | 2 von 55 | 3 von 130 | 8 von 86 |
+
+- **Folge:** Keine Grenze trennt gut genug, um den Befehl einfach abzubrechen. Im Simulator befreit sich der Roboter beim Tragen oft nach 50 bis 100 Schritten von selbst.
+- **Vorschlag [V]:** `FAILED stuck` fragt nur. Kommt in der Wartezeit keine Antwort von außen, macht er mit demselben Befehl weiter (so ähnlich wie bei `pose_unknown`). Ohne Hilfe geht dann kein Lauf verloren, und ein kleines LLM erfährt es früh. Je Befehl höchstens eine solche Frage.
+
 **Abnahme 2b (Stillstand aus dem Bild), gerechnet von NetResearch (`d5633d3`): knapp nicht bestanden.** 27 Stillstände aus 6 Läufen, 292 Fenster mit Fahrt, Regeln unverändert (`98fed69`).
 
 | Maß | gefunden (verlangt 45 %) | Fehlalarm (erlaubt 8 %) | Trennung |
