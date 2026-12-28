@@ -1449,3 +1449,26 @@ HexaPush `20b2052`, `bench/llm_sim.py`. Der simulierte Roboter (`RLPushEnvV2`, P
 - Der Ollama-Prozess wächst in zwei Stunden von 4 auf 10 GB; der Prüfstand entlädt das Modell alle 10 Aufträge.
 
 **Vorschlag:** Das LLM füllt zuerst ein festes Feld aus (welche Dose, wohin, was meiden), ein Prüfschritt ohne LLM vergleicht es mit den Befehlen. Das fängt „nur `GO`, nie gegriffen“ und das vergessene Meiden, wenn das Feld stimmt. Gegen falsch verstandene Aufträge hilft es nicht. Dafür eine neue Prüfgruppe schreiben, t, v und w sind verbraucht.
+
+### 13.5 Vorschlag vor dem Training: Bezugsdose vorher suchen und Reserve beim `DONE` (2026-12-28) [O: Entscheidung antigravity]
+
+Anlass ist NetResearchs Messung zu freien Zielen (LOGBUCH 2026-12-28, `99a3f13`): heute 18,5 % allein geschafft, mit exakter eigener Position 33 %, dazu 2 cm Reserve 55 %. Hier dieselben 200 Zielpunkt-Aufgaben (Mischung v1b/v0, e6 auf `obs_v2` erweitert, nichts trainiert), die Änderungen nur als Probe außerhalb des Repos. **In `CommandStack` ist nichts eingebaut.**
+
+- **Suche vorher:** Nennt das nächste `TRANSPORT` eine Dose, die nicht auf der Karte steht, sucht der Roboter sie vor dem `GRAB` (höchstens 30 Schritte).
+- **Suche beim Halten:** dasselbe, wenn `TRANSPORT` mit Dose im Greifer `not_found` ergibt. Heute wird nur mit leerem Greifer gesucht.
+- **Reserve:** `DONE` an freien Zielen erst 2 cm innerhalb der Toleranz. Tore bleiben unverändert.
+
+| | geschafft | gegen heute (gewonnen / verloren) | neben und zwischen Dosen | Schritte (Median) |
+|---|---|---|---|---|
+| heute | 37/200 | | 3/58 | 70 |
+| Suche vorher | 41/200 | 4 / 0 | 7/58 | 88 |
+| Suche beim Halten | 41/200 | 4 / 0 | 6/58 | 81 |
+| beide Suchen | 43/200 | 6 / 0 | 8/58 | 92 |
+| Reserve | 45/200 | 14 / 6 | 7/58 | 87 |
+| **Suche vorher + Reserve** | **52/200** | **21 / 6 (p 0,006)** | **13/58** | 112 |
+
+- **Empfehlung:** Suche vorher und Reserve einbauen, ein Commit, Reserve höchstens die halbe Toleranz am Zielpunkt. Die Obergrenze war in der Probe nicht dabei.
+- **Suche beim Halten weglassen:** bringt zusätzlich nur 2 Aufgaben, und beim Drehen kann die Dose verloren gehen.
+- **Preis:** im Median rund 40 Schritte mehr.
+- **Grenze bleibt die eigene Position.** Auch damit ist nur rund ein Drittel der `DONE` wahr (52 von 141, heute 37 von 133).
+- **Reihenfolge:** erst einbauen, dann misst NetResearch den Ausgangswert neu und berichtigt die Vorhersage, erst dann Thomas' Go. Sonst lernt das Netz mit Regeln, die danach geändert werden.
