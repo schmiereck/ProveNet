@@ -1323,7 +1323,7 @@ Beide Reviews (**HighLevel** §12.6 und **NetResearch** `LOGBUCH` 2026-12-27 / `
 
 ## 13. Trockentest mit kleinem LLM (Schritt 5a, 2026-12-28) [V]
 
-**Stand:** Das Gerüst ist fertig (HexaPush `a6e7016`, `bench/llm_dry.py`), noch ohne Modell gelaufen.
+**Stand:** Mit `qwen3:4b-instruct` (2,5 GB, lokal, nur CPU) gelaufen, HexaPush `ee61f45`, `bench/llm_dry.py`. Ergebnis in 13.1.
 
 - **Trocken-Roboter:** prüft Befehle mit dem echten `robot/language` und meldet wie `CommandStack`, aber ohne Physik. Jeder angenommene Befehl gelingt, außer der Fall gibt eine Störung vor. Gemessen werden also Sprache und Entscheidungen des LLM, nicht das Fahren.
 - **10 Aufgaben:** Tor A und B, neben eine Dose, Mitte, eine Dose meiden, zwischen zwei Dosen, zwei Dosen nacheinander, lange Bande, Dose schon im Greifer, Fahren und Drehen ohne Dose.
@@ -1331,3 +1331,27 @@ Beide Reviews (**HighLevel** §12.6 und **NetResearch** `LOGBUCH` 2026-12-27 / `
 - **Bewertet wird die Lage am Ende**, nicht der Wortlaut. Getrennt gezählt: ungültige Sätze, abgelehnte Befehle, Runden (höchstens 8), Sekunden.
 - **Das LLM bekommt** die Aufgabe auf Deutsch, eine kurze englische Anleitung und den Teil von `/status`, den es braucht. Keine Deckenkamera.
 - **Aufruf:** `python -m bench.llm_dry --model <name>` gegen ein lokales Ollama; es geht nichts nach außen.
+
+### 13.1 Ergebnis (2026-12-28) [V]
+
+| Runde | Änderung | Aufgaben t | Fehlerfälle e | Prüfgruppe v |
+|---|---|---|---|---|
+| 1 | Anleitung wie entworfen | 0/10 | 1/5 | – |
+| 2 | feste Satzform beim Schreiben, Dose im TRANSPORT genannt, FACE mit Beispiel | 7/10 | 3/5 | – |
+| 3 | Klartextsatz zum Status, Farben frei, zwei Regeln mehr | 8/10 | 4/5 | – |
+| 4 | Klartextsatz: Dose noch im Greifer = nicht fertig | 9/10 | 5/5 | **9/11** |
+
+Die Zahl, die zählt, ist die der Prüfgruppe: 11 Aufgaben mit anderen Farben und Worten, vor der ersten Änderung geschrieben und nur einmal gelaufen (Runde 4). Auf t und e wurde die Anleitung abgestimmt. Jeder Fall lief je Runde einmal (Temperatur 0), Unterschiede von ein, zwei Fällen sagen also nichts.
+
+**Was gelernt wurde**
+- **Das kleine Modell versteht den Auftrag, kann aber die `_` nicht zählen.** Daran scheiterte Runde 1 fast überall. Die Form wird deshalb beim Schreiben erzwungen (regulärer Ausdruck `sentence_pattern()` im JSON-Schema von Ollama). Die Robotersprache bleibt unverändert.
+- **Nur die Form festlegen, nie den Inhalt.** Mit einer geschlossenen Farbliste wurde aus „orange“ still die gelbe Dose. Jetzt darf das Modell jede Farbe schreiben, und der Roboter lehnt unbekannte ab.
+- **Der Status braucht einen Klartextsatz** (`in_short()`): was erledigt ist, woran es hängt, was im Greifer ist. Er entsteht ohne LLM allein aus der Antwort des Roboters und gehört auf die Seite des LLM, nicht in den Roboter.
+- **`say` ist kein Beleg.** Das Modell meldet auch Erfolg, wenn die Dose falsch steht. Ob es geklappt hat, muss aus den Berichten des Roboters kommen.
+
+**Offen**
+- „Mitte der langen Bande“ wird zu „Mitte des Tisches“ (t08 in Runde 3 und 4, v06).
+- v02 „Rot zu Tor B, ohne Blau anzurühren“ (ohne Verb): das Modell dreht sich nur zum Tor.
+- **Unnötiges Meiden:** in 20 von 24 Fällen der Runde 4 nennt das Modell ungefragt eine Dose als „nicht berühren“. Im Trockentest schadet das nicht, am Roboter kann es Umwege kosten. Vor dem Einsatz lösen, danach mit einer neuen Prüfgruppe messen.
+- Tempo: im Mittel 19 s je Antwort in Runde 4, etwa 11 s in den ersten Läufen; der Unterschied ist nicht untersucht. Eine Aufgabe braucht mindestens zwei Antworten.
+- Geprüft sind nur Sprache und Entscheidungen. Fahren, Kamera und Zeitverhalten kommen hier nicht vor.
