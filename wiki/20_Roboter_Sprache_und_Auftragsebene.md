@@ -1531,7 +1531,7 @@ Gemessen mit `qwen3:4b-instruct` an einer neuen Prüfgruppe (x01 bis x16, vor de
 - **Bekannte Falle aus §13.6 mitnehmen:** Geschlossene Auswahllisten (selbst mit `other`) können unbekannte Begriffe wie „orange“ still auf eine gültige Farbe abbilden — bei offenen Nutzereingaben muss entweder die Logit-Unsicherheit sauber greifen oder die freie Benennung erhalten bleiben.
 - **Timing:** Kein Umbau während Schritt 4 (`obs_v2`); erst bei einem späteren Ausbau der LLM-Anbindung in Schritt 5 wieder aufgreifen.
 
-### 13.7 Abnahme-Skript für `obs_v2`, und ein Fehler beim Suchen (2026-12-28) [O: Entscheidungen antigravity]
+### 13.7 Abnahme-Skript für `obs_v2`, und ein Fehler beim Suchen (2026-12-28) [E: Regeln von antigravity festgelegt]
 
 **`bench/accept_obs_v2.py`** (HexaPush `6633856`) prüft ein neues Schiebenetz nach §12.4 und §12.7 im Bild-Simulator, gepaart gegen `ppo_e6_s0`.
 - **Szenen:** 240 normale Tor-Fahrten, 48 mit Dose an der Bande, 60 freie Ziele, 120 mit markierter Dose (jede auch ohne Marke). Alle neu, keine kommt im Training vor. Auf ihnen wird kein Checkpoint ausgewählt.
@@ -1540,6 +1540,13 @@ Gemessen mit `qwen3:4b-instruct` an einer neuen Prüfgruppe (x01 bis x16, vor de
 - **Anders als beim Gate (§12.7):** Der Selbstalarm ist aus wie im Profil und im Training. Der Heimweg fehlt, er hängt nicht vom Schiebenetz ab.
 - **`robot_v4` im Bild-Simulator:** lief bisher nicht, weil evC@0 das ganze Kamerabild braucht. Das Skript reicht es weiter und setzt die Schwellen je Farbe.
 - **Rechenzeit:** etwa 7 bis 9 s je Szene mit 4 Prozessen, je Netz grob 3 Stunden für alle drei Pose-Arten.
+
+**Was entscheidet [E]** (antigravity, 2026-12-28, bevor es ein neues Netz gab; im Skript fest ab HexaPush `2d8dfc6`):
+1. Beide Netze laufen mit `robot_v4`. Mit Gyro zählen alle Kriterien, ohne Gyro nur 1a (normale Tore höchstens 5 Punkte schlechter).
+2. Freie Ziele: Es entscheidet die verrauschte Pose, die exakte wird berichtet.
+3. Ist evC@0 bis dahin nicht live bestätigt, wird zusätzlich ein Vergleich mit `robot_v3` an Toren und Bande berichtet.
+4. Selbstalarm aus, Heimweg weggelassen.
+5. `steady-search` kommt nach dem Training und vor der Abnahme in `main`, für beide Netze gleich, sofern NetResearch nichts einwendet. Die Probeläufe unten zählen dann nicht, das Skript lehnt Ergebnisse von verschiedenen Code-Ständen ab.
 
 **Probe mit `ppo_e6_s0`** (je 12 Szenen, nur zum Prüfen des Skripts):
 
