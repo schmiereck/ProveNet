@@ -1380,3 +1380,23 @@ HexaPush `cd456f1`. Die Anleitung erklärt AVOID mit einem Gegenbeispiel, trennt
 - Bandenmitte wird weiter mit der Tischmitte verwechselt (w08, v06; w04 und t08 richtig), Sätze ohne Verb scheitern weiter (v02, w10).
 - Nach FAILED gibt das Modell in zwei Fällen auf (e01, e04), obwohl die Anleitung den nächsten Schritt nennt.
 - **Vorschlag:** den nächsten Schritt nach FAILED in den Klartextsatz `in_short()` schreiben, statt weiter an der Anleitung zu feilen. Danach ein zweites kleines Modell mit denselben Aufgaben vergleichen (Download nur mit Thomas' Ja).
+
+### 13.3 Nächster Schritt nach FAILED, Vergleich zweier Modelle (2026-12-28) [V]
+
+HexaPush `ad91493`. `in_short()` nennt nach FAILED den nächsten Schritt (z. B. „ORIENT, then send this command and the rest again“). Beide Modelle liefen einmal mit denselben 37 Aufgaben und derselben Anleitung, ohne „Nachdenken“ und ohne Wiederholungsstrafe (qwen3.5 bringt eine mit, unsere Sätze bestehen aus vielen `_`).
+
+| | qwen3:4b-instruct (2,5 GB) | qwen3.5:4b (3,4 GB) |
+|---|---|---|
+| Aufgaben t | 10/10 | 8/10 |
+| Fehlerfälle e | 5/5 | 5/5 |
+| Prüfgruppe v | 9/11 | 8/11 |
+| Prüfgruppe w | 8/11 | 6/11 |
+| **zusammen** | **32/37** | **27/37** |
+| unnötiges Meiden | 4 | 1 |
+| Sekunden je Antwort | 10 | 14 |
+
+- **Der Hinweis nach FAILED wirkt:** Beide Modelle lösen jetzt 6 der 7 Störfälle mit einer bekannten Dose; bei w10 verstehen sie schon den Auftrag falsch. In Runde 5 gab qwen3 bei e01 und e04 noch auf.
+- **qwen3:4b-instruct bleibt.** Der Unterschied (6 Aufgaben nur von qwen3 gelöst, 1 nur von qwen3.5) ist nicht gesichert (p 0,13), und die Anleitung ist an qwen3 entstanden. Für einen Wechsel spricht aber nichts.
+- **qwen3.5 nimmt still die falsche Dose:** Aus „lila“ wurde die blaue (v11). Bei der verlangten Dose fehlt das Meiden zweimal nur im GRAB (t05, w02).
+- **Beide scheitern an denselben vier:** v02 und w10 (Satz ohne Verb), w08 (Bandenmitte), w07 („in Ruhe lassen“). Das spricht für eine Grenze der Schnittstelle oder dieser Modellgröße, nicht für eine Schwäche eines einzelnen Modells.
+- **Vorschlag:** Das Modell füllt zuerst kurz aus, was es verstanden hat (welche Dose, wohin, was meiden), und schreibt erst dann die Befehle. Eine einfache Prüfung ohne LLM kann beides vergleichen. Danach eine neue Prüfgruppe.
