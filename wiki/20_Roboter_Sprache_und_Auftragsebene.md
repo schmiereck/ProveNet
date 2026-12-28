@@ -1321,6 +1321,15 @@ Beide Reviews (**HighLevel** §12.6 und **NetResearch** `LOGBUCH` 2026-12-27 / `
 
 ---
 
+**Neues Schieber-Netz und gemischte Fehlerdateien (2026-12-28) [V]**
+- Fehlerdatei `obsv2_noise_v1b.json` (NetResearch `5247c11`): nur die Schieber-Werte sind neu, gemessen mit evC@0. v1 ist überholt (liegende rote Dose falsch zugeordnet).
+- `RLPushEnvV2([(datei, anteil), ...])` zieht je Episode eine Datei (HexaPush `424bdde`). Jede bringt ihre eigene Regel `capture_head_needs_pixel` mit; ohne Schlüssel in der Datei gilt `true`. Mit einer einzelnen Datei ist die Folge identisch zu vorher (12 von 12 Szenen).
+- Profil `robot_v4` (HexaPush `e721558`) = `robot_v3` mit `cip_encoder` evC@0 und `capture_head_needs_pixel` false, Schwellen je Farbe vom `policy_server`. **Kandidat, auf dem Roboter noch nicht gelaufen.**
+- Abnahme-Satz (216 Szenen, gleiche Seeds), v0 → v1b, bis zum Absetzen: e6 74,1 → 74,1 %, d_s2 75,5 → 75,0 %, Skript 49,1 → 47,2 %. Falsch abgesetzt: 9,3 → 7,9 / 9,3 → 6,0 / 3,7 → 6,9 %. Kein Unterschied gesichert, Netze gegen Skript weiter p < 0,0001.
+- „Greifen gemeldet, Dose nie im Schieber“: 2 → 2, 2 → 2, 4 → 2 von 216. Keine neue Abkürzung gefunden.
+- Nach Farbe über alle drei Steuerungen: Gelb 27 besser, 15 schlechter (p 0,09), Grün 24 besser, 38 schlechter (p 0,10). Beides offen, im Training nach Farbe auswerten.
+
+
 ## 13. Trockentest mit kleinem LLM (Schritt 5a, 2026-12-28) [V]
 
 **Stand:** Mit `qwen3:4b-instruct` (2,5 GB, lokal, nur CPU) gelaufen, HexaPush `ee61f45`, `bench/llm_dry.py`. Ergebnis in 13.1.
@@ -1349,9 +1358,25 @@ Die Zahl, die zählt, ist die der Prüfgruppe: 11 Aufgaben mit anderen Farben un
 - **Der Status braucht einen Klartextsatz** (`in_short()`): was erledigt ist, woran es hängt, was im Greifer ist. Er entsteht ohne LLM allein aus der Antwort des Roboters und gehört auf die Seite des LLM, nicht in den Roboter.
 - **`say` ist kein Beleg.** Das Modell meldet auch Erfolg, wenn die Dose falsch steht. Ob es geklappt hat, muss aus den Berichten des Roboters kommen.
 
-**Offen**
+**Offen nach Runde 4** (weiter in 13.2)
 - „Mitte der langen Bande“ wird zu „Mitte des Tisches“ (t08 in Runde 3 und 4, v06).
 - v02 „Rot zu Tor B, ohne Blau anzurühren“ (ohne Verb): das Modell dreht sich nur zum Tor.
 - **Unnötiges Meiden:** in 20 von 24 Fällen der Runde 4 nennt das Modell ungefragt eine Dose als „nicht berühren“. Im Trockentest schadet das nicht, am Roboter kann es Umwege kosten. Vor dem Einsatz lösen, danach mit einer neuen Prüfgruppe messen.
 - Tempo: im Mittel 19 s je Antwort in Runde 4, etwa 11 s in den ersten Läufen; der Unterschied ist nicht untersucht. Eine Aufgabe braucht mindestens zwei Antworten.
 - Geprüft sind nur Sprache und Entscheidungen. Fahren, Kamera und Zeitverhalten kommen hier nicht vor.
+
+### 13.2 Zweite Anleitung: weniger unnötiges Meiden (2026-12-28) [V]
+
+HexaPush `cd456f1`. Die Anleitung erklärt AVOID mit einem Gegenbeispiel, trennt Bandenmitte und Tischmitte und nennt Sätze ohne Verb. Neue Prüfgruppe w (11 Aufgaben), vor der Änderung geschrieben und einmal gelaufen. Die Gruppe v ist verbraucht, weil ihre Fehler zu dieser Änderung geführt haben.
+
+| | Runde 4 | Runde 5 |
+|---|---|---|
+| ungesehene Prüfgruppe | 9/11 (v) | **8/11 (w)** |
+| bekannte Fälle t / e | 9/10, 5/5 | 10/10, 3/5 |
+| unnötiges Meiden | 20 von 24 | **4 von 24** (in w 2 von 9) |
+
+- **Ziel erreicht nur beim Meiden.** Gelöst wird nicht mehr als vorher: rund acht von zehn ungesehenen Aufgaben.
+- Einmal fehlt jetzt ein verlangtes Meiden (w07 „Gelb in Ruhe lassen“).
+- Bandenmitte wird weiter mit der Tischmitte verwechselt (w08, v06; w04 und t08 richtig), Sätze ohne Verb scheitern weiter (v02, w10).
+- Nach FAILED gibt das Modell in zwei Fällen auf (e01, e04), obwohl die Anleitung den nächsten Schritt nennt.
+- **Vorschlag:** den nächsten Schritt nach FAILED in den Klartextsatz `in_short()` schreiben, statt weiter an der Anleitung zu feilen. Danach ein zweites kleines Modell mit denselben Aufgaben vergleichen (Download nur mit Thomas' Ja).
