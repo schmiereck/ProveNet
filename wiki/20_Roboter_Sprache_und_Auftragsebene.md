@@ -1400,3 +1400,52 @@ HexaPush `ad91493`. `in_short()` nennt nach FAILED den nächsten Schritt (z. B. 
 - **qwen3.5 nimmt still die falsche Dose:** Aus „lila“ wurde die blaue (v11). Bei der verlangten Dose fehlt das Meiden zweimal nur im GRAB (t05, w02).
 - **Beide scheitern an denselben vier:** v02 und w10 (Satz ohne Verb), w08 (Bandenmitte), w07 („in Ruhe lassen“). Das spricht für eine Grenze der Schnittstelle oder dieser Modellgröße, nicht für eine Schwäche eines einzelnen Modells.
 - **Vorschlag:** Das Modell füllt zuerst kurz aus, was es verstanden hat (welche Dose, wohin, was meiden), und schreibt erst dann die Befehle. Eine einfache Prüfung ohne LLM kann beides vergleichen. Danach eine neue Prüfgruppe.
+
+### 13.4 Schritt 5b: das kleine LLM steuert den Simulator (2026-12-28) [V]
+
+HexaPush `20b2052`, `bench/llm_sim.py`. Der simulierte Roboter (`RLPushEnvV2`, Profil `robot_v4`, Fehlerdatei v1b, Netz `ppo_e6_s0`) steht hinter dem echten `CommandLink`; das LLM kennt nur `/status` und `/command`, keine Deckenkamera. 30 Aufgaben ohne vorgegebene Störung, je Aufstellung sind die Dosen um bis zu 3 cm verschoben. Es zählt, wo die Dosen wirklich stehen. `--right` schickt statt des LLM immer die richtigen Befehle: Mehr gibt das Fahren nicht her.
+
+**LLM gegen richtige Befehle** (qwen3:4b-instruct, je Zeile dieselben Aufgaben)
+
+| | LLM gelöst | richtige Befehle gelöst | Auftrag verstanden |
+|---|---|---|---|
+| Aufstellung 0 und 1 | 21/60 | 22/60 | 45/60 |
+| Aufstellung 2 und 3, leere Dosenliste heißt „not seen yet“ | 23/59 | 23/59 | 44/59 |
+
+- **Der Gleichstand täuscht.** Das Fahren scheitert so oft, dass falsche Befehle kaum auffallen. „Verstanden“ zählt deshalb getrennt: Stimmen Dose, Ziel und Meiden im letzten `TRANSPORT`, egal was der Roboter daraus macht?
+- **Rund drei von vier Aufträgen sind verstanden, und es scheitern immer dieselben:** v02 (Satz ohne Verb), w02 und w07 (Meiden) und w08 (Bandenmitte) in 4 von 4 Läufen, w03 und w04 in 3 von 4.
+- **Neuer Fehler gegenüber dem Trockentest:** Das Modell fährt mit `GO` zum Ziel, fasst die Dose nie an und meldet Erfolg (t04, w03, w05).
+- Die neue Form der leeren Liste hat das Verstehen **nicht** verbessert (45/60 und 44/59), unnötige `GO` 15 und 11. Sie bleibt, weil sie wahr ist. Der Satz „fang mit GRAB an“ hat geschadet und ist verworfen.
+- 14 s je Antwort, 3,6 Antworten je Auftrag.
+
+**Was das Fahren hergibt** (richtige Befehle, 5 Aufstellungen; dazu 15/15 „gibt es nicht“ und 6/10 „nur fahren“, zusammen 57/149)
+
+| Ziel | Läufe | gelöst | am Ende alles `DONE`, aber falsch | Roboter meldet Misserfolg |
+|---|---|---|---|---|
+| eine Dose zu einem Tor | 24 | 16 | 8 | 0 |
+| Tor, dabei eine Dose meiden | 15 | 5 | 10 (5-mal nur berührt) | 0 |
+| zwei Dosen zu Toren | 15 | 10 | 5 | 0 |
+| neben, hinter, zwischen Dosen | 40 | 5 | 17 | 18 |
+| Tischmitte | 10 | 0 | 7 | 3 |
+| lange Bande | 20 | 0 | 18 | 2 |
+
+- **Am Tor geht es um Zentimeter:** 6 der 8 Fehlschläge liegen 1 bis 3 cm seitlich neben der Toleranz, 2 zählen nach den drei Schritten rückwärts noch als „im Greifer“.
+- **Sonst ist die eigene Position zu ungenau.** Beim `DONE` des `TRANSPORT` mit der Dose im Greifer:
+
+| Ziel | `DONE` | davon falsch | Dose im Greifer: daneben (Median) | Positionsfehler dabei (Median) | Greifer leer |
+|---|---|---|---|---|---|
+| Tor | 25 | 2 | 2 cm | 4 cm | 0 |
+| Tischmitte | 8 | 8 | 4 cm | 7 cm | 1 |
+| lange Bande | 16 | 16 | 10 cm | 13 cm | 4 |
+| neben, hinter (t03, v03, w01, w03) | 9 | 8 | 7 cm | 9 cm | 2 |
+
+- **Folge für `obs_v2` [O]:** Am Tor misst der Roboter den Abstand zuletzt direkt, anderswo verlässt er sich auf seine Karte. Ein besseres Netz allein hebt diese Grenze nicht, außer es lernt, vor dem Absetzen die Position noch einmal zu sichern. Die Abnahme an freien Zielen sollte deshalb neben „gelöst“ den Abstand zum Ziel und den Positionsfehler ausweisen.
+- **Folge für die Seite außen [O]:** `DONE` ist kein Beweis, und das LLM merkt es nicht.
+
+**Gefundene Fehler**
+- **Zieldose bei zwei `GRAB` in einer Folge** (`0ae6b60`): Mit der ersten Dose im Greifer wurde schon die zweite zum Ziel. Der Roboter verlor die erste, brachte die zweite und meldete die erste. „Zwei Dosen zu Toren“ 1/15 → 10/15. Kein Live-Lauf betroffen (ProveNet), kein Einfluss auf das Training (NetResearch, 80 von 80 Episoden gleich).
+- **`ORIENT` mit Dose im Greifer kann sie verlieren,** danach kommt `precondition`. `in_short()` rät dann, neu zu greifen.
+- `ORIENT` am Anfang ersetzt die genau bekannte Startpose durch eine, die im Median 9 cm und 11° daneben liegt (60 Läufe).
+- Der Ollama-Prozess wächst in zwei Stunden von 4 auf 10 GB; der Prüfstand entlädt das Modell alle 10 Aufträge.
+
+**Vorschlag:** Das LLM füllt zuerst ein festes Feld aus (welche Dose, wohin, was meiden), ein Prüfschritt ohne LLM vergleicht es mit den Befehlen. Das fängt „nur `GO`, nie gegriffen“ und das vergessene Meiden, wenn das Feld stimmt. Gegen falsch verstandene Aufträge hilft es nicht. Dafür eine neue Prüfgruppe schreiben, t, v und w sind verbraucht.
