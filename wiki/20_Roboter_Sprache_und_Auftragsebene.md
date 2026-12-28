@@ -1499,3 +1499,24 @@ Wahre `DONE` an freien Zielen 84 von 188 statt 58 von 189. Schritte im Median 96
 - Schritte im Median an freien Zielen 105 statt 75, über 370 Schritte unverändert 3 von 300.
 - Kennzahlen in `info()`: `ref_search_steps` (nur diese Suche) und `search_steps` (alle).
 - NetResearch hat den Commit für das `obs_v2`-Training festgelegt. Bis zu dessen Ende bleiben `sim/` und `command_stack.py` unverändert.
+
+### 13.6 Das LLM füllt erst aus, was es verstanden hat (2026-12-28) [V: Trockentest]
+
+Freigegeben von antigravity. Vor den Befehlen füllt das LLM feste Felder aus: welche Dose, wohin, was nicht berührt werden darf. Eine Prüfung ohne LLM vergleicht sie mit den Befehlen. Passt etwas nicht, wird nichts ausgeführt und der Grund geht zurück. Alles liegt auf der LLM-Seite (`bench/llm_dry.py`, HexaPush `9a065d9`), der Roboter bleibt unverändert.
+
+Gemessen mit `qwen3:4b-instruct` an einer neuen Prüfgruppe (x01 bis x16, vor dem Formular geschrieben), auf Englisch, ohne Physik, je ein Durchgang:
+
+| | alter Prompt | mit Formular |
+|---|---|---|
+| gelöst | 11/16 | 12/16 |
+| falsch ausgeführt und Erfolg gemeldet | 5 | **1** |
+| stehen geblieben, nichts ausgeführt | 0 | 3 |
+| Zeit je Auftrag | 22 s | 33 s |
+
+- **Gelöst wird nicht nachweisbar mehr** (2 gewonnen, 1 verloren). Der Nutzen ist die Art der Fehler: Das LLM meldet kaum noch Erfolg für etwas, das niemand wollte.
+- **Preis:** In 2 der 3 Abbrüche (x01, x12) waren die Befehle richtig und nur das Formular falsch („vor einer Dose“ statt „Tor“). Beim dritten (x10) setzt es die Dose ab, ohne sie hinzubringen, auch nach dem Hinweis.
+- **Die Prüfung findet nur Widersprüche.** Versteht das LLM den Auftrag schon im Formular falsch, merkt sie nichts: „Tor C“ wurde Tor B (x16).
+- **Englisch und Deutsch wurden auf dieser Gruppe nicht verglichen.** An verbrauchten deutschen Aufträgen schrieb es Farben teils deutsch („blau“) und machte aus einem Satz ohne Verb „dreh dich“.
+- **Keine feste Farbliste, auch nicht mit „other“:** Aus der orangen Dose wurde sofort wieder heimlich die gelbe.
+- Ollama schreibt die Felder alphabetisch, egal was im Schema steht. Deshalb heißt das Formular `asked` und steht so vor `commands`.
+- **Ende der Arbeit am 4B-Modell.** Das Formular bleibt, es gilt auch für ein größeres Modell. Jede weitere Änderung am Prompt braucht eine neue Prüfgruppe.
