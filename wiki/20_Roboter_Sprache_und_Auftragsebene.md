@@ -1629,3 +1629,28 @@ Das Netz kann freie Ziele also deutlich besser anfahren als das Skript, die Posi
 **`robot_v3`** (nur berichtet, mit Gyro): Tor 179 → 189 (p 0,28), Bande 31 → 36 (p 0,27). Bei der Bande dreht sich das Vorzeichen gegenüber `robot_v4`, beide Unterschiede sind mit 48 Szenen nicht gesichert.
 
 **Vorschlag [O]:** Zuerst die eigene Position an freien Zielen verbessern (Kamera zuerst, Gyro als Fusion), statt länger zu trainieren. Diese Szenen sind für `obs_v2` jetzt benutzt. Ein weiterer Kandidat braucht neue Szenen oder muss offen als zweiter Versuch gezählt werden.
+
+### 13.9 Woher der eigene Positionsfehler kommt (2026-12-29) [V: Messung] [O: was gebaut wird]
+
+Nur gemessen, nichts am Roboter geändert (Go von Thomas). **Verfahren:** Alle Eingaben von `GyroPose` je Schritt aufgezeichnet, dann dieselbe Schätzung nachgerechnet und jeweils eine Eingabe durch die Wahrheit ersetzt. Simulator: 180 Läufe der Abnahme-Szenen (60 freie Ziele mit `o2m_p1_s3` und mit `ppo_e6_s0`, 60 Tor), die Nachrechnung trifft exakt. Live: 20 Läufe vd14 bis vd16 gegen die Deckenkamera, die Nachrechnung trifft auf 0,2 cm (Median). Grenze: Der Fahrweg bleibt dabei der aufgezeichnete. Skripte und Daten lokal in `HexaPush/data/pose_diag_2026-12-29/`.
+
+| Fehler in cm, Median (Anteil über 8 cm) | freie Ziele beim Absetzen, neues Netz | live, alle Schritte |
+|---|---|---|
+| wie heute | 5,9 (39 %) | 5,9 (35 %) |
+| Weg exakt | 5,1 (31 %) | 5,4 (30 %) |
+| nur Richtung zum Tor exakt | 6,4 (33 %) | 4,9 (27 %) |
+| nur Entfernung zum Tor exakt | 5,4 (20 %) | 4,6 (28 %) |
+| **Richtung und Entfernung zum Tor exakt** | **4,5 (12 %)** | **3,5 (13 %)** |
+| Tore gar nicht benutzt | 6,3 (31 %) | 15,0 (75 %) |
+
+**Hauptursache: die Messung zur Torplatte ist zu ungenau.** Bei 70 bis 90 cm streut die Entfernung um 4 bis 6 cm und die Richtung um 4 bis 5°, das sind seitlich rund 6 cm. An freien Zielen, wo das Tor weit weg oder nicht zu sehen ist, hilft der Torblick im Simulator deshalb praktisch nicht. 6 bis 12 % der Torsichtungen im Simulator und 7 bis 12 % live sind keine: Das Tor ist dort nicht im Bild.
+
+**Die vier Fragen von antigravity:**
+1. **Schlupf mit Dose: nein, die Bande ist es.** Offen läuft der Roboter live 28,8 mm je Schritt mit und 30,2 mm ohne Dose (angenommen 31,5). Nahe der Bande sind es nur 21 bis 24 mm, im Simulator 14 bis 20 mm, bei sehr großer Streuung. Vorwärts an der Bande ist an freien Zielen der größte Einzelbeitrag zum Wegfehler.
+2. **Verworfene Torblicke bei gedrehtem Kopf: praktisch keine.** Nur in 0 bis 4 % der Schritte mit Tor im Bild war der Kopf zu weit gedreht. Weitere 10 bis 14 % werden nicht erkannt.
+3. **Blinde Strecken:** Der Fehler wächst von 4,1 cm bei frischem Torblick auf 7,6 bis 8,2 cm nach 40 Schritten ohne, live von 4,2 auf 13,8 cm.
+4. **Andere Anhaltspunkte:** Eine weitere Dose ist nur in 8 bis 9 % der blinden Transportschritte zu sehen. Mit der eigenen Karte bringt sie keinen klaren Gewinn. Eine **Bande** liegt dagegen in 94 % dieser Schritte 15 bis 60 cm geradeaus. Gemessen mit ±3 cm würde sie den Anteil über 8 cm von 39 auf 22 % senken (`e6`: 35 auf 18 %), im Median 5,9 auf 4,6 cm. Mit ±8 cm bleibt der Median gleich. Der Abstand aus dem heutigen Encoder ist mit 8 bis 13 cm (§ oben) dafür zu grob.
+
+**Billige Korrekturen reichen nicht.** Live wird das Tor unter 60 cm um 3 bis 4 cm zu weit gemeldet. Eine feste Korrektur, bestimmt an Läufen vor vd14, bringt auf vd14 bis vd16 nur 5,9 → 5,7 cm (11 Läufe besser, 6 schlechter). Andere Werte für Weg, Bandenstreifen, Rauschen und Schwelle ändern im Simulator höchstens einige Zehntel cm.
+
+**Vorschlag [O]:** (1) Bei NetResearch klären, wie genau Richtung und Entfernung zur Torplatte aus dem Bild überhaupt werden können, und ob die Fehler aufeinanderfolgender Bilder zusammenhängen. (2) Eine Bandenmessung nur bauen, wenn sie auf etwa 3 cm kommt. (3) Die Trainingsumgebung an diese Fehler angleichen. Erst danach neu trainieren.
