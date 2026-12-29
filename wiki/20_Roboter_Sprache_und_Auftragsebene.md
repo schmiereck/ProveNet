@@ -1751,3 +1751,30 @@ Alle drei Regeln sind damit erfüllt. Der Gewinn ist klein: 0,3 cm im Median, un
 - Die Nachrechnung war bei der Schwelle deutlich zu optimistisch (§13.10). Erwartung an einen Lauf im Fahren daher: eher klein.
 
 **Vorschlag [O]:** ein kurzer Lauf im Fahren mit 4 / 6 cm auf Schwelle 0,9, rund 15 Minuten, die Vergleichsläufe gibt es schon. Regel von antigravity: `o2m_p1_s3` mindestens 15 von 120 freien Zielen mehr und p < 0,05, Ecke und Bande für sich ebenfalls p < 0,05, `ppo_e6_s0` am Tor höchstens 5 Punkte schlechter. Verfehlt er sie, ist die Bande als Messung im Bild für diesen Zweck erledigt.
+
+**Nachtrag: Bandenlauf zurückgestellt (Vorschlag von NetResearch, dem ich folge).** Mit Schwelle 0,9 bleibt offline selbst ohne Messfehler nur 15 → 12 % zu holen, das wäre mit 120 Aufgaben kaum nachweisbar. Stattdessen ausgezählt, woran es noch liegt.
+
+### 13.12 Woran die freien Ziele mit Schwelle 0,9 noch scheitern (2026-12-29) [V: ausgezählt, nachgerechnet] [O: Hebel]
+
+`o2m_p1_s3`, 120 freie Ziele aus §13.10, 72 nicht gelöst:
+
+| Ziele | gelöst | falsch abgesetzt, eigener Positionsfehler reicht als Erklärung | falsch abgesetzt, es fehlt mehr als der Positionsfehler | gar nicht abgesetzt |
+|---|---|---|---|---|
+| Ecke, Bande (78) | 32 | 39 | 0 | 7 |
+| Feldmitte (8) | 2 | 4 | 0 | 2 |
+| an Dosen (34) | 14 | 8 | 10 | 2 |
+
+- **Der eigene Positionsfehler bleibt der Hauptgrund** (51 von 61 falschen Absetzern; „reicht als Erklärung“ heißt: Er ist mindestens so groß wie das, was bis zum erlaubten Bereich fehlt). An Dosen kommt anderes dazu: In 7 der 10 übrigen Fälle wurde eine andere Dose um mehr als 2 cm verschoben.
+- **Ecken:** In den Aufzeichnungen aus §13.9 (15 Absetzer in Ecken, 9 falsch) bleibt die Dose in allen 9 Fällen vor der Stirnbande stehen, 6 bis 19 cm davor (erlaubt sind 5). Der Roboter hält sich jedes Mal für 3 bis 16 cm weiter vorn, als er ist.
+- **Der angenommene Weg ist mit Schwelle 0,9 die größte verbleibende Quelle.** Nachgerechnet mit exaktem Weg:
+
+| Schwelle 0,9 | Läufe besser / schlechter mit exaktem Weg | über 8 cm beim Absetzen |
+|---|---|---|
+| `o2m_p1_s3`, freie Ziele | 44 / 13 | 11 → 5 von 51 |
+| `o2m_p1_s3`, Tor | 48 / 11 | 1 → 1 von 59 |
+| `ppo_e6_s0`, freie Ziele | 50 / 10 | 12 → 3 von 34 |
+
+  Mit Dose macht ein Vorwärtsschritt im Simulator im Mittel 26 mm (mittlere Hälfte 17 bis 36), angenommen sind 31,5.
+- **Ein fester kleinerer Weg an der langen Bande hilft nicht** (Faktor 0,5 bis 0,8, fast keine Änderung). Die Streuung von Schritt zu Schritt ist das Problem, nicht nur der Mittelwert. Exakter Weg ist eine Obergrenze, und Nachrechnungen waren bisher zu optimistisch (§13.10).
+
+**Vorschlag [O]:** NetResearch schätzt, wie genau sich der gegangene Weg je Schritt aus zwei Bildern oder aus Bild und Gyro ablesen lässt, auch mit Dose im Schieber. Danach dieselbe Prüfung wie beim Torkopf: Obergrenze im Fahren, Regel vorher, kein Training davor. Zu klären ist auch, ob „bis zum Anschlag schieben“ bei Ecke und „an der Bande“ ins Training gehört statt in ein Skript.
