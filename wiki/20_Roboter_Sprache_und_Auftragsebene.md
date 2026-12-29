@@ -1944,3 +1944,20 @@ Reihenfolge von antigravity: (1) Fehlermodell der Torblicke, (2) `avoid`-Diagnos
 - Geprüft auf 12 gespeicherten Live-Läufen: gleich viele gültige Bilder wie in NetResearchs Auswertung, dieselbe Drehung in 89 bis 100 % der gültigen Schritte. Mit Gyro fährt der Simulator unverändert (5 von 5 Szenen).
 - Im Bild-Simulator ersetzt `--pose vo` das alte `h1` in der Abnahme. Dort bekommt die wahre Drehung die live gemessenen Fehler, `TurnVO` selbst wurde auf Simulator-Bildern nie geprüft.
 - **Live nie gefahren.** Nötig ist ein Lauf mit Thomas' Go, am besten mit mitgeschriebenem Gyro (`--gyro-log`) zum Vergleich. `h1` bleibt bis dahin in `live_fsm` und fällt danach weg.
+
+### 13.19 Referenzlauf auf dem berichtigten Simulator: `o2m_p1_s3` gegen `ppo_e6_s0` (2026-12-30) [V: Messung] [E: `ppo_e6_s0` bleibt]
+
+588 Fahrten je Netz auf Szenen, die noch kein Netz gesehen hat (HexaPush `afc3995`, Drähte, feste Torplatten und Schwelle 0,9 eingebaut). Nur mit Gyro. Der Lauf war vorher als neue Bezugsgröße vereinbart, **nicht als zweite Abnahme**; der Teil ohne Gyro fehlt, das Skript meldet darum „nicht vollständig“.
+
+| Aufgabe | `ppo_e6_s0` (heute) | `o2m_p1_s3` | gewonnen / verloren | p |
+|---|---|---|---|---|
+| Tor | 177 / 240 | 182 / 240 | 45 / 40 | 0,66 |
+| Dose an der Bande | 39 / 48 | 37 / 48 | 7 / 9 | 0,80 |
+| freies Ziel | 13 / 60 | 23 / 60 | 17 / 7 | 0,064 |
+| neben markierter Dose | 64 / 120 | 56 / 120 | nicht geprüft | |
+| dieselben Aufgaben ohne Markierung | 64 / 120 | 73 / 120 | nicht geprüft | |
+
+- **Regeln mit Gyro:** Tor (1a), andere Dosen (2a) und Markierung (2b) erfüllt. Bande (1b) und freie Ziele (3) nicht.
+- **Markierung (2b):** Mit Markierung bleibt die Dose in 36 von 120 Aufgaben unberührt, ohne in 21 (20 zu 5, p 0,004). Die Wirkung ist echt, aber klein, passend zu §13.17 und §13.18. Dafür löst das Netz mit Markierung weniger Aufgaben (56 gegen 73).
+- **Freie Ziele:** Das heutige Netz fährt sie nicht selbst, sondern mit dem Skript `push_point`. Der Abstand ist mit 60 Aufgaben nicht gesichert.
+- **Folge:** Es bleibt bei `ppo_e6_s0`. Für den nächsten Kandidaten sind das die Vergleichszahlen, die Szenen (31 bis 34, 37, 20261231) sind verbraucht.
