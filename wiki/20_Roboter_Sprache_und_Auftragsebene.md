@@ -1669,11 +1669,13 @@ Zusammen 81 besser, 39 schlechter (p 0,0002). Das vorher festgelegte Maß ist er
 
 **Vorschlag [O]:** (1) Schwelle 0,9 für Torsichtungen, nur in `GyroPose`, im Bild-Simulator auf neuen Szenen mit `ppo_e6_s0` prüfen, danach erst einbauen. (2) Danach ein Kopf für Torrichtung und Torentfernung auf gleichmäßigen Zellen (Training, braucht Thomas' Go). (3) Die Bande als Anhaltspunkt danach: 3 cm hält NetResearch nur bis etwa 40 cm für denkbar, und beim Schieben verdeckt die Dose den Blick. (4) Die Trainingsumgebung an diese Fehler angleichen, dann neu trainieren.
 
-### 13.10 Schwelle 0,9 für Torsichtungen im Fahren: nicht angenommen (2026-12-29) [V: Messung] [O: nächster Schritt]
+### 13.10 Schwelle 0,9 für Torsichtungen im Fahren: Urteil offen, Nachmessung nötig (2026-12-29) [V: Messung] [O: nächster Schritt]
+
+> **Berichtigung (2026-12-29, abends):** Das Messskript nahm den Positionsfehler je Lauf ein Bild zu spät: Schätzung vom vorigen Bild gegen die Wahrheit vom jetzigen. In 24 Szenen waren es dadurch 5,74 statt 4,95 cm (Median der Läufe). Regel P („Position besser“) ist deshalb **nicht gültig gemessen**, und damit ist auch das Urteil „nicht angenommen“ offen. Unberührt sind: gelöste Aufgaben, falsche Absetzer, der Fehler beim Absetzen, §13.8 und §13.9. Das Skript ist berichtigt, die Regel bleibt wörtlich gleich. Die Fahrten wiederholen sich exakt, eine Nachmessung ändert also nur die beiden Spalten zur Position. Bis dahin bleibt die Schwelle bei 0,5.
 
 Prüfung von Vorschlag (1) aus §13.9 im Bild-Simulator: 288 neue Szenen, jede einmal mit Schwelle 0,5 (heute) und einmal mit 0,9, `robot_v4` mit Gyro, `ppo_e6_s0`. Skript und Regeln standen vor dem Lauf fest (`HexaPush/bench/goal_vis.py`, Commit `3eae2f3`). Zeilen lokal in `HexaPush/data/goal_vis/`.
 
-| Szenen | gelöst | nur neu / nur alt gelöst | falsch abgesetzt | Positionsfehler, Median der Läufe | Szenen mit besserer / schlechterer Position | über 8 cm beim Absetzen |
+| Szenen | gelöst | nur neu / nur alt gelöst | falsch abgesetzt | Positionsfehler, Median der Läufe (ungültig) | Szenen mit besserer / schlechterer Position (ungültig) | über 8 cm beim Absetzen |
 |---|---|---|---|---|---|---|
 | Tor (120) | 91 → 91 | 11 / 11 | 20 → 19 | 5,1 → 4,8 cm | 67 / 51 | 4 → 1 % |
 | Bande (48) | 37 → 34 | 3 / 6 | 5 → 6 | 4,9 → 4,5 cm | 29 / 17 | 5 → 10 % |
@@ -1681,11 +1683,11 @@ Prüfung von Vorschlag (1) aus §13.9 im Bild-Simulator: 288 neue Szenen, jede e
 | **alle (288)** | **154 → 155** | 26 / 25 | 52 → 52 | 5,4 → 5,0 cm | **149 / 123 (p 0,13)** | 11 → 9 % |
 | nur berichtet: freie Ziele mit `o2m_p1_s3` (120) | 39 → 48 | 18 / 9 (p 0,12) | 70 → 61 | 5,6 → 5,2 cm | 66 / 41 (p 0,02) | 35 → 31 % |
 
-- **Position besser (Vorzeichentest p < 0,05): verfehlt.** Nicht weniger gelöst: erfüllt. Tor höchstens 5 Punkte schlechter: erfüllt. Alle drei waren verlangt, also **nicht angenommen**. Die Schwelle bleibt bei 0,5, am Roboter ändert sich nichts.
-- Ein Schaden ist nicht belegt, ein Nutzen für das heutige Netz auch nicht. Mit `o2m_p1_s3` sieht es günstiger aus. Das war aber vorher als reine Beobachtung festgelegt und zählt nicht nachträglich.
+- Position besser (Vorzeichentest p < 0,05): so gemessen verfehlt, aber ungültig (Berichtigung oben). Nicht weniger gelöst: erfüllt. Tor höchstens 5 Punkte schlechter: erfüllt. Alle drei sind verlangt.
+- Bei den gelösten Aufgaben ist weder ein Schaden noch ein Nutzen für das heutige Netz belegt. Mit `o2m_p1_s3` sieht es günstiger aus. Das war aber vorher als reine Beobachtung festgelegt und zählt nicht nachträglich.
 - **Die Nachrechnung war zu optimistisch.** Mit `o2m_p1_s3` sagte sie an freien Zielen beim Absetzen 39 → 22 % über 8 cm voraus, im Fahren sind es 35 → 31 % (andere Szenen). Die Nachrechnung hält den Fahrweg fest, im Fahren ändert er sich mit. Damit sind auch die Schätzungen in §13.9 für genauere Torblicke (39 → 27 %) nur Hinweise.
 
-**Vorschlag [O]:** Vor einem Training des neuen Torkopfes im Fahren messen, was er höchstens bringt: im Simulator den Fehler echter Torblicke künstlich um 30 % verkleinern (das hält NetResearch dort für erreichbar), Falschmeldungen lassen, auf denselben Szenen fahren. Bringt das kaum mehr gelöste Aufgaben, lohnt das Training dafür nicht.
+**Vorschlag [O]:** Vor einem Training des neuen Torkopfes im Fahren messen, was er höchstens bringt: im Simulator den Fehler echter Torblicke künstlich um 30 % verkleinern (Obergrenze, siehe unten), Falschmeldungen lassen, auf denselben Szenen fahren. Bringt das kaum mehr gelöste Aufgaben, lohnt das Training dafür nicht.
 
 **Freie Ziele nach Art aufgeschlüsselt** (Wunsch von antigravity, aus den vorhandenen Läufen, `o2m_p1_s3`, Schwelle 0,5, 120 Szenen; rechts die genaue Position aus der Abnahme, andere 60 Szenen):
 
@@ -1705,3 +1707,5 @@ Prüfung von Vorschlag (1) aus §13.9 im Bild-Simulator: 288 neue Szenen, jede e
 - **Ziele an Dosen** bleiben auch mit genauer Position schwierig (5 von 17 falsch). Dort hilft ein besserer Torblick allein nicht. Einzelne Arten haben nur 2 bis 10 Szenen, daraus folgt je Art nichts Sicheres.
 
 **Diagnose-Lauf zum Torkopf, Regel vorher festgelegt (Stoppregel von antigravity):** `o2m_p1_s3` auf denselben 120 freien Zielen, Fehler echter Torblicke mal 0,7, Falschmeldungen unverändert. Ein Training lohnt nur, wenn mindestens 12 Ziele mehr gelöst werden (39 → 51) und der Vorzeichentest p < 0,05 ergibt. Dazu `ppo_e6_s0` auf den 120 Tor-Szenen, höchstens 5 Punkte schlechter. Die Vergleichsläufe gibt es schon. Start nur mit Go von Thomas.
+
+**Was 30 % bedeuten (NetResearch, berichtigt):** Belegt ist nur der Vergleich der Zellen in der Simulation: Richtung rund 30 % genauer, Entfernung nur 11 bis 17 %. Faktor 0,7 für beides ist also eine **Obergrenze**. Verfehlt sie die Regel, lohnt ein neuer Torkopf für diesen Zweck nicht. Besteht sie, entscheidet ein zweiter Lauf mit 0,7 (Richtung) und 0,85 (Entfernung). Verkleinert wird nur, was `GyroPose` benutzt. Skript: `bench/goal_vis.py run --shrink 0.7 0.7`, Urteil mit `head`.
