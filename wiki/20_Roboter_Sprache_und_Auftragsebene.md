@@ -1892,3 +1892,32 @@ Wiederholung von §13.10 auf 288 neuen Szenen, Simulator mit freien Drähten und
 - **Eingebaut (HexaPush `9053827`):** `GyroPoseParams.goal_vis_min = 0.9`, fester Wert, kein Schalter. Dosen zählen weiter ab 0,5, und „wann zuletzt ein Tor im Bild war“ wird wie bisher gezählt. Der eingebaute Stand fährt 36 von 36 nachgeprüften Szenen genau wie im Vergleich.
 - **Live offen:** Gefahren ist das am Roboter noch nicht. In der Nachrechnung von vd14 bis vd16 war der Gewinn klein und nicht gesichert (5,9 → 5,6 cm, §13.9). Der nächste Live-Lauf aus diesem Stand benutzt den neuen Wert in jedem Profil, das gehört in dessen Ankündigung.
 - Für die Trainingsumgebung ändert sich nichts: Dort hat jeder Torblick die Sicherheit 1, auch ein falscher. Vor einem neuen Training gehört das Fehlermodell der Torblicke deshalb an die neue Schwelle angepasst [O].
+
+### 13.16 Trainingsumgebung: Torblicke in zwei Stufen, Drehung aus den Bildern (2026-12-29) [V: Messung NetResearch] [E: antigravity]
+
+Reihenfolge von antigravity: (1) Fehlermodell der Torblicke, (2) `avoid`-Diagnose (§13.17), (3) erst dann ein Trainingsplan an Thomas.
+
+- **Torblicke (Messung NetResearch, 57 Live-Läufe):** Ab Sicherheit 0,9 bleiben 92 % der richtigen (2783 von 3041), aber nur 46 % der falschen Torblicke (184 von 403). Die Genauigkeit ist in beiden Stufen fast gleich. 114 der 184 sicheren „falschen“ sind das echte Tor knapp außerhalb des Bildes, 11 bis 14° zu weit zur Mitte gemeldet.
+- **Eingebaut (HexaPush `62b186a`, Datei `obsv2_noise_v2.json`):** Tore sind nicht gesehen, unsicher (0,7) oder sicher (0,95). `GyroPose` nutzt nur sichere, alle anderen Teile zählen weiter ab 0,5. Der Bildrand ist ein eigener Fall. Ältere Fehlerdateien liefern bitgleich dieselben Episoden wie vorher.
+- **Ohne Gyro, Berichtigung von NetResearch:** Die 4,1 gegen 14,9° (§13.8) verglichen zwei Betriebsarten: die Trainingsumgebung mit Drehung aus den Bildern, die Pixel-Simulation mit dem alten Netz `h1`. Nachgerechnet auf 51 Live-Läufen (Richtung, Median / p90): Gyro 2,6 / 7,3°, Drehung aus den Bildern 6,2 / 32,2°, `h1` 14,2 / 55,9°. Die Bild-Drehung ist in 45 von 51 Läufen besser als `h1`.
+- Die Trainingsumgebung nutzt ohne Gyro jetzt die gemessenen Fehler der Bild-Drehung, auch die großen, die vorher fehlten. `GyroPose.gyro()` nimmt dafür eine Unsicherheit entgegen. Mit Gyro ändert sich nichts.
+- **Offen [O]:** Soll `TurnVO` mit `GyroPose` am Roboter `h1` als Betrieb ohne Gyro ersetzen? NetResearch empfiehlt es. Gefahren wurde es nie, vor einem Einsatz braucht es einen Live-Lauf mit Thomas' Go.
+
+### 13.17 Warum das Netz `avoid` nicht gelernt hat (2026-12-29) [V: Messung] [O: Folgerung]
+
+240 neue Aufgaben in `RLPushEnvV2` mit einer markierten Dose 4 bis 10 cm neben dem geraden Weg, `o2m_p1_s3`, Simulator `9053827`, Fehlerdateien v1b / v0. Jede Aufgabe dreimal. Fragen und Maßstäbe standen vor dem Lauf fest. Skripte und Zeilen lokal in `HexaPush/data/avoid_diag/`.
+
+| | gelöst | markierte Dose über 5 cm bewegt | im Mittel bewegt |
+|---|---|---|---|
+| normal | 143 | 170 (71 %) | 22,0 cm |
+| Netz sieht die Markierung nicht | 145 | 184 (77 %) | 24,5 cm |
+| Lage der markierten Dose immer genau bekannt | 113 | 178 (74 %) | 18,5 cm |
+
+- **(a) Hört das Netz auf die Markierung? Ja, aber nur schwach.** In 27 Aufgaben bleibt die Dose nur mit Markierung stehen, in 13 nur ohne (p 0,038, knapp). In 8 % der Momente nahe der Dose ändert die Markierung die Aktion. Die Dose ganz von der Karte zu nehmen ändert sie in 33 %. Die Wirkung wächst über das ganze Training und steigt am Ende noch.
+- **Hat der KL-Anker gebremst? Nicht gezeigt.** Die Wirkung wächst schon in der Hälfte mit Anker, einen deutlichen Knick danach gibt es nicht. Alle zehn neuen Eingaben haben am Ende noch kleine Gewichte (0,6 bis 0,7 gegen 4,5 bei den alten). Sie begannen bei null.
+- **(b) War die Dose unbekannt? Nein, das ist nicht die Hauptursache.** Beim ersten Anstoß war sie in 74 % der 185 Fälle auf 10 cm genau auf der Karte, in 11 % unbekannt. Genaues Wissen hilft nicht (30 gegen 38 Aufgaben, p 0,40) und kostet sogar gelöste Aufgaben (33 gegen 63, p 0,003): 51 statt 9 Aufträge enden mit `unreachable`, 40 davon am Schrittlimit beim Greifen.
+- **(c) War der Abstand −6 zu −8 zu klein? Ja, das passt am besten.** Die Markierung selbst macht im Mittel 0,7 Punkte je Aufgabe aus, bei einer Streuung von 11,5. Im Versuch mit −15 (`o2_p2_s0`, ein Seed) wirkt sie etwa doppelt so stark: 15 % andere Aktionen statt 7 % bei gleichem Training mit −8.
+- **Das eigentliche Problem liegt tiefer: Das Netz kann nicht um eine Dose herumfahren, ob markiert oder nicht.** Steht die markierte Dose auf dem Weg zum Greifen dicht vor ihm, bleibt es in 24 % der Schritte stehen und fährt in 24 % geradeaus. Einmal angestoßen, schiebt es sie mit der eigenen Dose weiter: 22 der 35 cm Weg entstehen im `TRANSPORT`.
+- **Grenze:** Das ist die Trainingsumgebung, nicht die Pixel-Simulation. Nicht geprüft ist, ob diese Aufgaben ohne Berührung überhaupt lösbar sind.
+
+**Vorschlag [O]:** Vor einem Trainingsplan messen, wie viele dieser 240 Aufgaben ein einfaches Umfahr-Skript mit wahrer Karte ohne Berührung löst. Das Skript ist nur Messmittel, kein neues Verhalten am Roboter. Gelingt es oft, ist Umfahren lernbar, und die Plan-Fragen sind: stärkere Strafe (−15), mehr solche Aufgaben als 10 % und längeres Training. Gelingt es selten, sind die Aufgaben zu eng gestellt.
