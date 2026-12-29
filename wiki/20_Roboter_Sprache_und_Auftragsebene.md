@@ -1597,6 +1597,35 @@ Die gemiedene Dose wird dabei insgesamt öfter bewegt (widened 29,9 → 38,8 % �
 | Meiden | 35,2 | 51,1 | 51,9 | 52,3 |
 | gemiedene Dose über 5 cm bewegt | 37,0 | 37,3 | 34,4 | 35,5 |
 
-Schwach bleiben das Meiden und das `DONE` an freien Zielen (stimmt in 44,5 % der Fälle). Die Abnahme im Bild-Simulator steht noch aus.
+Schwach bleiben das Meiden und das `DONE` an freien Zielen (stimmt in 44,5 % der Fälle). Die Abnahme im Bild-Simulator: §13.8.
 
 **Beobachtung [O]:** Meldet der Greifer fälschlich „Dose drin“, fährt der Roboter mit `TRANSPORT` bis zu 200 Schritte ohne Dose zum Ziel, obwohl seine Karte sie einen Meter entfernt zeigt (freies Ziel 3 mit exakter Pose). `lost` verlangt bisher, dass die Dose neben dem Greifer gesehen wird. Wie oft das vorkommt, ist nicht gemessen.
+
+### 13.8 Abnahme von `o2m_p1_s3`: nicht angenommen (2026-12-29) [V: Messung] [O: nächster Schritt]
+
+Bild-Simulator, HexaPush `e3b30bd`, `robot_v4`, dieselben Szenen wie beim Ausgangswert, Regeln aus §13.7 unverändert. Gegen `ppo_e6_s0`:
+
+| gelöst | mit Gyro, heute → neu | ohne Gyro, heute → neu |
+|---|---|---|
+| Tor (240) | 178 → 190 (p 0,24) | 110 → 100 (p 0,40) |
+| Bande (48) | 37 → 32 (p 0,27) | 21 → 17 (p 0,50) |
+| freie Ziele (60) | 13 → 17 (p 0,45) | 6 → 9 (p 0,58) |
+| mit Marke (120) | 61 → 56 (p 0,51) | 40 → 26 (p 0,04) |
+| ohne Marke (120) | 61 → 58 (p 0,74) | 43 → 40 (p 0,76) |
+
+**Urteil nach den festen Regeln, mit Gyro:** 1a (Tor nicht schlechter) bestanden. Nicht bestanden: 1b Bande besser, 2a andere Dosen öfter in Ruhe gelassen (77 gegen 80 von 408), 2b Marke schützt (markierte Dose unberührt in 33 mit gegen 23 ohne Marke von 120, p 0,11), 3 freie Ziele besser. Ohne Gyro ist 1a bestanden. **`ppo_e6_s0` bleibt im Einsatz.**
+
+**Woran es liegt, freie Ziele:** Mit exakter Pose löst das neue Netz 39 statt 22 von 60 (+23 −6, p 0,002), mit geschätzter nur 17 statt 13. Von den 34 Fahrten, die es mit Gyro falsch absetzt, gelingen mit exakter Pose 25. Falsch abgesetzt heißt: Der Roboter glaubt, am Ziel zu sein.
+
+| eigener Positionsfehler beim Absetzen | richtig abgesetzt, freies Ziel | richtig abgesetzt, Tor |
+|---|---|---|
+| unter 3 cm | 5 von 9 | 84 von 88 |
+| 3 bis 5 cm | 5 von 9 | 72 von 90 |
+| 5 bis 8 cm | 4 von 13 | 29 von 41 |
+| über 8 cm | 3 von 20 | 5 von 8 |
+
+Das Netz kann freie Ziele also deutlich besser anfahren als das Skript, die Positionsschätzung macht den Vorteil zunichte. Das Netz setzt öfter ab statt aufzugeben, dadurch steigt auch „falsch abgesetzt“ (freie Ziele 21 → 34, mit Marke 23 → 32, ohne Marke 21 → 41).
+
+**`robot_v3`** (nur berichtet, mit Gyro): Tor 179 → 189 (p 0,28), Bande 31 → 36 (p 0,27). Bei der Bande dreht sich das Vorzeichen gegenüber `robot_v4`, beide Unterschiede sind mit 48 Szenen nicht gesichert.
+
+**Vorschlag [O]:** Zuerst die eigene Position an freien Zielen verbessern (Kamera zuerst, Gyro als Fusion), statt länger zu trainieren. Diese Szenen sind für `obs_v2` jetzt benutzt. Ein weiterer Kandidat braucht neue Szenen oder muss offen als zweiter Versuch gezählt werden.
