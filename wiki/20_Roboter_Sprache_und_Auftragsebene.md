@@ -1813,3 +1813,27 @@ Alle drei Regeln sind damit erfüllt. Der Gewinn ist klein: 0,3 cm im Median, un
 - Der Fehler wirkt auch ohne `rail_live`, also in allen Simulator-Ergebnissen, bei denen der Roboter mit dem Schieber voran an eine Bande kommt.
 
 **Vorschlag [O]:** (1) Die Drähte stoßen nur noch an Dosen, nicht mehr an Banden. Tabelle und Zurückrutschen beim Drehen (3,3 mm) bleiben unverändert. (2) Prüfung mit vorher festen Grenzen, dieselben 120 Abnahme-Szenen (60 frei, 60 Tor) mit `o2m_p1_s3`: Stillstand bei 3 bis 10 cm Platz vor der Dose höchstens 28 % (obere Grenze live vd14 bis vd16), Median des kleinsten Abstands zwischen 14 und 18,5 cm. (3) Nur wenn das nicht reicht, die Tabelle nach mit / ohne Dose trennen. (4) Danach Vergleichsstand und Schwelle 0,9 neu fahren. Vorher kein neues Training und kein weiterer Hebel. Änderung am Simulator erst nach Go von Thomas.
+
+**Umbau und Prüfung (Go von Thomas, 2026-12-29 abends): deutlich besser, beide Grenzen knapp verfehlt.** Die Drähte (Kontakt-Bit 2) stoßen nur noch an Dosen und andere Dinge auf dem Tisch, nicht an Banden. Der Körper stoppt weiter an der Bande (Mitte bei rund 8,5 cm, nie darüber). Mitten auf dem Tisch bewegen sich Roboter und Dose im Vergleich (3 Startwerte) genau wie vorher. Nebenwirkung: Beim Drehen an der Bande kippten Dosen seltener um. Stoß `TOPPLE_RAD_S` deshalb 9 → 10, je Versuch wieder 36 % (vorher 35 %). Die 120 Szenen aus §13.9 mit `o2m_p1_s3`:
+
+| | vorher | nach dem Umbau | Grenze |
+|---|---|---|---|
+| Stillstand, 3 bis 10 cm Platz vor der Dose | 42 % | **31,7 %** | höchstens 28 % |
+| kleinster Abstand Mitte zur Bande, Median der Läufe | 19,9 cm | **19,6 cm** | 14 bis 18,5 cm |
+| kleinster Abstand, Minimum; Läufe unter 16 cm | 17,7 cm; 0 % | 13,1 cm; 29 % | |
+| gelöst frei / Tor (nur berichtet) | 17 / 48 von je 60 | 21 / 51 von je 60 | |
+
+- **Der unerklärte Rest ist weg:** Bei 3 bis 10 cm sagt die Tabelle jetzt 31 %, wirklich sind es 34 %.
+- **Was bleibt, ist der Winkel, nicht die Dose.** Alle Live-Aufzeichnungen, 2612 Vorwärtsschritte aus 254 Läufen, Bande unter 28 cm voraus: Schräg (30 bis 50°) an der langen Bande steht der echte Roboter mit Dose nur in 2 bis 10 % der Schritte, auch dicht davor, ohne Dose ähnlich selten (0 bis 20 %, wenige Schritte dicht davor). Ab 50° sind es dicht davor 42 bis 75 %, sobald genug Schritte da sind. Die Tabelle mischt beides.
+- **Probe:** Tabelle nach Winkel (unter / ab 50°), bestimmt auf 231 Läufen vor vd14, angewandt auf 23 Läufe vd14 bis vd16:
+
+| Tabelle | mittlerer Fehler (Log-Verlust, kleiner ist besser) | 30 bis 50°: sagt / wirklich | ab 50°: sagt / wirklich |
+|---|---|---|---|
+| heute | 0,470 | 22 / 0 % | 25 / 22 % |
+| nach Winkel | **0,405** | 7 / 0 % | 26 / 22 % |
+| nach Dose | 0,436 | 16 / 0 % | 23 / 22 % |
+| nach Winkel und Dose | 0,405 | 5 / 0 % | 24 / 22 % |
+
+  Je Lauf ist der Unterschied klein (13 besser, 10 schlechter), in den Winkeln aber eindeutig.
+
+**Vorschlag [O]:** Statt nach Dose die Tabelle nach Winkel trennen, mit den Werten aus den Läufen vor vd14. Dann dieselbe Prüfung mit denselben Grenzen. Wird wieder eine verfehlt, nichts weiter nachstellen, sondern besprechen. Der Umbau ist noch nicht eingecheckt. Go von Thomas nötig, weil die Tabelle bisher unverändert bleiben sollte.
