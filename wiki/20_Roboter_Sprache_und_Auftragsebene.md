@@ -1581,8 +1581,22 @@ Gemessen mit `qwen3:4b-instruct` an einer neuen Prüfgruppe (x01 bis x16, vor de
 | heute | 51,1 → 56,1 % | 37,3 → 53,3 % |
 | widened | 56,4 → 60,9 % | 41,3 → 56,0 % |
 
-Die gemiedene Dose wird dabei insgesamt öfter bewegt (widened 29,9 → 38,8 % über 5 cm). Vermutlich kommen nur mehr Aufträge überhaupt bis zum Schieben, belegt ist das noch nicht [O].
+Die gemiedene Dose wird dabei insgesamt öfter bewegt (widened 29,9 → 38,8 % über 5 cm). Das liegt im Wesentlichen daran, dass mehr Aufträge überhaupt bis zum Schieben kommen: 23 der 30 zusätzlichen Fälle stammen aus solchen Aufgaben. In den 259 Aufgaben, in denen das Netz vorher und nachher gefragt wird, sind es 39,0 → 41,7 % (p 0,09), ein kleiner Anstieg ist dort also nicht ausgeschlossen.
 
 **Vorversuch** (auf `bcb7310`, allein gelöst): heute 51,1, widened 54,6, P1 60,4, P2 58,2, P3 60,5 %; Zielpunkt 10,0 / 20,5 / 29,5 / 28,0 / 31,0 %. In den Hauptlauf gehen P1 und P3.
+
+**Hauptlauf** (NetResearch, 2026-12-29, 800 Aufgaben auf `237a129`, allein gelöst in %). Für die Abnahme gewählt ist **`o2m_p1_s3`** (sha256 `86b995843b9b90fb…`), nach einer vorher festgelegten Regel und ohne die Abnahme-Szenen. Der Wert des gewählten Seeds ist durch die Auswahl etwas zu günstig.
+
+| | heute | widened | P1, Mittel aus 3 Seeds | `o2m_p1_s3` |
+|---|---|---|---|---|
+| alle | 53,2 | 59,4 | 65,6 | 66,4 |
+| Tor | 75,0 | 76,1 | 86,6 | 87,5 |
+| Bande | 63,9 | 65,4 | 71,2 | 71,7 |
+| Zielpunkt | 12,6 | 28,3 | 36,5 | 36,9 |
+| Greifen | 80,5 | 79,7 | 81,7 | 83,5 |
+| Meiden | 35,2 | 51,1 | 51,9 | 52,3 |
+| gemiedene Dose über 5 cm bewegt | 37,0 | 37,3 | 34,4 | 35,5 |
+
+Schwach bleiben das Meiden und das `DONE` an freien Zielen (stimmt in 44,5 % der Fälle). Die Abnahme im Bild-Simulator steht noch aus.
 
 **Beobachtung [O]:** Meldet der Greifer fälschlich „Dose drin“, fährt der Roboter mit `TRANSPORT` bis zu 200 Schritte ohne Dose zum Ziel, obwohl seine Karte sie einen Meter entfernt zeigt (freies Ziel 3 mit exakter Pose). `lost` verlangt bisher, dass die Dose neben dem Greifer gesehen wird. Wie oft das vorkommt, ist nicht gemessen.
