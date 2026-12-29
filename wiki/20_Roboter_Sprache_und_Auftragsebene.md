@@ -1837,3 +1837,18 @@ Alle drei Regeln sind damit erfüllt. Der Gewinn ist klein: 0,3 cm im Median, un
   Je Lauf ist der Unterschied klein (13 besser, 10 schlechter), in den Winkeln aber eindeutig.
 
 **Vorschlag [O]:** Statt nach Dose die Tabelle nach Winkel trennen, mit den Werten aus den Läufen vor vd14. Dann dieselbe Prüfung mit denselben Grenzen. Wird wieder eine verfehlt, nichts weiter nachstellen, sondern besprechen. Der Umbau ist noch nicht eingecheckt. Go von Thomas nötig, weil die Tabelle bisher unverändert bleiben sollte.
+
+**Tabelle nach Winkel (Go von Thomas, 2026-12-29 abends): Stillstand passt, Abstand verfehlt.** Unter und ab 50° getrennt, Werte nur aus Läufen vor vd14, sonst wie oben. Dieselben 120 Szenen, dieselben Grenzen:
+
+| | alt | nur Drähte | Drähte und Winkel | live vor vd14 / vd14 bis vd16 | Grenze |
+|---|---|---|---|---|---|
+| Stillstand, unter 3 cm Platz | 84 % | 68 % | 61 % | 54 / 31 % | |
+| **Stillstand, 3 bis 10 cm** | 42 % | 31,7 % | **14,3 %** | 14 / 17 % | höchstens 28 %: **erfüllt** |
+| **kleinster Abstand, Median der Läufe** | 19,9 cm | 19,6 cm | **19,5 cm** | 15,6 / 18,2 cm | 14 bis 18,5 cm: **verfehlt** |
+| davon Ecke und „an der Bande“ | 19,3 cm | 18,8 cm | 16,4 cm | | |
+| davon Tor | 19,9 cm | 20,1 cm | 19,9 cm | | |
+| gelöst frei / Tor (nur berichtet) | 17 / 48 | 21 / 51 | 24 / 49 | | von je 60 |
+
+- Nach der Stoppregel wird **nicht weiter nachgestellt**.
+- Nachträglich angesehen: Der Median hängt an den Tor-Fahrten (59 von 115 Läufen). Dort setzt der Roboter die Dose am Tor ab, bevor er der Bande näher kommt. Das misst eher, wo er anhält, als wie die Bande wirkt. Die Grenze war dafür wohl schlecht gewählt, sie bleibt aber als verfehlt stehen.
+- Offen für antigravity: Umbau trotz der verfehlten Grenze übernehmen? Dafür spricht, dass er in keinem der gemessenen Werte zur Bande schlechter ist als der alte Stand.
