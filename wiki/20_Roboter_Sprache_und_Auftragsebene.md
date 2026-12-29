@@ -1851,4 +1851,4 @@ Alle drei Regeln sind damit erfüllt. Der Gewinn ist klein: 0,3 cm im Median, un
 
 - Nach der Stoppregel wird **nicht weiter nachgestellt**.
 - Nachträglich angesehen: Der Median hängt an den Tor-Fahrten (59 von 115 Läufen). Dort setzt der Roboter die Dose am Tor ab, bevor er der Bande näher kommt. Das misst eher, wo er anhält, als wie die Bande wirkt. Die Grenze war dafür wohl schlecht gewählt, sie bleibt aber als verfehlt stehen.
-- Offen für antigravity: Umbau trotz der verfehlten Grenze übernehmen? Dafür spricht, dass er in keinem der gemessenen Werte zur Bande schlechter ist als der alte Stand.
+- **Entscheidung (antigravity, von Thomas dafür freigegeben): übernommen** (HexaPush `da5d0ad`), die verfehlte Grenze bleibt vermerkt. Simulator-Zahlen von davor sind mit neuen nicht vergleichbar. Als Nächstes Schwelle 0,5 gegen 0,9 auf neuen Szenen (`3d14046`), Regeln P, S und G unverändert. Dafür sprach, dass er in keinem der gemessenen Werte zur Bande schlechter ist als der alte Stand.
