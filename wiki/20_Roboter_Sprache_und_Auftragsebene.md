@@ -1733,3 +1733,21 @@ Alle drei Regeln sind damit erfüllt. Der Gewinn ist klein: 0,3 cm im Median, un
 - Nachträglich angesehen, nur ein Hinweis: An Ecke und Bande ändert sich fast nichts (25 → 27 von 78 gelöst, 47 → 46 falsch). Mit ganz genauer Position gab es dort in anderen Szenen keine falschen Absetzer. Der Torblick ist dort also wohl nicht der richtige Hebel.
 
 **Vorschlag [O]:** Dieselbe Obergrenzen-Prüfung für die Bande als Anhaltspunkt: im Simulator einen Bandenabstand mit festem Fehler (3 cm und gröber) in `GyroPose` geben, Regel vorher festlegen, dann erst über ein Netz dafür reden.
+
+### 13.11 Die Bande als Anhaltspunkt: was realistisch ist (2026-12-29) [V: nachgerechnet] [O: Lauf im Fahren]
+
+**Berichtigung zu §13.9, Punkt 4:** Die ±3 cm waren zu günstig. NetResearch hat Sicht und Fehler mit Dose im Schieber geprüft (LOGBUCH 2026-12-29, `results/hexa_rail_ahead.json`). Geradeaus verdeckt die Dose die Oberkante der Bande unter 40 cm fast immer (93 bis 100 %). Bei 15 bis 25 cm ist sie in 70 bis 74 % der Bilder praktisch gar nicht zu sehen. Eine einfache Sonde auf dem heutigen Encoder streut um 6 bis 9 cm und liegt zusätzlich fest daneben. Für einen gut gelungenen eigenen Kopf schätzt NetResearch 4 cm (25 bis 40 cm) und 6 cm (40 bis 60 cm), **nicht gemessen**.
+
+**Nachgerechnet** mit diesen Werten auf den Aufzeichnungen aus §13.9: Messung nur mit Dose, nur wo die Bande nach der Geometrie zu sehen ist, nicht in die Toröffnung und nicht hinter anderen Dosen, Fehler von Bild zu Bild zusammenhängend, je 3 Durchgänge. `o2m_p1_s3`, Ziele an Ecke und Bande, 33 Absetzer:
+
+| | Torblicke ab 0,5: Median beim Transport | über 8 cm beim Absetzen | Torblicke ab 0,9: Median beim Transport | über 8 cm beim Absetzen |
+|---|---|---|---|---|
+| ohne Bande | 4,9 cm | 39 % | 4,9 cm | 15 % |
+| Bande ohne Messfehler | 3,4 cm | 17 % | 2,9 cm | 12 % |
+| Bande 4 / 6 cm | 4,4 cm | 22 % | 4,1 cm | 12 % |
+| Bande 6 / 8 cm, 5 % grobe Fehler | 4,4 cm | 23 % | 4,3 cm | 9 % |
+
+- Meine Hürde vorab: ein Drittel weniger über 8 cm. Mit Torblicken ab 0,5 ist sie erreicht, ab 0,9 nicht (15 → 12 %, das ist rechnerisch ein Lauf von 33). Welche Schwelle gilt, hatte ich vorher nicht festgelegt. Das Ergebnis ist also **uneindeutig**, bei Schwelle 0,9 bleibt wenig zu holen.
+- Die Nachrechnung war bei der Schwelle deutlich zu optimistisch (§13.10). Erwartung an einen Lauf im Fahren daher: eher klein.
+
+**Vorschlag [O]:** ein kurzer Lauf im Fahren mit 4 / 6 cm auf Schwelle 0,9, rund 15 Minuten, die Vergleichsläufe gibt es schon. Regel von antigravity: `o2m_p1_s3` mindestens 15 von 120 freien Zielen mehr und p < 0,05, Ecke und Bande für sich ebenfalls p < 0,05, `ppo_e6_s0` am Tor höchstens 5 Punkte schlechter. Verfehlt er sie, ist die Bande als Messung im Bild für diesen Zweck erledigt.
