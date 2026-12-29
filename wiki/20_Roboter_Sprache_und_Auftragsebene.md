@@ -1668,3 +1668,21 @@ Nur gemessen, nichts am Roboter geändert (Go von Thomas). **Verfahren:** Alle E
 Zusammen 81 besser, 39 schlechter (p 0,0002). Das vorher festgelegte Maß ist erfüllt. Einschränkungen: Beide Netze fahren dieselben 60 Szenen. Live allein ist der Gewinn klein und nicht gesichert (p 0,48). Die Idee entstand, nachdem die Falschmeldungen auch auf den Prüfläufen angesehen waren. Der Fahrweg ist der aufgezeichnete, ein Lauf mit der neuen Schwelle fehlt noch.
 
 **Vorschlag [O]:** (1) Schwelle 0,9 für Torsichtungen, nur in `GyroPose`, im Bild-Simulator auf neuen Szenen mit `ppo_e6_s0` prüfen, danach erst einbauen. (2) Danach ein Kopf für Torrichtung und Torentfernung auf gleichmäßigen Zellen (Training, braucht Thomas' Go). (3) Die Bande als Anhaltspunkt danach: 3 cm hält NetResearch nur bis etwa 40 cm für denkbar, und beim Schieben verdeckt die Dose den Blick. (4) Die Trainingsumgebung an diese Fehler angleichen, dann neu trainieren.
+
+### 13.10 Schwelle 0,9 für Torsichtungen im Fahren: nicht angenommen (2026-12-29) [V: Messung] [O: nächster Schritt]
+
+Prüfung von Vorschlag (1) aus §13.9 im Bild-Simulator: 288 neue Szenen, jede einmal mit Schwelle 0,5 (heute) und einmal mit 0,9, `robot_v4` mit Gyro, `ppo_e6_s0`. Skript und Regeln standen vor dem Lauf fest (`HexaPush/bench/goal_vis.py`, Commit `3eae2f3`). Zeilen lokal in `HexaPush/data/goal_vis/`.
+
+| Szenen | gelöst | nur neu / nur alt gelöst | falsch abgesetzt | Positionsfehler, Median der Läufe | Szenen mit besserer / schlechterer Position | über 8 cm beim Absetzen |
+|---|---|---|---|---|---|---|
+| Tor (120) | 91 → 91 | 11 / 11 | 20 → 19 | 5,1 → 4,8 cm | 67 / 51 | 4 → 1 % |
+| Bande (48) | 37 → 34 | 3 / 6 | 5 → 6 | 4,9 → 4,5 cm | 29 / 17 | 5 → 10 % |
+| freie Ziele (120) | 26 → 30 | 12 / 8 | 27 → 27 | 5,9 → 5,7 cm | 53 / 55 | 30 → 25 % |
+| **alle (288)** | **154 → 155** | 26 / 25 | 52 → 52 | 5,4 → 5,0 cm | **149 / 123 (p 0,13)** | 11 → 9 % |
+| nur berichtet: freie Ziele mit `o2m_p1_s3` (120) | 39 → 48 | 18 / 9 (p 0,12) | 70 → 61 | 5,6 → 5,2 cm | 66 / 41 (p 0,02) | 35 → 31 % |
+
+- **Position besser (Vorzeichentest p < 0,05): verfehlt.** Nicht weniger gelöst: erfüllt. Tor höchstens 5 Punkte schlechter: erfüllt. Alle drei waren verlangt, also **nicht angenommen**. Die Schwelle bleibt bei 0,5, am Roboter ändert sich nichts.
+- Ein Schaden ist nicht belegt, ein Nutzen für das heutige Netz auch nicht. Mit `o2m_p1_s3` sieht es günstiger aus. Das war aber vorher als reine Beobachtung festgelegt und zählt nicht nachträglich.
+- **Die Nachrechnung war zu optimistisch.** Mit `o2m_p1_s3` sagte sie an freien Zielen beim Absetzen 39 → 22 % über 8 cm voraus, im Fahren sind es 35 → 31 % (andere Szenen). Die Nachrechnung hält den Fahrweg fest, im Fahren ändert er sich mit. Damit sind auch die Schätzungen in §13.9 für genauere Torblicke (39 → 27 %) nur Hinweise.
+
+**Vorschlag [O]:** Vor einem Training des neuen Torkopfes im Fahren messen, was er höchstens bringt: im Simulator den Fehler echter Torblicke künstlich um 30 % verkleinern (das hält NetResearch dort für erreichbar), Falschmeldungen lassen, auf denselben Szenen fahren. Bringt das kaum mehr gelöste Aufgaben, lohnt das Training dafür nicht.
