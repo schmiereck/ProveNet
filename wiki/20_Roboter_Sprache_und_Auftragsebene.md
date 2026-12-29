@@ -1640,7 +1640,7 @@ Nur gemessen, nichts am Roboter geändert (Go von Thomas). **Verfahren:** Alle E
 | Weg exakt | 5,1 (31 %) | 5,4 (30 %) |
 | nur Richtung zum Tor exakt | 6,4 (33 %) | 4,9 (27 %) |
 | nur Entfernung zum Tor exakt | 5,4 (20 %) | 4,6 (28 %) |
-| **Richtung und Entfernung zum Tor exakt** | **4,5 (12 %)** | **3,5 (13 %)** |
+| **Richtung und Entfernung zum Tor exakt, auch bei Falschmeldungen** | **4,5 (12 %)** | **3,5 (13 %)** |
 | Tore gar nicht benutzt | 6,3 (31 %) | 15,0 (75 %) |
 
 **Hauptursache: die Messung zur Torplatte ist zu ungenau.** Bei 70 bis 90 cm streut die Entfernung um 4 bis 6 cm und die Richtung um 4 bis 5°, das sind seitlich rund 6 cm. An freien Zielen, wo das Tor weit weg oder nicht zu sehen ist, hilft der Torblick im Simulator deshalb praktisch nicht. 6 bis 12 % der Torsichtungen im Simulator und 7 bis 12 % live sind keine: Das Tor ist dort nicht im Bild.
@@ -1653,4 +1653,18 @@ Nur gemessen, nichts am Roboter geändert (Go von Thomas). **Verfahren:** Alle E
 
 **Billige Korrekturen reichen nicht.** Live wird das Tor unter 60 cm um 3 bis 4 cm zu weit gemeldet. Eine feste Korrektur, bestimmt an Läufen vor vd14, bringt auf vd14 bis vd16 nur 5,9 → 5,7 cm (11 Läufe besser, 6 schlechter). Andere Werte für Weg, Bandenstreifen, Rauschen und Schwelle ändern im Simulator höchstens einige Zehntel cm.
 
-**Vorschlag [O]:** (1) Bei NetResearch klären, wie genau Richtung und Entfernung zur Torplatte aus dem Bild überhaupt werden können, und ob die Fehler aufeinanderfolgender Bilder zusammenhängen. (2) Eine Bandenmessung nur bauen, wenn sie auf etwa 3 cm kommt. (3) Die Trainingsumgebung an diese Fehler angleichen. Erst danach neu trainieren.
+**Nachtrag, was davon erreichbar ist [V: nachgerechnet]:**
+- **Obergrenze berichtigt:** In der Zeile „exakt“ waren auch Meldungen berichtigt, bei denen gar kein Tor im Bild ist. Werden nur die echten Torblicke exakt, bleiben beim Absetzen 20 % über 8 cm (live, alle Schritte: 22 %). Zu ungenaue Blicke und falsche Meldungen sind also zwei getrennte Ursachen.
+- **Genauere Blicke:** NetResearch hält mit gleichmäßigen Zellen im Simulator rund 30 % weniger Fehler für erreichbar, live etwa halb so viel. 30 % weniger brächten beim Absetzen an freien Zielen 39 → 27 % (`e6`: 35 → 29 %), 15 % weniger live 35 → 32 %.
+- **Wiederholte Blicke schwächer gewichten: hilft nicht.** Die Fehler aufeinanderfolgender Blicke hängen zwar zusammen (Korrelation nach einem Schritt rund 0,6, NetResearch). Aus 13 Einstellungen gewann auf den Einstell-Läufen aber die heutige.
+- **Torsichtungen erst ab Sicherheit 0,9 statt 0,5 benutzen: hilft.** Eingestellt auf den Tor-Szenen und 25 Live-Läufen vor vd14, geprüft auf den anderen Läufen:
+
+| Prüfläufe | Fehler Median | p90 | über 8 cm beim Absetzen | Läufe besser / schlechter |
+|---|---|---|---|---|
+| freie Ziele, `o2m_p1_s3` | 6,2 → 5,1 | 13,3 → 9,6 | 39 → 22 % | 38 / 14 |
+| freie Ziele, `ppo_e6_s0` | 6,4 → 5,9 | 13,5 → 13,1 | 35 → 35 % | 32 / 18 |
+| live vd14 bis vd16 | 5,9 → 5,6 | 13,9 → 13,2 | | 11 / 7 |
+
+Zusammen 81 besser, 39 schlechter (p 0,0002). Das vorher festgelegte Maß ist erfüllt. Einschränkungen: Beide Netze fahren dieselben 60 Szenen. Live allein ist der Gewinn klein und nicht gesichert (p 0,48). Die Idee entstand, nachdem die Falschmeldungen auch auf den Prüfläufen angesehen waren. Der Fahrweg ist der aufgezeichnete, ein Lauf mit der neuen Schwelle fehlt noch.
+
+**Vorschlag [O]:** (1) Schwelle 0,9 für Torsichtungen, nur in `GyroPose`, im Bild-Simulator auf neuen Szenen mit `ppo_e6_s0` prüfen, danach erst einbauen. (2) Danach ein Kopf für Torrichtung und Torentfernung auf gleichmäßigen Zellen (Training, braucht Thomas' Go). (3) Die Bande als Anhaltspunkt danach: 3 cm hält NetResearch nur bis etwa 40 cm für denkbar, und beim Schieben verdeckt die Dose den Blick. (4) Die Trainingsumgebung an diese Fehler angleichen, dann neu trainieren.
