@@ -1851,4 +1851,27 @@ Alle drei Regeln sind damit erfüllt. Der Gewinn ist klein: 0,3 cm im Median, un
 
 - Nach der Stoppregel wird **nicht weiter nachgestellt**.
 - Nachträglich angesehen: Der Median hängt an den Tor-Fahrten (59 von 115 Läufen). Dort setzt der Roboter die Dose am Tor ab, bevor er der Bande näher kommt. Das misst eher, wo er anhält, als wie die Bande wirkt. Die Grenze war dafür wohl schlecht gewählt, sie bleibt aber als verfehlt stehen.
-- **Entscheidung (antigravity, von Thomas dafür freigegeben): übernommen** (HexaPush `da5d0ad`), die verfehlte Grenze bleibt vermerkt. Simulator-Zahlen von davor sind mit neuen nicht vergleichbar. Als Nächstes Schwelle 0,5 gegen 0,9 auf neuen Szenen (`3d14046`), Regeln P, S und G unverändert. Dafür sprach, dass er in keinem der gemessenen Werte zur Bande schlechter ist als der alte Stand.
+- **Entscheidung (antigravity, von Thomas dafür freigegeben): übernommen** (HexaPush `da5d0ad`), die verfehlte Grenze bleibt vermerkt. Simulator-Zahlen von davor sind mit neuen nicht vergleichbar. Der Vergleich Schwelle 0,5 gegen 0,9 folgt nach der Tor-Korrektur (§13.14). Dafür sprach, dass er in keinem der gemessenen Werte zur Bande schlechter ist als der alte Stand.
+
+### 13.14 Die Torplatten sind im Simulator fest (2026-12-29) [V: Messung] [E: antigravity]
+
+**Auskunft von Thomas (über NetResearch):** Die echten Schieberdrähte liegen höher als die Bande und berühren sie nie. Nur an den Torplatten (Holzbrettchen, DIN A5) stoßen sie an. Nach vorn verformen sie sich kaum, seitwärts federn sie etwas.
+
+**Folge:** Seit dem Drahtumbau (§13.13) stimmte die Bande, am Tor hielt die Drähte aber nichts mehr, die Platten waren im Simulator nur Bild. Die Live-Aufzeichnungen passen dazu: steiler Anlauf mit Dose, Mitte 14 bis 17 cm vor der kurzen Bande: am Tor 76 bis 77 % Stillstand, mehr als 16 cm neben der Tormitte 28 %. Meine Tabelle für die kurze Bande mischte beides.
+
+**Geändert (HexaPush `4ac3c44`):**
+- Die Torplatten sind feste Körper (Bit 2: Drähte, Dosen, Rumpf). Die Muster darauf sind weiter nur Bild. 40 Vergleichsbilder unterscheiden sich um höchstens 1 von 255 Stufen.
+- Tabelle kurze Bande ab 50° nur aus Schritten neben dem Tor (337 Schritte, 66 Läufe, alle vor vd14). Am Tor hält jetzt die Platte.
+- Die Drahthöhe im Modell (3,2 cm, echt über 4,5 cm) bleibt vorerst, weil sie die Bilder ändern könnte [O].
+
+**Prüfung, Grenzen vorher mit antigravity festgelegt, 120 Szenen wie in §13.13: alle drei erfüllt, übernommen.**
+
+| | nur Drähte und Winkel | jetzt | Grenze |
+|---|---|---|---|
+| Stillstand, 3 bis 10 cm Platz vor der Dose | 14,3 % | 19,9 % (live 14 / 17 %) | höchstens 28 % |
+| kleinster Abstand, Tor-Fahrten, Median | 19,9 cm | 20,0 cm (live 20,4) | 17 bis 22,2 cm |
+| kleinster Abstand, Ecke und „an der Bande“, Median | 16,4 cm | 16,4 cm | 14 bis 18,5 cm |
+| gelöst frei / Tor (nur berichtet) | 24 / 49 | 23 / 45 | von je 60 |
+
+- **Schwäche der Prüfung:** Die Grenze fürs Tor hätte auch der Stand ohne feste Platten erfüllt. Dass die Platten wirken, zeigt der eigene Test (Anlauf aufs Tor endet bei 15 bis 19 cm, daneben unter 13 cm).
+- Der Vergleich 0,5 gegen 0,9 war auf dem Stand davor schon gestartet und wurde ohne Blick auf die Ergebnisse abgebrochen. Er läuft jetzt neu auf denselben, unverbrauchten Szenen (`3d14046`), Regeln P, S und G unverändert.
