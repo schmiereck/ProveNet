@@ -1794,11 +1794,22 @@ Alle drei Regeln sind damit erfüllt. Der Gewinn ist klein: 0,3 cm im Median, un
 | 10 bis 30 cm | 3 % | 3 % | 5 / 12 % | 2 / 5 % |
 | über 30 cm | 1 % | 1 % | 0 / 6 % | 0 / 5 % |
 
-- **Ursache, soweit geklärt:** `rail_live` (von mir, HexaPush `9b718c4`) nimmt nur den Abstand des Roboters zur Bande, gemischt aus Schritten mit und ohne Dose. Schräg vor der Bande sagt die Tabelle deshalb schon 20 bis 44 % Stillstand, live sind es dort mit Dose 4 bis 22 % (6 bis 37 Schritte je Winkel). Im Simulator steht er noch öfter, als die Tabelle sagt (50 bis 56 %). Woher dieser Rest kommt, ist offen.
+- **Ursache (NetResearch, von mir nachgeprüft; meine erste Erklärung mit der Tabelle in `rail_live` war falsch):** Die starren Drähte des Schiebers stoßen im Simulator an die Bande. Ihre Spitzen liegen 17,5 cm vor der Körpermitte, weiter kommt der Roboter dort nicht. Echt kommt er näher heran:
+
+| | Tabelle sagt Stillstand / wirklich (vorwärts, mit Dose, Bande unter 28 cm) | kleinster Abstand Mitte zur Bande: Minimum / Median der Läufe |
+|---|---|---|
+| Simulator `o2m_p1_s3` | 22 / 46 % | 17,7 / 20,5 cm (beide Netze) |
+| Simulator `ppo_e6_s0` | 18 / 38 % | |
+| live vor vd14 | 43 / 35 % | 11,3 / 15,6 cm |
+| live vd14 bis vd16 | 23 / 18 % | 12,8 / 18,2 cm |
+
+  Die Tabelle passt live also auch mit Dose ungefähr. Gegenprobe im Simulator (24 Anfahrten je Fall, Roboter 15 bis 18,5 cm vor der Bande, mit Dose): heute Tabelle 27 %, wirklich 94 %. Gehen die Drähte durch die Bande, sind es 47 und 63 %, und der kleinste Abstand sinkt von 17,9 auf 13,9 cm. Ein kleiner Rest bleibt, vermutlich klemmt die Dose zwischen Rumpf und Bande.
 - **Grenze:** Live sind es nur 144 Schritte bei 3 bis 10 cm und fast nur Fahrten zum Tor. Der Unterschied besteht aber auch bei den Tor-Fahrten des Simulators.
 
 **Was das heißt:**
 - Aufgaben an Ecke und Bande sind im Simulator **schwerer als in Wirklichkeit**. Die Zahlen dazu in §13.7 bis §13.12 sind wohl zu schlecht, auch der Anteil des Wegfehlers. Vergleiche zweier Netze auf denselben Szenen bleiben gepaart, ihre Größe kann sich ändern. `o2m_p1_s3` wurde mit derselben Einstellung `rail_live` trainiert.
 - Schwelle 0,9 hat die Regel in diesem Simulator knapp bestanden (p 0,039). **Vorschlag: Einbau erst nach der Korrektur und einer Nachprüfung.** Es eilt nicht, der Nutzen ist klein.
 
-**Vorschlag [O]:** (1) `rail_live` getrennt für Fahrten mit und ohne Dose aus allen Live-Aufzeichnungen neu bestimmen, dabei den Rest klären. (2) Prüfen: Der Simulator muss die Live-Anteile der Tabelle oben auf Läufen treffen, die nicht zum Einstellen benutzt wurden. (3) Danach Vergleichsstand und Schwelle 0,9 neu fahren. Vorher kein neues Training und kein weiterer Hebel. Änderung am Simulator erst nach Durchsicht und Go von Thomas.
+- Der Fehler wirkt auch ohne `rail_live`, also in allen Simulator-Ergebnissen, bei denen der Roboter mit dem Schieber voran an eine Bande kommt.
+
+**Vorschlag [O]:** (1) Die Drähte stoßen nur noch an Dosen, nicht mehr an Banden. Tabelle und Zurückrutschen beim Drehen (3,3 mm) bleiben unverändert. (2) Prüfung mit vorher festen Grenzen, dieselben 120 Abnahme-Szenen (60 frei, 60 Tor) mit `o2m_p1_s3`: Stillstand bei 3 bis 10 cm Platz vor der Dose höchstens 28 % (obere Grenze live vd14 bis vd16), Median des kleinsten Abstands zwischen 14 und 18,5 cm. (3) Nur wenn das nicht reicht, die Tabelle nach mit / ohne Dose trennen. (4) Danach Vergleichsstand und Schwelle 0,9 neu fahren. Vorher kein neues Training und kein weiterer Hebel. Änderung am Simulator erst nach Go von Thomas.
