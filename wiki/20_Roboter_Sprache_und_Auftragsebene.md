@@ -1669,9 +1669,9 @@ Zusammen 81 besser, 39 schlechter (p 0,0002). Das vorher festgelegte Maß ist er
 
 **Vorschlag [O]:** (1) Schwelle 0,9 für Torsichtungen, nur in `GyroPose`, im Bild-Simulator auf neuen Szenen mit `ppo_e6_s0` prüfen, danach erst einbauen. (2) Danach ein Kopf für Torrichtung und Torentfernung auf gleichmäßigen Zellen (Training, braucht Thomas' Go). (3) Die Bande als Anhaltspunkt danach: 3 cm hält NetResearch nur bis etwa 40 cm für denkbar, und beim Schieben verdeckt die Dose den Blick. (4) Die Trainingsumgebung an diese Fehler angleichen, dann neu trainieren.
 
-### 13.10 Schwelle 0,9 für Torsichtungen im Fahren: Urteil offen, Nachmessung nötig (2026-12-29) [V: Messung] [O: nächster Schritt]
+### 13.10 Schwelle 0,9 für Torsichtungen im Fahren: nach Nachmessung knapp bestanden; Torkopf lohnt nicht (2026-12-29) [V: Messung] [O: nächster Schritt]
 
-> **Berichtigung (2026-12-29, abends):** Das Messskript nahm den Positionsfehler je Lauf ein Bild zu spät: Schätzung vom vorigen Bild gegen die Wahrheit vom jetzigen. In 24 Szenen waren es dadurch 5,74 statt 4,95 cm (Median der Läufe). Regel P („Position besser“) ist deshalb **nicht gültig gemessen**, und damit ist auch das Urteil „nicht angenommen“ offen. Unberührt sind: gelöste Aufgaben, falsche Absetzer, der Fehler beim Absetzen, §13.8 und §13.9. Das Skript ist berichtigt, die Regel bleibt wörtlich gleich. Die Fahrten wiederholen sich exakt, eine Nachmessung ändert also nur die beiden Spalten zur Position. Bis dahin bleibt die Schwelle bei 0,5.
+> **Berichtigung (2026-12-29, abends):** Das Messskript nahm den Positionsfehler je Lauf ein Bild zu spät: Schätzung vom vorigen Bild gegen die Wahrheit vom jetzigen. In 24 Szenen waren es dadurch 5,74 statt 4,95 cm (Median der Läufe). Regel P („Position besser“) ist deshalb **nicht gültig gemessen**, und damit ist auch das Urteil „nicht angenommen“ offen. Unberührt sind: gelöste Aufgaben, falsche Absetzer, der Fehler beim Absetzen, §13.8 und §13.9. Das Skript ist berichtigt, die Regel bleibt wörtlich gleich. Die Fahrten wiederholen sich exakt, eine Nachmessung ändert also nur die beiden Spalten zur Position. Bis dahin bleibt die Schwelle bei 0,5. **Nachgemessen, Ergebnis am Ende dieses Abschnitts.**
 
 Prüfung von Vorschlag (1) aus §13.9 im Bild-Simulator: 288 neue Szenen, jede einmal mit Schwelle 0,5 (heute) und einmal mit 0,9, `robot_v4` mit Gyro, `ppo_e6_s0`. Skript und Regeln standen vor dem Lauf fest (`HexaPush/bench/goal_vis.py`, Commit `3eae2f3`). Zeilen lokal in `HexaPush/data/goal_vis/`.
 
@@ -1709,3 +1709,27 @@ Prüfung von Vorschlag (1) aus §13.9 im Bild-Simulator: 288 neue Szenen, jede e
 **Diagnose-Lauf zum Torkopf, Regel vorher festgelegt (Stoppregel von antigravity):** `o2m_p1_s3` auf denselben 120 freien Zielen, Fehler echter Torblicke mal 0,7, Falschmeldungen unverändert. Ein Training lohnt nur, wenn mindestens 12 Ziele mehr gelöst werden (39 → 51) und der Vorzeichentest p < 0,05 ergibt. Dazu `ppo_e6_s0` auf den 120 Tor-Szenen, höchstens 5 Punkte schlechter. Die Vergleichsläufe gibt es schon. Start nur mit Go von Thomas.
 
 **Was 30 % bedeuten (NetResearch, berichtigt):** Belegt ist nur der Vergleich der Zellen in der Simulation: Richtung rund 30 % genauer, Entfernung nur 11 bis 17 %. Faktor 0,7 für beides ist also eine **Obergrenze**. Verfehlt sie die Regel, lohnt ein neuer Torkopf für diesen Zweck nicht. Besteht sie, entscheidet ein zweiter Lauf mit 0,7 (Richtung) und 0,85 (Entfernung). Verkleinert wird nur, was `GyroPose` benutzt. Skript: `bench/goal_vis.py run --shrink 0.7 0.7`, Urteil mit `head`.
+
+**Nachmessung Schwelle 0,9 (gleiche 288 Szenen, Position jetzt zum selben Bild): bestanden, aber knapp.** Alle Fahrten sind identisch mit dem ersten Lauf, gelöst und Absetzer also wie in der Tabelle oben. Zeilen in `HexaPush/data/goal_vis/r2/`.
+
+| Szenen | Positionsfehler, Median der Läufe | Szenen mit besserer / schlechterer Position |
+|---|---|---|
+| Tor (120) | 4,4 → 4,2 cm | 66 / 52 |
+| Bande (48) | 4,7 → 4,0 cm | 30 / 14 |
+| freie Ziele (120) | 5,7 → 5,2 cm | 57 / 52 |
+| **alle (288)** | **4,8 → 4,5 cm** | **153 / 118 (p 0,039)** |
+
+Alle drei Regeln sind damit erfüllt. Der Gewinn ist klein: 0,3 cm im Median, und keine Aufgabe mehr gelöst (154 → 155). An der Bande wurden 3 Szenen weniger gelöst (+3 −6, p 0,51, kann Zufall sein). Eingebaut ist noch nichts, das braucht die gemeinsame Durchsicht und das Go von Thomas.
+
+**Diagnose Torkopf (Fehler echter Torblicke mal 0,7, Obergrenze): Regel verfehlt, ein neuer Torkopf lohnt für diesen Zweck nicht.**
+
+| Lauf | gelöst | falsch abgesetzt | Positionsfehler, Median der Läufe | über 8 cm beim Absetzen |
+|---|---|---|---|---|
+| `o2m_p1_s3`, freie Ziele (120) | 39 → 47 (+19 −11, p 0,20), verlangt: 51 und p < 0,05 | 70 → 64 | 5,3 → 4,8 cm | 35 → 25 % |
+| `ppo_e6_s0`, Tor (120) | 91 → 88 (+7 −10, p 0,63), Grenze eingehalten | 20 → 19 | 4,4 → 3,9 cm | 4 → 3 % |
+
+- Der zweite Lauf mit den realistischen Werten (0,7 / 0,85) entfällt damit wie vereinbart.
+- Die Position wird deutlich besser (81 Szenen besser, 37 schlechter), das reicht aber nicht für klar mehr gelöste Aufgaben. Ein kleinerer Gewinn ist nicht ausgeschlossen, dafür sind 120 Szenen zu wenig.
+- Nachträglich angesehen, nur ein Hinweis: An Ecke und Bande ändert sich fast nichts (25 → 27 von 78 gelöst, 47 → 46 falsch). Mit ganz genauer Position gab es dort in anderen Szenen keine falschen Absetzer. Der Torblick ist dort also wohl nicht der richtige Hebel.
+
+**Vorschlag [O]:** Dieselbe Obergrenzen-Prüfung für die Bande als Anhaltspunkt: im Simulator einen Bandenabstand mit festem Fehler (3 cm und gröber) in `GyroPose` geben, Regel vorher festlegen, dann erst über ein Netz dafür reden.
