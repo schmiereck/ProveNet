@@ -1921,3 +1921,26 @@ Reihenfolge von antigravity: (1) Fehlermodell der Torblicke, (2) `avoid`-Diagnos
 - **Grenze:** Das ist die Trainingsumgebung, nicht die Pixel-Simulation. Nicht geprüft ist, ob diese Aufgaben ohne Berührung überhaupt lösbar sind.
 
 **Vorschlag [O]:** Vor einem Trainingsplan messen, wie viele dieser 240 Aufgaben ein einfaches Umfahr-Skript mit wahrer Karte ohne Berührung löst. Das Skript ist nur Messmittel, kein neues Verhalten am Roboter. Gelingt es oft, ist Umfahren lernbar, und die Plan-Fragen sind: stärkere Strafe (−15), mehr solche Aufgaben als 10 % und längeres Training. Gelingt es selten, sind die Aufgaben zu eng gestellt.
+
+### 13.18 Umfahren ist möglich; Betrieb ohne Gyro mit Drehung aus den Bildern (2026-12-29) [V: Messung] [E: antigravity] [O: Folgerung]
+
+**Umfahr-Messung.** Ein Wegplaner mit wahrer Karte und wahrer Position fährt dieselben 240 Aufgaben wie in §13.17, in derselben Physik. Er ist nur Messmittel, nichts für den Roboter. Maßstab, vor dem Lauf fest: gelöst heißt Dose am Ziel in höchstens 400 Schritten und markierte Dose höchstens 5 cm bewegt. Ab 160 von 240 gilt Umfahren als lernbar, unter 80 wären die Aufgaben zu eng. Ausprobiert wurde er an anderen Aufgaben.
+
+| | Dose am Ziel | davon markierte Dose höchstens 5 cm bewegt |
+|---|---|---|
+| Wegplaner | 231 / 240 | **228 / 240** |
+| Netz `o2m_p1_s3`, normal (§13.17) | 143 / 240 | 18 / 240 |
+| Wegplaner, der die Markierung nicht beachtet (nur 60 Aufgaben) | 59 / 60 | 3 / 60 |
+
+- **Umfahren ist also möglich, die Aufgaben sind nicht zu eng.** In 210 Aufgaben gelingt es nur dem Planer, in keiner nur dem Netz.
+- **Es kostet kaum Zeit.** In den 141 Aufgaben, in denen beide die Dose ans Ziel bringen, braucht der Planer im Median 88 Schritte, das Netz 110.
+- Die 12 Fehlschläge: 9-mal Schritte aufgebraucht, 3-mal am Ziel, aber die markierte Dose bewegt. Andere, nicht markierte Dosen hat der Planer in 17 Aufgaben über 5 cm bewegt, sie zählen bei ihm nur ein Fünftel.
+- **Grenze:** Der Planer kennt die Wahrheit, das Netz nur seine Karte mit Fehlern. Wie viel mit der Karte des Roboters übrig bleibt, ist nicht gemessen. Dem Netz allein die markierte Dose genau zu zeigen half nicht (§13.17).
+- **Vorschlag [O]:** (1) Denselben Planer mit der fehlerhaften Karte des Roboters fahren lassen, das ist die ehrliche Obergrenze fürs Netz. (2) Bleibt sie deutlich über dem Netz, im Trainingsplan den Planer als Lehrer vorsehen: Er sieht im Training die Wahrheit, das Netz lernt aus den fehlerhaften Beobachtungen. Am Roboter läuft nur das Netz. Training nur mit Thomas' Go.
+
+**Falsch gemeldete Dosen (HexaPush `0e87fef`, Datei `obsv2_noise_v2b.json`).** NetResearch hat geprüft, ob die Trainingsumgebung live trifft. Torstufen und Richtung passten, der Ort war zu ungenau. Ursache waren die falschen Dosen: Live sind 851 von 1277 die echte Dose, am Bildrand oder hinter einer anderen. Mit drei eigenen Klassen dafür (Median / p90 mit Gyro): live 5,0 / 12,0 cm, vorher 6,2 / 16,6, jetzt 5,7 / 14,6. Der Rest ist klein und macht die Umgebung eher zu streng. Ältere Dateien liefern bitgleich dasselbe.
+
+**Betrieb ohne Gyro (HexaPush `9ae1ad6`):** `--home-e3a vo` nimmt die Drehung aus den Kamerabildern (`TurnVO`) statt vom Gyro, sonst ist alles gleich (`GyroPose`, Richtungskopf, Bandenregeln). Der Filter traut einem Schritt auf 1,5°, ohne gültiges Bild auf 6°.
+- Geprüft auf 12 gespeicherten Live-Läufen: gleich viele gültige Bilder wie in NetResearchs Auswertung, dieselbe Drehung in 89 bis 100 % der gültigen Schritte. Mit Gyro fährt der Simulator unverändert (5 von 5 Szenen).
+- Im Bild-Simulator ersetzt `--pose vo` das alte `h1` in der Abnahme. Dort bekommt die wahre Drehung die live gemessenen Fehler, `TurnVO` selbst wurde auf Simulator-Bildern nie geprüft.
+- **Live nie gefahren.** Nötig ist ein Lauf mit Thomas' Go, am besten mit mitgeschriebenem Gyro (`--gyro-log`) zum Vergleich. `h1` bleibt bis dahin in `live_fsm` und fällt danach weg.
