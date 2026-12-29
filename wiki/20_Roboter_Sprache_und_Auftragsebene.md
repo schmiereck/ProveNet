@@ -1719,7 +1719,7 @@ Prüfung von Vorschlag (1) aus §13.9 im Bild-Simulator: 288 neue Szenen, jede e
 | freie Ziele (120) | 5,7 → 5,2 cm | 57 / 52 |
 | **alle (288)** | **4,8 → 4,5 cm** | **153 / 118 (p 0,039)** |
 
-Alle drei Regeln sind damit erfüllt. Der Gewinn ist klein: 0,3 cm im Median, und keine Aufgabe mehr gelöst (154 → 155). An der Bande wurden 3 Szenen weniger gelöst (+3 −6, p 0,51, kann Zufall sein). Eingebaut ist noch nichts, das braucht die gemeinsame Durchsicht und das Go von Thomas.
+Alle drei Regeln sind damit erfüllt. Der Gewinn ist klein: 0,3 cm im Median, und keine Aufgabe mehr gelöst (154 → 155). An der Bande wurden 3 Szenen weniger gelöst (+3 −6, p 0,51, kann Zufall sein). Eingebaut wurde danach noch nichts; auf dem berichtigten Simulator wiederholt und dann eingebaut: §13.15.
 
 **Diagnose Torkopf (Fehler echter Torblicke mal 0,7, Obergrenze): Regel verfehlt, ein neuer Torkopf lohnt für diesen Zweck nicht.**
 
@@ -1875,3 +1875,20 @@ Alle drei Regeln sind damit erfüllt. Der Gewinn ist klein: 0,3 cm im Median, un
 
 - **Schwäche der Prüfung:** Die Grenze fürs Tor hätte auch der Stand ohne feste Platten erfüllt. Dass die Platten wirken, zeigt der eigene Test (Anlauf aufs Tor endet bei 15 bis 19 cm, daneben unter 13 cm).
 - Der Vergleich 0,5 gegen 0,9 war auf dem Stand davor schon gestartet und wurde ohne Blick auf die Ergebnisse abgebrochen. Er läuft jetzt neu auf denselben, unverbrauchten Szenen (`3d14046`), Regeln P, S und G unverändert.
+
+### 13.15 Schwelle 0,9 für Torsichtungen: auf dem berichtigten Simulator bestanden und eingebaut (2026-12-29) [V: Messung] [E: antigravity] [O: live]
+
+Wiederholung von §13.10 auf 288 neuen Szenen, Simulator mit freien Drähten und festen Torplatten (`4ac3c44`), Regeln unverändert und vor dem Lauf fest. `robot_v4` mit Gyro, `ppo_e6_s0`. Zeilen lokal in `HexaPush/data/goal_vis/r4/`.
+
+| Szenen | gelöst | nur neu / nur alt gelöst | falsch abgesetzt | Positionsfehler, Median der Läufe | Szenen mit besserer / schlechterer Position | über 8 cm beim Absetzen |
+|---|---|---|---|---|---|---|
+| Tor (120) | 90 → 96 | 21 / 15 | 18 → 18 | 4,6 → 4,2 cm | 68 / 44 | 9 → 10 % |
+| Bande (48) | 36 → 38 | 9 / 7 | 11 → 8 | 5,0 → 4,4 cm | 29 / 18 | 9 → 2 % |
+| freie Ziele (120) | 24 → 29 | 10 / 5 | 41 → 30 | 5,3 → 4,6 cm | 72 / 38 | 37 → 27 % |
+| **alle (288)** | **150 → 163** | 40 / 27 (p 0,14) | 70 → 56 | **4,9 → 4,4 cm** | **169 / 100 (p < 0,0001)** | 17 → 13 % |
+| nur berichtet: freie Ziele mit `o2m_p1_s3` (120) | 42 → 49 | 17 / 10 (p 0,25) | 63 → 58 | 4,8 → 3,8 cm | 68 / 43 (p 0,02) | 40 → 23 % |
+
+- **Alle drei Regeln erfüllt**, P diesmal deutlich. Belegt ist die bessere eigene Position. Mehr gelöste Aufgaben sind es in jeder Gruppe, das kann aber noch Zufall sein.
+- **Eingebaut (HexaPush `9053827`):** `GyroPoseParams.goal_vis_min = 0.9`, fester Wert, kein Schalter. Dosen zählen weiter ab 0,5, und „wann zuletzt ein Tor im Bild war“ wird wie bisher gezählt. Der eingebaute Stand fährt 36 von 36 nachgeprüften Szenen genau wie im Vergleich.
+- **Live offen:** Gefahren ist das am Roboter noch nicht. In der Nachrechnung von vd14 bis vd16 war der Gewinn klein und nicht gesichert (5,9 → 5,6 cm, §13.9). Der nächste Live-Lauf aus diesem Stand benutzt den neuen Wert in jedem Profil, das gehört in dessen Ankündigung.
+- Für die Trainingsumgebung ändert sich nichts: Dort hat jeder Torblick die Sicherheit 1, auch ein falscher. Vor einem neuen Training gehört das Fehlermodell der Torblicke deshalb an die neue Schwelle angepasst [O].
