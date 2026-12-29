@@ -1557,6 +1557,20 @@ Gemessen mit `qwen3:4b-instruct` an einer neuen Prüfgruppe (x01 bis x16, vor de
 | freie Ziele | 3/12 | 1/12 | 4/12 |
 | mit Marke / ohne Marke | 3/12, 3/12 | 1/12, 2/12 | |
 
+**Ausgangswert für die Abnahme [V]** (2026-12-29, `ppo_e6_s0`, HexaPush `e3b30bd`, `robot_v4`, alle Szenen; Rohdaten lokal in `HexaPush/data/accept_obs_v2/`, nicht in git):
+
+| gelöst | mit Gyro | ohne Gyro | exakte Pose |
+|---|---|---|---|
+| Tor (240) | 178 (74 %) | 110 (46 %) | |
+| Dose an der Bande (48) | 37 (77 %) | 21 (44 %) | |
+| freie Ziele (60) | 13 (22 %) | 6 (10 %) | 22 (37 %) |
+| mit Marke (120) | 61 (51 %) | 40 (33 %) | |
+| dieselben ohne Marke (120) | 61 (51 %) | 43 (36 %) | |
+
+- **Falsch abgesetzt** (der Roboter meldet Erfolg, die Dose steht aber falsch): Tor 42 von 240 mit und 43 ohne Gyro, freie Ziele je 21 von 60. Mit exakter Pose sind es bei freien Zielen nur 2 von 60.
+- **Eigener Positionsfehler** beim Absetzen am Tor (Median): 3,0 cm und 2,1° mit Gyro, 9,6 cm und 12,2° ohne.
+- **Die Marke wirkt heute kaum:** Die markierte Dose wird mit Gyro in 91 von 120 Szenen über 2 cm bewegt, ohne Marke in 94. Das Netz kennt die Marke nicht, nur die Suche und das Ziel-Skript beachten sie.
+
 **Fehler beim Suchen [V], behoben in `main` seit HexaPush `e3b30bd`:** Kennt der Roboter die Zieldose, aber nicht die zu meidende Dose, pendelt er beim Suchen um 90° und gibt nach 30 Schritten den ganzen Auftrag mit `not_found` auf. Es ist dasselbe Pendeln wie in §13.5, dort war es nur für die neue Suche behoben. Mit gehaltener Drehrichtung im `RLPushEnvV2` (Seeds ab 919100000): `avoid` 31 → 39 von 80 (+8 −0, p 0,008), `goal` 43 → 46 von 60 (+4 −1). Schon am Anfang gescheitert: 17 → 5 und 8 → 6. Die Korrektur (`237a129`, mit Test) kam erst nach dem Vorversuch in `main`, weil dieser auf `bcb7310` festgelegt war. Das Training verwirft Episoden, die enden, bevor das Netz gefragt wird. Diese Aufgaben fehlen dort also (von NetResearch bestätigt). Betroffen sein können alle Arten: 338 der 800 Aufgaben des Ausgangswerts haben eine zu meidende Dose.
 
 **Nachgemessen von NetResearch** (dieselben 800 Aufgaben, allein gelöst):
