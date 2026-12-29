@@ -1778,3 +1778,27 @@ Alle drei Regeln sind damit erfüllt. Der Gewinn ist klein: 0,3 cm im Median, un
 - **Ein fester kleinerer Weg an der langen Bande hilft nicht** (Faktor 0,5 bis 0,8, fast keine Änderung). Die Streuung von Schritt zu Schritt ist das Problem, nicht nur der Mittelwert. Exakter Weg ist eine Obergrenze, und Nachrechnungen waren bisher zu optimistisch (§13.10).
 
 **Vorschlag [O]:** NetResearch schätzt, wie genau sich der gegangene Weg je Schritt aus zwei Bildern oder aus Bild und Gyro ablesen lässt, auch mit Dose im Schieber. Danach dieselbe Prüfung wie beim Torkopf: Obergrenze im Fahren, Regel vorher, kein Training davor. „Bis zum Anschlag schieben“ kommt weder als Skript noch als eigene Belohnung (antigravity): Blindes Drücken belastet die Servos und kann Dosen umwerfen. Außerdem hat dasselbe Netz mit genauer Position an Ecke und Bande keinen falschen Absetzer (0 von 38), es schiebt also schon richtig und wird nur zu früh gestoppt.
+
+### 13.13 Der Simulator bleibt mit Dose vor der Bande zu oft stehen (2026-12-29) [V: Messung] [O: Korrektur]
+
+**Weg aus Bildern (NetResearch, LOGBUCH 2026-12-29):** Aus den heutigen Bildmerkmalen ist der Weg je Schritt praktisch nicht ablesbar (mit Dose Streuung 10,3 → 9,5 mm im Simulator, 13,2 → 12,4 mm live). Stillstand wird mit Dose nur zu 12 bis 16 % erkannt. Vorschlag war, wenigstens die Obergrenze „Stillstand perfekt erkannt“ zu prüfen.
+
+**Diese Obergrenze bringt offline nichts beim Absetzen** (Weg 0 bei jedem Schritt unter 10 mm, Schwelle 0,9): über 8 cm bei `o2m_p1_s3` 11 → 11 von 51, bei `ppo_e6_s0` 12 → 10 von 34. Ein Stillstand-Melder lohnt dafür nicht.
+
+**NetResearchs Verdacht stimmt aber: Das Stehenbleiben ist zum guten Teil ein Fehler des Simulators.** Vorwärtsschritte mit Dose, die unter 10 mm bleiben (in Klammern: 90-%-Bereich, nach Läufen gezogen):
+
+| Platz zwischen Dose und Bande voraus | live vor vd14 | live vd14 bis vd16 | Simulator, freie Ziele (ohne / mit Schlupf) | Simulator, Tor (ohne / mit Schlupf) |
+|---|---|---|---|---|
+| unter 3 cm | 54 % (41–63) | 31 % (17–49) | 80 / 83 % | 62 / 80 % |
+| **3 bis 10 cm** | **14 % (3–26)** | **17 % (5–28)** | **43 / 44 %** | **35 / 39 %** |
+| 10 bis 30 cm | 3 % | 3 % | 5 / 12 % | 2 / 5 % |
+| über 30 cm | 1 % | 1 % | 0 / 6 % | 0 / 5 % |
+
+- **Ursache, soweit geklärt:** `rail_live` (von mir, HexaPush `9b718c4`) nimmt nur den Abstand des Roboters zur Bande, gemischt aus Schritten mit und ohne Dose. Schräg vor der Bande sagt die Tabelle deshalb schon 20 bis 44 % Stillstand, live sind es dort mit Dose 4 bis 22 % (6 bis 37 Schritte je Winkel). Im Simulator steht er noch öfter, als die Tabelle sagt (50 bis 56 %). Woher dieser Rest kommt, ist offen.
+- **Grenze:** Live sind es nur 144 Schritte bei 3 bis 10 cm und fast nur Fahrten zum Tor. Der Unterschied besteht aber auch bei den Tor-Fahrten des Simulators.
+
+**Was das heißt:**
+- Aufgaben an Ecke und Bande sind im Simulator **schwerer als in Wirklichkeit**. Die Zahlen dazu in §13.7 bis §13.12 sind wohl zu schlecht, auch der Anteil des Wegfehlers. Vergleiche zweier Netze auf denselben Szenen bleiben gepaart, ihre Größe kann sich ändern. `o2m_p1_s3` wurde mit derselben Einstellung `rail_live` trainiert.
+- Schwelle 0,9 hat die Regel in diesem Simulator knapp bestanden (p 0,039). **Vorschlag: Einbau erst nach der Korrektur und einer Nachprüfung.** Es eilt nicht, der Nutzen ist klein.
+
+**Vorschlag [O]:** (1) `rail_live` getrennt für Fahrten mit und ohne Dose aus allen Live-Aufzeichnungen neu bestimmen, dabei den Rest klären. (2) Prüfen: Der Simulator muss die Live-Anteile der Tabelle oben auf Läufen treffen, die nicht zum Einstellen benutzt wurden. (3) Danach Vergleichsstand und Schwelle 0,9 neu fahren. Vorher kein neues Training und kein weiterer Hebel. Änderung am Simulator erst nach Durchsicht und Go von Thomas.
