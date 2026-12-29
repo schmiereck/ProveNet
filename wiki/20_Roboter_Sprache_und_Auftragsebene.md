@@ -1686,3 +1686,22 @@ Prüfung von Vorschlag (1) aus §13.9 im Bild-Simulator: 288 neue Szenen, jede e
 - **Die Nachrechnung war zu optimistisch.** Mit `o2m_p1_s3` sagte sie an freien Zielen beim Absetzen 39 → 22 % über 8 cm voraus, im Fahren sind es 35 → 31 % (andere Szenen). Die Nachrechnung hält den Fahrweg fest, im Fahren ändert er sich mit. Damit sind auch die Schätzungen in §13.9 für genauere Torblicke (39 → 27 %) nur Hinweise.
 
 **Vorschlag [O]:** Vor einem Training des neuen Torkopfes im Fahren messen, was er höchstens bringt: im Simulator den Fehler echter Torblicke künstlich um 30 % verkleinern (das hält NetResearch dort für erreichbar), Falschmeldungen lassen, auf denselben Szenen fahren. Bringt das kaum mehr gelöste Aufgaben, lohnt das Training dafür nicht.
+
+**Freie Ziele nach Art aufgeschlüsselt** (Wunsch von antigravity, aus den vorhandenen Läufen, `o2m_p1_s3`, Schwelle 0,5, 120 Szenen; rechts die genaue Position aus der Abnahme, andere 60 Szenen):
+
+| Art | gelöst | falsch abgesetzt | davon höchstens 3 cm / über 6 cm daneben | eigener Positionsfehler, falsch / richtig abgesetzt | genaue Position: gelöst, falsch |
+|---|---|---|---|---|---|
+| Ecke | 16/34 | 17 | 5 / 10 | 10,2 / 3,0 cm | 13/16, 0 |
+| Bande | 9/44 | 30 | 15 / 6 | 7,1 / 5,2 cm | 14/22, 0 |
+| Feldmitte | 4/8 | 3 | 1 / 1 | 7,6 / 3,4 cm | 4/5, 0 |
+| zwischen zwei Dosen | 0/10 | 9 | 2 / 4 | 4,2 cm / – | 4/6, 1 |
+| neben, vor, hinter einer Dose | 10/24 | 11 | 3 / 8 | nicht ausgewertet | 4/11, 4 |
+| **alle** | **39/120** | **70** | **26 / 29** | 7,8 / 5,2 cm | **39/60, 5** |
+
+„Daneben“ heißt: so weit fehlt es bis zum erlaubten Bereich, nicht bis zu seiner Mitte.
+
+- **Knapp daneben ist nur gut ein Drittel** (26 von 70 höchstens 3 cm), 29 von 70 liegen über 6 cm daneben. Etwas mehr Toleranz löst das Problem also nicht.
+- **Ecke und Bande** stellen 47 der 70 falschen Absetzer. Mit genauer Position gab es dort keinen einzigen (0 von 38). Das passt zu antigravitys Hinweis, dass dort die Bande selbst der natürliche Anhaltspunkt wäre. Dass ein solcher Anhaltspunkt genau genug messbar ist, ist damit nicht gezeigt (§13.9, Punkt 4).
+- **Ziele an Dosen** bleiben auch mit genauer Position schwierig (5 von 17 falsch). Dort hilft ein besserer Torblick allein nicht. Einzelne Arten haben nur 2 bis 10 Szenen, daraus folgt je Art nichts Sicheres.
+
+**Diagnose-Lauf zum Torkopf, Regel vorher festgelegt (Stoppregel von antigravity):** `o2m_p1_s3` auf denselben 120 freien Zielen, Fehler echter Torblicke mal 0,7, Falschmeldungen unverändert. Ein Training lohnt nur, wenn mindestens 12 Ziele mehr gelöst werden (39 → 51) und der Vorzeichentest p < 0,05 ergibt. Dazu `ppo_e6_s0` auf den 120 Tor-Szenen, höchstens 5 Punkte schlechter. Die Vergleichsläufe gibt es schon. Start nur mit Go von Thomas.
