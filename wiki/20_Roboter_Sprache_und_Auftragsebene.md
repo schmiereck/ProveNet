@@ -2124,9 +2124,9 @@ Fehlgriffe: 0 von 14. Gegen vd16 (6 ohne Hilfe) ist der Unterschied nicht gesich
 - **Folge:** `t2_r2` mit Auswahlregel bestand NetResearchs Prüfungen knapp (61 und 76 von 240 gelöst, `o2m_p1_s3` 22 und 35), bringt die Dose aber seltener ans Ziel (92 gegen 148 und 101 gegen 152 von 240). Nach der neuen Reihenfolge ist es nicht besser. Die Abnahme wurde nicht gestartet.
 - **Fertig, aber unbenutzt (HexaPush `1e8eb60`):** `robot/planner/avoid_net.py` enthält die Auswahlregel und lädt zwei Netze aus einer Datei. Der Lehrer im Simulator benutzt dieselbe Regel. In 18 Aufgaben bitgleich mit NetResearchs Schalter, 0,17 ms je Schritt. Kein Profil benutzt es, mit einem einzelnen Netz ändert sich nichts.
 - **Nächster Schritt (NetResearch):** ohne Lernen messen, ob „erst herumfahren, bei Stillstand übernimmt das andere Netz und schiebt" beides schafft.
-- **Offen [O: antigravity]:** welches Netz die Grundlage ist. `o2m_p1_s3` hat an der Bande keinen Vorteil gezeigt (§13.19: 37 gegen 39 von 48). Mit `ppo_e6_s0` als Grundlage bliebe alles ohne nahe Markierung wie heute.
+- **Offen [O: antigravity, nach NetResearchs Zahlen]:** welches Netz die Grundlage ist. Tendenz `ppo_e6_s0`, als Zwischenstand für Tor und Meiden; freie Ziele blieben dann offen, bis ein `obs_v2`-Grundnetz es in der Abnahme schlägt. `o2m_p1_s3` hat an der Bande keinen Vorteil gezeigt (§13.19: 37 gegen 39 von 48). Mit `ppo_e6_s0` als Grundlage bliebe alles ohne nahe Markierung wie heute.
 
-### 13.26 `no_progress` als Abbruchgrund: durchgefallen, wird nicht gebaut (2026-12-30) [V: Messung] [O: Bestätigung antigravity]
+### 13.26 `no_progress` als Abbruchgrund: durchgefallen, wird nicht gebaut (2026-12-30) [V: Messung] [E: antigravity]
 
 Frage nach vd17 (Blau → B, 70 Schritte in der Ecke): Soll der Roboter selbst `FAILED` melden, wenn `no_progress_steps` eine Schwelle T erreicht? Nur mitgeschrieben, nichts am Fahren geändert. 720 neue Aufgaben in `RLPushEnvV2`, Fehlerdateien v2b / v0. **Vorher festgelegt:** kleinstes T aus 25, 30, 40, 50, 60, 80 mit Alarm in höchstens 1 % der gelösten Aufgaben von `ppo_e6_s0` und in höchstens 2 % der gelösten Umfahr-Aufgaben der Mischung (Lehrer / `o2m_p1_s3`), dann Bestätigung auf einem zweiten Satz.
 
@@ -2140,4 +2140,4 @@ Frage nach vd17 (Blau → B, 70 Schritte in der Ecke): Soll der Roboter selbst `
 - **Keine Schwelle besteht.** Viele Fahrten stocken lange und kommen doch noch an. Bei T = 25 und 40 schlägt der Alarm bei gelösten Tor-Aufgaben etwa so oft an wie bei nicht gelösten.
 - Der zweite Satz sollte nur eine gefundene Schwelle bestätigen und wurde darum abgebrochen. Auch die Gegenprobe an den Live-Läufen entfiel.
 - In vd17 sah es trennscharf aus (78 gegen höchstens 24). Das waren acht Läufe und ein einziger Festlauf. Das Ergebnis passt zu §11, dort lohnte sich das Anhalten bei 60 auch nicht.
-- **Vorschlag [V]:** Es bleibt beim Mitschreiben. Für einen Wechsel des Netzes statt eines Abbruchs ist ein falscher Alarm weniger teuer, das prüft NetResearch (§13.25).
+- **Entschieden (antigravity):** Es bleibt beim Mitschreiben. Ein späterer Melder müsste erkennen, dass der Roboter wirklich steht, nicht dass der Abstand zum Ziel stockt. Für einen Wechsel des Netzes statt eines Abbruchs ist ein falscher Alarm weniger teuer, das prüft NetResearch (§13.25).
