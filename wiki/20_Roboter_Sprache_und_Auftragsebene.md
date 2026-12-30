@@ -2015,3 +2015,45 @@ Der Wegplaner aus §13.18 sitzt hier an der Stelle des Netzes in der ganzen Kett
 - **Zeit:** 8 bis 11 s Rechenzeit je Aufgabe bei 7 Prozessen.
 - Geprüft: Ein mitrechnender Lehrer verändert die Fahrt nicht (80 von 80 gleich lang, im Test bitgleich). Verschobene wahre Dosen ändern die Kosten nicht. Der behaltene Plan nennt in mindestens 95 % der Fälle eine gleich gute Aktion wie ein neuer.
 - **Grenze:** An diesen 80 Aufgaben wurde ausgewählt, die Zahlen sind keine Bestätigung. Die kommt in der Vorprüfung des Plans.
+
+### 13.22 Erste Live-Serie mit `robot_v4`: Aufbau und Vorhersage, vor dem Start festgelegt (2026-12-30) [V] [O: Start nur auf Thomas' Go]
+
+**Aufbau:** 8 Läufe mit Profil `robot_v4`, HexaPush `53c3fa4`, je Farbe 2, je Tor 4. Mit Gyro, Rohbildern (`--raw-dir`) und Deckenkamera. Thomas verteilt die Dosen frei. Kein `avoid` in den Aufträgen: Dass das Netz es nicht kann, ist bekannt (§13.17). Kein `--home-e3a vo`; `vo_angle` wird auch mit Gyro mitgeschrieben.
+
+**Zweck:** evC@0 am Roboter bestätigen. Kriterium und Vorhersage dafür stehen bei NetResearch (LOGBUCH, `d71d427`). Es misst die Erkennung im Schieber je Schritt gegen die Deckenkamera. Ablieferungen am Tor entscheiden dort nichts.
+
+**Neu gegenüber vd16 (`robot_v2`), alles noch nicht live gefahren:**
+- evC@0 mit eigenen Regeln und Schwellen je Farbe (`robot_v4`)
+- `FAILED unreachable` statt `DONE`, wenn die Dose nach den Seitenschritten noch daneben liegt (`robot_v3`)
+- Torsichtungen verschieben die Position erst ab Sicherheit 0,9 (`9053827`, §13.15)
+- Änderungen am `CommandStack`: gehaltene Dose bleibt Ziel (`0ae6b60`), Bezugsdose vor dem `GRAB` suchen und Reserve beim `DONE` (`bcb7310`), die Suche behält ihre Drehrichtung (`237a129`)
+
+Ein Unterschied zu vd16 beim Abliefern lässt sich deshalb keiner einzelnen Änderung zuschreiben.
+
+**Vorhersage (HighLevel), nur berichtet:**
+
+| | Vorhersage | vd16 |
+|---|---|---|
+| Am Tor ohne Hilfe | 5 von 8 (3 bis 7) | 6 |
+| Mit Hilfe | mindestens 7 | 8 |
+| Seitenfehler beim „Fertig“ am Tor, Median | höchstens 2,5 cm | 1,0 cm |
+| „Fertig“ neben dem Tor | höchstens 1 | 1 von 9 |
+| Eigener Positionsfehler, Median der Schritte | 5 cm (3,5 bis 6,5) | vd14 bis vd16 nachgerechnet 5,6 cm |
+| Drehung aus den Bildern gegen Gyro, je Schritt | in mindestens 75 % der Schritte verwertbar, Median höchstens 0,7° | – |
+
+**Danach prüfen:** `learned_cip_thr_color` = 0,817 / 0,747 / 0,893 / 0,883, `cmd_obs_v2` und `cmd_no_progress_steps` gefüllt, `cmd_no_progress_steps` gegen den Decken-Watchdog.
+
+### 13.23 Lehrer-Training: angehalten, der Lehrer taugt aber (2026-12-30) [V: Messung NetResearch `6b6b975`] [O: zweiter Versuch]
+
+| 240 Umfahr-Aufgaben (Satz A), 400 andere | Umfahren gelöst | andere, Punkte gegen `o2m_p1_s3` |
+|---|---|---|
+| `o2m_p1_s3` | 32 | 0 |
+| Lehrer (Mischung) | 82 | −1,3 |
+| Schüler nach Runde 3 | 49 | −5,0 |
+| Schüler, Lernfehler behoben | 78 | −3,5 |
+
+- **Halt nach Regel 3** (mindestens 50 und höchstens 3 Punkte Verlust). Kein PPO, kein Kandidat für die Abnahme.
+- **Hauptursache war ein Fehler im Lernprogramm:** Der Wertkopf verbog den gemeinsamen Netzkörper. Behoben erreicht der Schüler beim Umfahren den Lehrer (32 zu 36, p 0,7).
+- **Rest:** Das Netz erkennt nicht sicher, welcher der beiden Lehrer gerade gilt.
+- **Zwei Wege [O: antigravity]:** (A) 47. Eingabe „markierte Dose nah am Weg oder am Roboter“ (`obs_v3`). (B) Zwei kleine Netze, dieselbe Regel wählt je Schritt; ohne nahe markierte Dose fährt `o2m_p1_s3` unverändert. HighLevel empfiehlt B: Auf den vorhandenen Daten trifft das Umfahr-Netz den Planer gleich oft (57,8 gegen 56,9 %), und die übrigen Schritte bleiben exakt wie vorher (100 gegen 91,9 %). Gefahren ist beides noch nicht.
+- Ein zweiter Versuch braucht Thomas' Entscheidung.
