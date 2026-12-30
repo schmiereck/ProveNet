@@ -2295,3 +2295,31 @@ Auf Wunsch von Thomas als langfristige Forschungsrichtung festgehalten (nichts g
 - **Doppelspur-Prinzip:** Jedes neue, „schlaue“, lernende/experimentelle Modul (**Spur B**) läuft immer parallel zu einem einfachen, „dummen“, stabilen Basis-Modul (**Spur A** — zuerst Shadow-Mode, dann begrenzte Delegation mit Rückfall auf A, erst nach Abnahme Ablösung).
 - **16-Objekt-Vektor (`frame_objects_v1`):** Neben der 4-Dosen-Karte wird ein generischer Objekt-Vektor (`16` Slots pro Bild mit `obj, dx, dy, radius, z`) eingeplant, damit unbeklebte Dosen und beliebige Tisch-/Raumgegenstände als Hindernisse erkannt, in der Map visualisiert (`robot/map_view.py`) und ohne Schnittstellen-Bruch später nachgelernt werden können.
 - **Aktions-JEPA im Wach-/Schlaf-Zyklus:** Selbstüberwachtes Lernen aus `(Bild_t, Aktion_t, Gyro Δyaw) → z_{t+1}` (EMA-Lehrer) auf gesammelten `--raw-dir`-Läufen in einer Offline-Schlafphase mit festen Anker-Daten und automatischem Sicherheits-Gate (kein unkontrolliertes Live-Überschreiben im Betrieb).
+
+### 13.34 Blick nach unten (Schritt C): vor dem Einbau gemessen, was er höchstens bringt (2026-12-30) [V: nicht einbauen] [O: antigravity]
+
+Live bestanden ist nur die Erkennung im Stand (NetResearch `7a72cc3`: liegend 6 von 12 statt 0 von 12). Vor dem Einbau habe ich im Bild-Simulator den günstigsten Fall gemessen. Am Robotercode ist nichts geändert (HexaPush `57b24cc`, `robot_v5`, Gyro). Auftrag: Dose zum Tor, die Zieldose liegt von Anfang an. Neue Szenen (45, 46), in jeder Messreihe für alle Zeilen dieselben.
+
+| | gelöst |
+|---|---|
+| Dose steht | 23 von 36 |
+| Dose liegt, Roboter wie heute | 0 von 36 |
+| Dose liegt, Schieber-Signal für die liegende Dose im Schieber immer da | 3 von 36 (p = 0,25 gegen heute) |
+| Dose liegt, Signal in beide Richtungen fehlerfrei | 1 von 18 |
+| dazu die Lage der Zieldose im Blickfeld fehlerfrei | 1 von 18 |
+
+- **Ursache:** Der Roboter verliert die Dose beim Drehen auf der Stelle. In den letzten beiden Zeilen geschahen 417 von 425 Verlusten beim `TRANSPORT` bei `TURN_LEFT` oder `TURN_RIGHT`, 11 bis 13 je Fahrt. Die Netze drehen mit der liegenden Dose wie mit einer stehenden, und sie gleitet oder rollt seitlich hinaus. Meist endet es nach 200 Schritten mit `unreachable`.
+- **Falsches Greifen:** In 29 von 36 Fahrten meldet der heutige Roboter die liegende Dose in mindestens 3 Schritten im Schieber, obwohl sie daneben liegt. Der Encoder sieht sie auf 20 bis 50 cm oft (74 bis 81 % der Schritte), aber 10 bis 13 cm neben ihrer wahren Lage. Ein Blick nach unten, der nur bestätigt, ändert daran nichts.
+- **Empfehlung [V]:** Schritt C nicht einbauen. Was fehlt, ist das Können, eine liegende Dose zu führen, nicht das Signal. Das gehört ins nächste obs_v2-Training: genug Aufgaben mit liegender Zieldose, auch mit während des Schiebens umgekippter.
+- **Grenzen:** Im Simulator bewegt sich eine liegende Dose je Schritt mehr als in echt (rund 2,9 statt 1,3 cm), er ist hier also wohl zu streng. Live rollte der Roboter eine liegende Dose einmal bis vor das Tor (1798413317, mit Hilfe). Das Umkippen unterwegs ist nicht eigens gemessen. Kleine Zahlen, eine Erkundung und keine Abnahme.
+- Skripte und Aufzeichnungen lokal in HexaPush `data/lying_diag/`, nicht in git.
+
+### 13.35 Live-Check ohne Gyro (`robot_v5/vo`, vd19b) nach dem Servotausch (2026-12-30) [E: Messung] [V: `vo` statt `h1`]
+
+Vier Läufe von ProveNet auf Thomas' Go, Gang, Drehung und Pose von mir aus den Aufnahmen nachgerechnet. **Am Tor ohne Hilfe 4 von 4**, mit der 10,5-cm- wie mit der 14-cm-Regel (Zählung ProveNet: 0,3 / 4,5 / 8,0 / 9,2 cm neben der Mitte). Der erste Versuch (vd19) wurde wegen des ausgefallenen Servos abgebrochen und zählt nicht.
+
+- **Drehung aus den Bildern gegen den Gyro:** je Schritt Median 0,0°, Streuung 0,7°, 90 % unter 2,5°. Große Fehler (bis 25°) entstehen fast nur, wo die Bilder kein Ergebnis geben und die angenommene Drehung einspringt. Am Ende der Läufe war die reine Bilddrehung 2, 3, 17 und 17° vom Gyro entfernt; die Tore holen das in der Pose zum großen Teil wieder herein.
+- **Eigene Pose ohne Gyro ungenauer:** während der Fahrt im Median 8,4 statt 4,5 cm und 10,1 statt 5,4° daneben (vd18 mit Gyro).
+- **Gang nach dem Tausch verändert** (Deckenkamera, Median je Schritt, vd18 → vd19b): vorwärts 2,7 → 3,3 cm, links 14,1 → 10,2°, rechts 14,1 → 12,4°. Die angenommene Drehung passt also schlechter, der Check lief unter erschwerten Bedingungen.
+- **Bewertung:** Als Beleg, dass `vo` als Betrieb ohne Gyro trägt, reicht das. Vier Läufe sagen nichts darüber, wie oft es gelingt. Standard bleibt der Gyro.
+- **Vor der nächsten Serie:** Beine kalibrieren (GUI) und den Gang prüfen, weil Schrittweite und Drehung im Bewegungsmodell stecken, auch mit Gyro.
