@@ -2219,3 +2219,37 @@ Regeln aus §13.27 unverändert, HexaPush `0c7b0a2`, jedes Paar auf einem Rechne
 | Festgefahren, vom Decken-Watchdog beendet | höchstens 1 |
 
 **Danach prüfen:** `cmd_avoid_steps` je Befehl höchstens 40, danach fährt `ppo_e6_s0`. Kein Hin- und Herschalten, das den Roboter auf der Stelle hält.
+
+### 13.30 Ergebnis Live-Test `robot_v5` (vd18) und Korrektur: markierte Dose nicht auf der Karte (2026-12-30) [E]
+
+**Sechs Läufe (HexaPush `dfd5275`, gefahren von ProveNet auf Thomas' Go, an den Aufzeichnungen nachgerechnet).** Abstand = Ziel-Dose neben der Tormitte am Ende, bewegt = Weg der markierten Dose, Schritte = `t2_r2` im ganzen Lauf.
+
+| Lauf | Auftrag | markiert | Hilfe | Abstand | bewegt | Schritte |
+|---|---|---|---|---|---|---|
+| 1798624255 | grün → A | gelb | 4 Folgebefehle | 4,5 cm | 0,8 cm (ProveNet: 1,8) | 14 |
+| 1798624904 | gelb → A | grün, stand schon am Tor | keine | 4,0 cm | 5,8 cm | 7 |
+| 1798625077 | blau → A | gelb | STOP, Dose stand am Tor | 4,6 cm | 8,6 cm | 8 |
+| 1798628671 | rot → B | blau | 2 Folgebefehle | 4,6 cm | 15,1 cm | 66 |
+| 1798629037 | blau → B | rot | 1 (`unreachable`, Dose stand am Tor) | 3,4 cm | 0,1 cm | 19 |
+| 1798629255 | grün → B | rot | keine | 2,0 cm | 2,6 cm | 10 |
+
+| von 6 Läufen | Vorhersage | Ergebnis |
+|---|---|---|
+| Am Tor ohne Hilfe (10,5 cm) | 3 (1 bis 5) | 2 |
+| Am Tor ohne Hilfe (14 cm) | 4 (2 bis 6) | 4 |
+| Markierte Dose höchstens 5 cm bewegt | 3 (1 bis 5) | 3 |
+| `t2_r2` fährt mindestens einen Schritt | mindestens 5 | 6 |
+| Fremde Dose im Schieber | 2 (0 bis 4) | 4 |
+| Festgefahren, vom Decken-Watchdog beendet | höchstens 1 | 0 |
+
+- Alles innerhalb der vorhergesagten Bereiche, fremde Dosen im Schieber am oberen Rand. Am Ende stand die Ziel-Dose in allen 6 Läufen am Tor, in 4 davon mit Hilfe.
+- `t2_r2` fuhr höchstens 18 Schritte je Befehl (erlaubt 40). Kein Lauf blieb durch Hin- und Herschalten stehen. Die Kette läuft also am Roboter. Ob `robot_v5` besser ist als `robot_v4`, zeigen sechs Läufe nicht.
+- **Läufe 1 und 4:** Der Roboter meldete `DONE`, die Dose stand 13,2 und 10,9 cm neben der Mitte, also am Torpfosten. Der gleiche Auftrag noch einmal brachte sie an fast dieselbe Stelle (13,5 und 11,0 cm). **Vorschlag [V]:** Steht die Dose bis 14 cm neben der Mitte, schickt die Außenstelle keinen neuen Auftrag. Die Hauptzahl (10,5 cm) bleibt, wie sie ist.
+- **Läufe 3 und 5:** Die Dose stand schon am Tor, der Roboter merkte es nicht (bekanntes Muster, unabhängig vom Umfahren).
+
+**Fehler aus Lauf 1, behoben (HexaPush `b87cc4f`, Go von antigravity).** Der Roboter hatte die grüne Dose zweimal im Schieber und brach `TRANSPORT` sofort mit `not_found` ab, weil die markierte gelbe Dose nicht mehr auf seiner Karte war. §13.29 beschrieb nur den Fall vor dem Greifen.
+- Jetzt gilt: Vor `GRAB` sucht er die markierte Dose höchstens 30 Schritte, dann fährt er los. Mit einer Dose im Schieber fährt er sofort weiter. Er meldet `<RUNNING not_found <IS <can yellow _ _ _ _> ?>>`.
+- Die Markierung bleibt gültig. Taucht die Dose wieder auf der Karte auf, wählt die Regel aus §13.23 wieder `t2_r2`. Kein neuer Schalter.
+- **Nachgespielt (Lauf 1, alter und neuer Code):** 313 Schritte in allen Feldern gleich, dann bricht der alte ab und der neue fährt weiter. Neun Schritte später ist die gelbe Dose wieder auf der Karte und als zu meiden markiert. Die Bilder danach zeigen den alten Fahrweg, mehr sagt das Nachspielen nicht.
+- **Simulator, die Abnahmefahrten mit `not_found` (28 von 400, neues Netz, Gyro) noch einmal:** Nur 7 lagen an der markierten Dose, alle 7 fahren jetzt weiter. Beide Fahrten zum Tor kommen an, die markierte Dose wird dabei 14 und 19 cm verschoben. Von den 5 Fahrten zu einem freien Ziel setzen 4 die Dose 5 bis 8 cm daneben ab (0,3 bis 3,1 cm außerhalb der Toleranz), eine endet mit `unreachable`. 20 Kontrollfahrten sind unverändert.
+- **Offen [O]:** Die anderen 21 Fahrten (5 % der 400) finden die Ziel-Dose selbst nicht oder nicht wieder. Das betrifft auch Fahrten mit dem alten Netz und ist nicht untersucht.
