@@ -2324,3 +2324,25 @@ Vier Läufe von ProveNet auf Thomas' Go, Gang, Drehung und Pose von mir aus den 
 - **Bewertung:** Als Beleg, dass `vo` als Betrieb ohne Gyro trägt, reicht das. Vier Läufe sagen nichts darüber, wie oft es gelingt. Standard bleibt der Gyro.
 - **Vor der nächsten Serie:** Beine kalibrieren (GUI) und den Gang prüfen, weil Schrittweite und Drehung im Bewegungsmodell stecken, auch mit Gyro.
 - **`h1` ist aus `live_fsm` entfernt** (Zustimmung antigravity, 2026-12-30), samt `home-e3a-weights`, `home-e3a-yaw-var-scale`, `needs_gyro` im Profil und `tools/stack_e3a_server_check.py`. Vier nachgespielte Läufe (zwei `vo`, zwei Gyro) sind vorher und nachher gleich. Im Simulator (`bench/sim_obstacle.py`) gibt es die alten `h1`-Player weiter.
+- **Nachtrag Gang (Messung ProveNet, 2026-12-30):** Bei vd19b stand „Geradeaus" in der GUI auf -5. Mit -4 und nach der Wackel-Kalibrierung: links 18,3°, rechts 18,25°, vorwärts 3,64 cm mit 0,25° Drehung je Einzelschritt (8 Wiederholungen, Roboter frei). Die schwache Drehung aus vd19b ist damit weg.
+
+### 13.36 Warum Dosen von der Karte verschwinden (2026-12-30) [E: Messung] [V: weite Sprünge erst nach zweiter Sichtung] [O: antigravity]
+
+Anlass: Thomas sah im neuen Kartenfenster, dass gut erkannte Dosen verschwinden. Die Anzeige stimmt, der Roboter vergisst sie wirklich. Eine Regel „außer Sicht = vergessen" gibt es nicht. Gelöscht wird, wenn die Dose der getragenen Dose oder der Robotermitte zu nah kommt (9 / 11 cm), wenn sie frei im Bild sein müsste und 6-mal fehlt, wenn eine andere Farbe an ihrer Stelle gesehen wird, und wenn eine neue Pose von außen kommt. Dazu überschreibt eine einzelne Sichtung mehr als 22 cm entfernt die alte Stelle sofort. Zwischen zwei Läufen ist die Karte mit Absicht leer.
+
+**Messung an 18 Live-Läufen** (vd17 bis vd19b): Karte aus den gespeicherten Schritten nachgerechnet, Bilderkennung einmal neu über die Rohbilder. Kontrolle: Pose im Median unter 0,3 cm wie live, in 16 von 18 Läufen in 89 bis 100 % der Schritte gleich viele bekannte Dosen (die anderen beiden 35 und 52 %). „Gut" heißt höchstens 15 cm neben der wahren Lage, vom Roboter aus gesehen, „falsch" weiter weg. Regel vorab: gut mindestens +2 Punkte, falsch höchstens um die Hälfte davon mehr, mehr Läufe besser als schlechter.
+
+| | gut | falsch | fehlt | Läufe besser / schlechter | |
+|---|---|---|---|---|---|
+| heute | 58,5 % | 15,6 % | 25,9 % | | |
+| Sprung über 22 cm erst bei der 2. passenden Sichtung | 61,6 % | 15,1 % | 23,2 % | 7 / 6 | bestanden |
+| ... erst bei der 3. | 61,5 % | 14,8 % | 23,6 % | 7 / 7 | nicht bestanden |
+| dicht passierte Dose behalten | 59,3 % | 17,5 % | 23,3 % | 6 / 6 | nicht bestanden |
+| dicht passierte Dose zur Seite schieben | 59,4 % | 17,8 % | 22,8 % | 6 / 6 | nicht bestanden |
+| Karte bei neuer Pose von außen behalten | 61,1 % | 17,4 % | 21,5 % | 5 / 2 | nicht bestanden |
+
+- **Grund für den Gewinn:** Von 77 weiten Sprüngen ersetzten 36 eine richtige Stelle durch eine falsche, 19 berichtigten eine falsche.
+- **Bild-Simulator**, nur die bestandene Regel, 160 neue Aufgaben (80 ohne, 80 mit markierter Dose, je zur Hälfte Gyro und `vo`), `robot_v5`: am Tor 118 statt 121 (+8 -11, p 0,65). Karte gut 55,3 statt 52,3 %, falsch 14,3 statt 15,2 %. Falsche Sprünge von richtiger Stelle 32 statt 151. Markierte Dose höchstens 5 cm bewegt 38 statt 34 von 80 (p 0,22). Beide vorab gesetzten Bedingungen erfüllt (am Tor höchstens 5 Punkte weniger, Karte nicht schlechter).
+- **Bewertung [V]:** einbauen, weil die Karte stimmiger wird. Dass der Roboter dadurch öfter abliefert, ist **nicht** gezeigt. Die 11 verlorenen und 8 gewonnenen Fahrten haben keine gemeinsame Ursache.
+- **Grenzen:** Der Gewinn in den Live-Läufen kommt vor allem aus sechs Läufen (+2,5 bis +13,8 Punkte), einer wurde deutlich schlechter (-5,0). Regel und Messung stammen aus denselben Läufen, nur der Simulator ist unabhängig.
+- Skripte, Regeln und Ergebnisse lokal in HexaPush `data/map_loss/`, nicht in git. Am Robotercode ist noch nichts geändert.
