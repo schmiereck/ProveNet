@@ -2079,7 +2079,7 @@ Ein Unterschied zu vd16 beim Abliefern lässt sich deshalb keiner einzelnen Änd
 
 ### 13.24 Ergebnis der Live-Serie vd17 mit `robot_v4` (2026-12-30) [V: gefahren ProveNet, gerechnet HighLevel] [O: Folgerungen]
 
-8 Läufe, HexaPush `580602f` (`robot/` und `profiles/` wie `53c3fa4`). Die Bestätigung von evC@0 rechnet NetResearch getrennt.
+8 Läufe, HexaPush `580602f` (`robot/` und `profiles/` wie `53c3fa4`). **evC@0 ist als Greifer-Netz bestätigt** (NetResearch `0ee7bbf`, festes Kriterium): Gelb 77,5 % (alt 22,5), Grün 92,5 (76,2), Rot 94,2 (94,8), Blau 97,0 (97,0), 4 falsche Stimmen von 320. Bei Gelb knapp, es waren genau die verlangten 40 Schritte.
 
 | Lauf | Aufgabe | Ergebnis |
 |---|---|---|
@@ -2116,3 +2116,11 @@ Fehlgriffe: 0 von 14. Gegen vd16 (6 ohne Hilfe) ist der Unterschied nicht gesich
 - **Was zählt als „am Tor“? [O: Thomas]** Für Thomas hätte die Dose am Torpfosten als Erfolg gezählt. Vorschlag: Eine Dose zählt, wenn sie die Platte noch überdeckt (Mitte höchstens 14 cm daneben). Dann wären Rot → B und Grün → B nach dem zweiten beziehungsweise ersten Folgebefehl abgeliefert gewesen: 4 ohne Hilfe, 7 mit Hilfe. Die Hauptzahl oben bleibt nach der alten Regel, damit die Serien vergleichbar sind.
 - **Selbst merken, dass nichts vorangeht [O: antigravity]:** `no_progress` als `FAILED` melden. Bisher bewusst nicht eingebaut (§11).
 - **Torrichtung mit Dose [O: NetResearch]:** bessere Messung statt festem Faktor.
+
+### 13.25 Umfahr-Netz `t2_r2`: Abnahme angehalten, abliefern geht vor (2026-12-30) [V: Messung NetResearch, Auswahlregel HighLevel] [E: Thomas]
+
+- **Entscheidung von Thomas** (übermittelt von NetResearch): „lieber abliefern und die andere Dose wegschieben." Bei `avoid` zählt damit zuerst, ob die Dose am Ziel ankommt, erst danach, wie weit die markierte Dose bewegt wurde.
+- **Folge:** `t2_r2` mit Auswahlregel bestand NetResearchs Prüfungen knapp (61 und 76 von 240 gelöst, `o2m_p1_s3` 22 und 35), bringt die Dose aber seltener ans Ziel (92 gegen 148 und 101 gegen 152 von 240). Nach der neuen Reihenfolge ist es nicht besser. Die Abnahme wurde nicht gestartet.
+- **Fertig, aber unbenutzt (HexaPush `1e8eb60`):** `robot/planner/avoid_net.py` enthält die Auswahlregel und lädt zwei Netze aus einer Datei. Der Lehrer im Simulator benutzt dieselbe Regel. In 18 Aufgaben bitgleich mit NetResearchs Schalter, 0,17 ms je Schritt. Kein Profil benutzt es, mit einem einzelnen Netz ändert sich nichts.
+- **Nächster Schritt (NetResearch):** ohne Lernen messen, ob „erst herumfahren, bei Stillstand übernimmt das andere Netz und schiebt" beides schafft.
+- **Offen [O: antigravity]:** welches Netz die Grundlage ist. `o2m_p1_s3` hat an der Bande keinen Vorteil gezeigt (§13.19: 37 gegen 39 von 48). Mit `ppo_e6_s0` als Grundlage bliebe alles ohne nahe Markierung wie heute.
