@@ -2278,3 +2278,13 @@ Diagnose der 21 Abnahmefahrten aus §13.30, die mit `not_found` für die Ziel-Do
 - **Empfehlung [V]:** Zählung so lassen. Der Gewinn ist nicht gesichert, die markierte Dose wird eher öfter bewegt, und die Fahrten werden länger. Live fängt der Folgeauftrag „Mitte, dann derselbe `GRAB`“ rund die Hälfte dieser Fälle auf und ist schon eingebaut.
 - **Fürs nächste obs_v2-Training [V]:** Szenen, in denen die Ziel-Dose hinter einer anderen steht, und Fortschritt am wahren Abstand gemessen. Dann lernt das Netz, sich einen anderen Blickwinkel zu suchen, statt sich zu drehen. Kein neues Skript.
 - Auswertung lokal in HexaPush `data/avoid_diag/` (`lost_trace.py`, `lost_occ.py`), nicht in git.
+
+### 13.32 `robot_v5` ist das Standardprofil (2026-12-30) [E: Thomas]
+
+Thomas hat das Go gegeben, antigravity und HighLevel waren dafür. Grundlage: Abnahme im Bild-Simulator (§13.28) und sechs Live-Läufe innerhalb der Vorhersage (§13.30).
+
+- `robot/live_fsm.py` verlangt das Profil weiter bei jedem Start ausdrücklich, ab jetzt also `--profile robot_v5`. Es gibt keinen Standard im Code, der still greift.
+- Geändert (HexaPush `7d06ae8`): Beschreibung in `profiles/robot_v5.json`, Beispielaufruf und Hilfetext von `live_fsm.py`, Vorgabe von `bench/llm_sim.py`. Fahrverhalten und Netze sind unverändert, am Pi wurde nichts installiert.
+- `bench/accept_obs_v2.py` bleibt bei `robot_v4`, weil seine Regeln für dieses Profil festgelegt wurden.
+- `robot_v4` bleibt als Vergleich erhalten. Ohne markierte Dose fahren beide Profile gleich (§13.29).
+- Live-Läufe brauchen weiterhin jedes Mal Thomas' Go.
