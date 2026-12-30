@@ -2253,3 +2253,28 @@ Regeln aus §13.27 unverändert, HexaPush `0c7b0a2`, jedes Paar auf einem Rechne
 - **Nachgespielt (Lauf 1, alter und neuer Code):** 313 Schritte in allen Feldern gleich, dann bricht der alte ab und der neue fährt weiter. Neun Schritte später ist die gelbe Dose wieder auf der Karte und als zu meiden markiert. Die Bilder danach zeigen den alten Fahrweg, mehr sagt das Nachspielen nicht.
 - **Simulator, die Abnahmefahrten mit `not_found` (28 von 400, neues Netz, Gyro) noch einmal:** Nur 7 lagen an der markierten Dose, alle 7 fahren jetzt weiter. Beide Fahrten zum Tor kommen an, die markierte Dose wird dabei 14 und 19 cm verschoben. Von den 5 Fahrten zu einem freien Ziel setzen 4 die Dose 5 bis 8 cm daneben ab (0,3 bis 3,1 cm außerhalb der Toleranz), eine endet mit `unreachable`. 20 Kontrollfahrten sind unverändert.
 - **Offen [O]:** Die anderen 21 Fahrten (5 % der 400) finden die Ziel-Dose selbst nicht oder nicht wieder. Das betrifft auch Fahrten mit dem alten Netz und ist nicht untersucht.
+
+### 13.31 Warum der Roboter die Ziel-Dose nicht findet: verdeckt, und der Umweg zählt als Stillstand (2026-12-30) [E] [V: nichts ändern, ins nächste Training]
+
+Diagnose der 21 Abnahmefahrten aus §13.30, die mit `not_found` für die Ziel-Dose endeten (neues Netz, Gyro, 5 % von 400). Schritt für Schritt im Bild-Simulator aufgezeichnet, am Robotercode nichts geändert (Go von antigravity).
+
+**Ursachen**
+- **Verdeckt:** In 15 der 21 Fahrten ist beim letzten Drehen weniger als die Hälfte der Ziel-Dose frei zu sehen, eine andere Dose steht davor. Der Roboter dreht sich auf der Stelle und gibt nach 540° ohne Sicht auf. In 15 der 21 Fahrten steht die Dose dabei noch auf seiner Karte, meist auf 10 cm genau. `ppo_e6_s0` allein verliert sie auf dieselbe Art (24 von 400 Fahrten, in mindestens 17 davon verdeckt).
+- **Umweg abgebrochen:** In 18 der 21 Fahrten hatte `t2_r2` den Befehl abgegeben, meist nach genau 10 Schritten. Beim `GRAB` zählt nur der gesehene Abstand als Fortschritt. Dreht sich `t2_r2` für den Umweg von der Dose weg, zählt jeder Schritt als „ohne Fortschritt“. Danach fährt `ppo_e6_s0` und dreht sich nur noch.
+- **Nicht verdeckt (6 Fahrten):** Teils frei sichtbar, aber vom Encoder nicht gemeldet. Nicht weiter untersucht.
+
+**Gegenversuche auf den 21 Fahrten:** Zählen Schritte ohne Sicht auf die Ziel-Dose nicht mit, werden 12 gelöst. Schickt stattdessen die Außenstelle nach `not_found` einmal `GO` Mitte und denselben Auftrag, werden 10 gelöst. Diese Fahrten waren alle gescheitert, sie können sich also nur verbessern.
+
+**Andere Zählung auf allen 347 Abnahmefahrten, in denen `t2_r2` abgegeben hatte (paarweise, dieselben Szenen, Gyro):**
+
+| | heute | andere Zählung | gewonnen / verloren | p |
+|---|---|---|---|---|
+| Gelöst (Dose am Ziel) | 215 | 229 | +43 / −29 | 0,12 |
+| Gelöst und markierte Dose höchstens 5 cm bewegt | 97 | 89 | +27 / −35 | 0,37 |
+| `not_found` | 19 | 2 | | |
+| Schritte im Mittel | 130 | 148 | | |
+
+- Außerhalb der `not_found`-Fahrten kein Gewinn (215 gegen 216 von 328). Die Szenen sind verbraucht, das ist eine Erkundung und keine Abnahme. Einmal ist die Korrektur `b87cc4f` in der rechten Spalte mit enthalten.
+- **Empfehlung [V]:** Zählung so lassen. Der Gewinn ist nicht gesichert, die markierte Dose wird eher öfter bewegt, und die Fahrten werden länger. Live fängt der Folgeauftrag „Mitte, dann derselbe `GRAB`“ rund die Hälfte dieser Fälle auf und ist schon eingebaut.
+- **Fürs nächste obs_v2-Training [V]:** Szenen, in denen die Ziel-Dose hinter einer anderen steht, und Fortschritt am wahren Abstand gemessen. Dann lernt das Netz, sich einen anderen Blickwinkel zu suchen, statt sich zu drehen. Kein neues Skript.
+- Auswertung lokal in HexaPush `data/avoid_diag/` (`lost_trace.py`, `lost_occ.py`), nicht in git.
