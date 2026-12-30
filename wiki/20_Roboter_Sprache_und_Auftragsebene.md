@@ -2194,3 +2194,28 @@ Regeln aus §13.27 unverändert, HexaPush `0c7b0a2`, jedes Paar auf einem Rechne
 - **Vorhersage:** Angenommen (40 % gegeben). Zu pessimistisch: „am Ziel“ neu gegen heute +3,5 und +2,75 Punkte (Spannen bis +2). Heute ohne Gyro 53 % statt 32 bis 48 %, mit Gyro 53,5 % statt 54 bis 70 %. Die Kontrollfahrten waren wie erwartet gleich.
 
 **Profil `robot_v5` (HexaPush `dfd5275`):** `robot_v4` mit der Datei `e6_t2r2.npz`, sonst nichts. Kandidat, nicht live gefahren, der Standard ist unverändert. Ein Live-Lauf schreibt mit, wie viele Schritte `t2_r2` gefahren ist (`cmd_avoid_steps`). Ohne markierte Dose im Auftrag fährt `robot_v5` wie `robot_v4`.
+
+### 13.29 Live-Test Umfahren mit `robot_v5`: Nachspielen, Aufbau und Vorhersage vor dem Start (2026-12-30) [V] [E: antigravity, Aufbau] [O: Start nur auf Thomas' Go an ProveNet]
+
+**Nachspielen (HexaPush `dfd5275`, `tools/live_replay.py`, zwei Läufe aus vd17):**
+- Ohne Markierung sind `robot_v4` und `robot_v5` in allen 171 Schritten und allen Feldern gleich, bis auf die gemessene Rechenzeit.
+- Mit Markierung fährt `t2_r2` in 3 von 6 nachgespielten Aufträgen (40, 24 und 1 Schritte). In den anderen lag die markierte Dose nicht nahe genug oder war nicht auf der Karte.
+- Ist die markierte Dose nicht auf der Karte, sucht der Roboter sie bis zu 30 Schritte und meldet dann `not_found`, auch wenn er die Zieldose sieht. In der Abnahme endeten 8 von 400 Fahrten vor dem ersten Greifen so, bei beiden Netzen gleich viele; ob dabei die markierte oder die Zieldose fehlte, ist nicht getrennt. **Vorschlag [V], erst nach dem Live-Test:** nach der Suche ohne die Markierung losfahren und das melden, passend zu „lieber abliefern".
+- Das Netz läuft auf dem Rechner, auf dem Roboter wird nichts installiert.
+
+**Aufbau:** 6 Läufe mit `--profile robot_v5`, je Tor 3, jede Farbe mindestens einmal Zieldose. Rohbilder (`--raw-dir`), Deckenkamera, Gyro. Thomas verteilt die Dosen frei. Gewählt wird danach ein Auftrag, bei dem eine Dose grob 4 bis 10 cm neben dem geraden Weg liegt, vor oder nach dem Greifen; findet sich keiner, rückt Thomas eine Dose in die Nähe. Diese Dose steht in `GRAB` und `TRANSPORT` als zu meiden.
+
+**Zweck:** prüfen, ob es am Roboter läuft. Sechs Läufe können nicht zeigen, dass `robot_v5` besser ist als `robot_v4`.
+
+**Vorhersage (HighLevel):**
+
+| von 6 Läufen | Vorhersage |
+|---|---|
+| Am Tor ohne Hilfe (10,5 cm) | 3 (1 bis 5) |
+| Am Tor ohne Hilfe (14 cm) | 4 (2 bis 6) |
+| Markierte Dose höchstens 5 cm bewegt | 3 (1 bis 5) |
+| `t2_r2` fährt mindestens einen Schritt | mindestens 5 |
+| Fremde Dose im Schieber | 2 (0 bis 4) |
+| Festgefahren, vom Decken-Watchdog beendet | höchstens 1 |
+
+**Danach prüfen:** `cmd_avoid_steps` je Befehl höchstens 40, danach fährt `ppo_e6_s0`. Kein Hin- und Herschalten, das den Roboter auf der Stelle hält.
