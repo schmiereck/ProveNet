@@ -2059,3 +2059,18 @@ Ein Unterschied zu vd16 beim Abliefern lässt sich deshalb keiner einzelnen Änd
 - **Entschieden: Weg B [E: antigravity, 2026-12-30].** Die Auswahlregel gehört fest zum Profil, und gefahren wird in jedem Schritt von einem gelernten Netz. Auflagen: beim ersten Probelauf das Hin- und Herschalten an der Grenze (21 / 25 cm) zählen, falls nötig 2 bis 3 cm Spielraum beim Verlassen.
 - **Grenzen von B:** Der Weg löst nur das Umfahren **markierter** Dosen. Unmarkierte fremde Dosen schiebt `o2m_p1_s3` weiter mit. Ganz ohne Verlust bei den anderen Aufgaben ist er nicht zu erwarten: Rund 35 % davon tragen auch eine Markierung, die Mischung mit dem Lehrer lag bei −1,3 Punkten.
 - Ein zweiter Versuch braucht Thomas' Entscheidung. Vorher ist noch nichts gebaut.
+
+**Weg B ohne neues Lernen gefahren (NetResearch, Satz C, neue Aufgaben) [V: Messung NetResearch]:**
+
+| | Umfahren gelöst (240) | andere 400, Punkte gegen `o2m_p1_s3` |
+|---|---|---|
+| `o2m_p1_s3` | 27 | 0 |
+| Lehrer (Mischung) | 90 | −1,0 |
+| Schüler allein | 65 | −4,0 |
+| Schüler mit Auswahlregel | 69 | −3,75 |
+
+- **Reicht noch nicht.** Die Auswahlregel tut, was sie soll: In den 291 anderen Aufgaben ohne nahe Markierung ist jede Fahrt identisch mit `o2m_p1_s3`. Der ganze Verlust liegt in den 109 mit Markierung (gelöst: `o2m_p1_s3` 75, Lehrer 71, Schüler 60).
+- **Hin- und Herschalten:** im Median 8 Wechsel je Umfahr-Aufgabe, ohne erkennbaren Schaden (34 von 112 gelöst mit vielen, 35 von 128 mit wenigen).
+- **Nächster Schritt [O: Thomas]:** Umfahr-Netz nur aus Planer-Schritten lernen, zwei weitere Runden, gefahren mit Auswahlregel (`NetResearch/PLAN_OBSV2_LEHRER.md`).
+
+**Fehler in der Trainingsumgebung [V: Code, Daten] [O: antigravity]:** Der Simulator meldet, wenn eine Dose den Tisch verlässt, `RLPushEnvV2` liest das aber nicht. Die Aufgabe läuft weiter und sammelt je Schritt dieselbe Strafe, im Extrem −1218. In den Lehrer-Daten betrifft das vermutlich 10 von 4000 Aufgaben. Das Nachahmen nutzt die Belohnung nicht. Vor dem nächsten PPO muss es behoben sein.
