@@ -2113,8 +2113,9 @@ Fehlgriffe: 0 von 14. Gegen vd16 (6 ohne Hilfe) ist der Unterschied nicht gesich
 **Schwelle 0,9 für Torsichtungen, live:** nachgerechnet auf denselben Bildern kein Unterschied (Median 5,0 zu 5,0 cm, p90 12,0 zu 11,6), in den 45 älteren Läufen leicht besser (4,9 zu 5,1; 11,8 zu 12,9). Sie bleibt.
 
 **Offen:**
-- **Was zählt als „am Tor“? [O: Thomas]** Für Thomas hätte die Dose am Torpfosten als Erfolg gezählt. Vorschlag: Eine Dose zählt, wenn sie die Platte noch überdeckt (Mitte höchstens 14 cm daneben). Dann wären Rot → B und Grün → B nach dem zweiten beziehungsweise ersten Folgebefehl abgeliefert gewesen: 4 ohne Hilfe, 7 mit Hilfe. Die Hauptzahl oben bleibt nach der alten Regel, damit die Serien vergleichbar sind.
-- **Selbst merken, dass nichts vorangeht [O: antigravity]:** `no_progress` als `FAILED` melden. Bisher bewusst nicht eingebaut (§11).
+- **Was zählt als „am Tor“? [E: Thomas, übermittelt von antigravity, 2026-12-30]** Es gibt zwei Zahlen. Hauptzahl bleibt die alte Regel (Dose höchstens 10,5 cm neben der Tormitte), damit die Serien vergleichbar sind. Zusätzlich zählt „Dose überdeckt die Torplatte“ (höchstens 14 cm neben der Mitte). vd17: 4 ohne und 6 mit Hilfe nach der Hauptzahl, 4 und 7 nach der Zusatzzahl.
+- **Zweite Dose am selben Tor, für später [Idee: Thomas]:** Steht schon eine Dose im Tor, soll das Netz lernen, die nächste daneben abzustellen, statt die erste wegzuschieben. Als sanfter Druck in einem späteren `obs_v2`-Training, nicht als hartes Erfolgskriterium und nicht im jetzigen Zwei-Netze-Schritt.
+- **Selbst merken, dass nichts vorangeht [O: antigravity]:** `no_progress` als `FAILED` melden. Bisher bewusst nicht eingebaut (§11), geprüft und durchgefallen in §13.26.
 - **Torrichtung mit Dose [O: NetResearch]:** bessere Messung statt festem Faktor.
 
 ### 13.25 Umfahr-Netz `t2_r2`: Abnahme angehalten, abliefern geht vor (2026-12-30) [V: Messung NetResearch, Auswahlregel HighLevel] [E: Thomas]
