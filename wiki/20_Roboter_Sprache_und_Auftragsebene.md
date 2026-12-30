@@ -1961,3 +1961,35 @@ Reihenfolge von antigravity: (1) Fehlermodell der Torblicke, (2) `avoid`-Diagnos
 - **Markierung (2b):** Mit Markierung bleibt die Dose in 36 von 120 Aufgaben unberührt, ohne in 21 (20 zu 5, p 0,004). Die Wirkung ist echt, aber klein, passend zu §13.17 und §13.18. Dafür löst das Netz mit Markierung weniger Aufgaben (56 gegen 73).
 - **Freie Ziele:** Das heutige Netz fährt sie nicht selbst, sondern mit dem Skript `push_point`. Der Abstand ist mit 60 Aufgaben nicht gesichert.
 - **Folge:** Es bleibt bei `ppo_e6_s0`. Für den nächsten Kandidaten sind das die Vergleichszahlen, die Szenen (31 bis 34, 37, 20261231) sind verbraucht.
+
+### 13.20 Umfahren mit der Karte des Roboters: 84 von 240, das Netz 25 (2026-12-30) [V: Messung] [O: Folgerung fürs Training]
+
+Der Wegplaner aus §13.18 sitzt hier an der Stelle des Netzes in der ganzen Kette (`RLPushEnvV2`, Fehlerdatei v2b). Er kennt nur Karte und Position des Roboters und darf nur erlaubte Aktionen. Suchen, Kopfblicke, 200 Schritte je Befehl, DONE und FAILED laufen wie am Roboter. Dieselben 240 Aufgaben, eingestellt an anderen, vor dem Lauf eingefroren.
+
+**Maßstab, vorher fest:** gelöst heißt DONE, Dose wirklich am Ziel und markierte Dose höchstens 5 cm bewegt. Ab 120 kann der Planer als Lehrer auf der Karte des Roboters planen, unter 60 ist zuerst die Karte dran, dazwischen entscheidet der Vergleich mit genauer Dosensicht.
+
+| | gelöst | Dose am Ziel | markierte Dose über 5 cm bewegt | Belohnung je Aufgabe | Schritte |
+|---|---|---|---|---|---|
+| Planer, Karte des Roboters | **84** | 109 | 64 | +2,4 | 188 |
+| Planer, Dosen genau gesehen, Position wie der Roboter | **127** | 131 | 10 | +6,6 | 144 |
+| Netz `o2m_p1_s3` | **25** | 153 | 184 | -3,3 | 110 |
+
+(Schritte: Median der Fahrten mit Dose am Ziel.)
+
+- **Dazwischen, aber klar über dem Netz** (69 zu 10 Aufgaben, p < 0,0001). Auch mit der ungenauen Karte ist Umfahren möglich.
+- **Ungenaue Dosen kosten viel:** Mit genauer Sicht 127 statt 84 (70 zu 27).
+- **Er kommt seltener an als das Netz** (109 gegen 153), meist weil die 200 Schritte je Befehl nicht reichen.
+- **Die heutige Belohnung bevorzugt das Umfahren schon**, um 5,7 Punkte je Aufgabe. Das Netz hat es also eher nicht gefunden, als dass es sich nicht gelohnt hätte. Das spricht für einen Lehrer und gegen reines Hochdrehen der Strafe.
+- **30 „not_found“ und 45 falsche DONE** hat auch der Planer mit genauer Sicht, das Netz ebenso (30 und 45). Diese Fehler behebt kein besseres Schiebenetz.
+- **Grenze:** Mein Planer ist selbst nicht perfekt. Die 84 und 127 sind darum keine Obergrenze, sondern das, was mindestens geht.
+
+**Die anderen Aufgaben (je 60, Dose am Ziel, bei Greifen gegriffen):**
+
+| | Planer | Netz | p |
+|---|---|---|---|
+| Tor | 42 | 53 | 0,007 |
+| Bande | 32 | 39 | 0,12 |
+| freies Ziel | 14 | 30 | 0,005 |
+| Greifen | 36 | 42 | 0,26 |
+
+**Vorschlag [O]:** Der Planer ist nur beim Meiden Lehrer, und dort auf der Karte des Roboters: Dann ist jede seiner Aktionen aus dem erklärbar, was das Netz sieht. Bei allen anderen Aufgaben bleibt das heutige Netz der Lehrer. Danach kurz mit Belohnung weiterlernen. Der Planer bleibt Trainingsmittel. Skript: `HexaPush/data/avoid_diag/detour_map.py` (lokal).
