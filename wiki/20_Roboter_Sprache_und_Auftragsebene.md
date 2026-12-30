@@ -2141,3 +2141,30 @@ Frage nach vd17 (Blau → B, 70 Schritte in der Ecke): Soll der Roboter selbst `
 - Der zweite Satz sollte nur eine gefundene Schwelle bestätigen und wurde darum abgebrochen. Auch die Gegenprobe an den Live-Läufen entfiel.
 - In vd17 sah es trennscharf aus (78 gegen höchstens 24). Das waren acht Läufe und ein einziger Festlauf. Das Ergebnis passt zu §11, dort lohnte sich das Anhalten bei 60 auch nicht.
 - **Entschieden (antigravity):** Es bleibt beim Mitschreiben. Ein späterer Melder müsste erkennen, dass der Roboter wirklich steht, nicht dass der Abstand zum Ziel stockt. Für einen Wechsel des Netzes statt eines Abbruchs ist ein falscher Alarm weniger teuer, das prüft NetResearch (§13.25).
+
+### 13.27 Umfahren mit Übergabe: eingebaut, Regeln und Vorhersage für die Abnahme (2026-12-30) [E: antigravity, Grundlage `ppo_e6_s0`] [O: Ja zu Regeln und Lauf]
+
+**Einbau (HexaPush `0c7b0a2`, `robot/planner/avoid_net.py`).** Liegt eine markierte Dose nahe am Weg oder am Roboter, fährt `t2_r2`, sonst `ppo_e6_s0`. Nach 10 Schritten ohne Fortschritt oder 40 Schritten von `t2_r2` fährt `ppo_e6_s0` den laufenden Befehl zu Ende (Werte von NetResearch gewählt und auf neuen Aufgaben geprüft).
+- Beide Netze liegen in einer Datei, die wie ein Netz geladen wird. Kein Schalter, noch kein Profil benutzt sie.
+- **Berichtigung:** `ppo_e6_s0` darf nicht `obs_v2[:36]` bekommen, wie ich vorgeschlagen hatte. Dort steht der Ablagepunkt vor dem Tor statt der Tormitte. Es wird jetzt wie heute mit `build_obs_v1` gefragt.
+- Auf demselben Rechner fahren 180 von 180 Aufgaben bitgleich mit NetResearchs Versuch. Gegen dessen auf dem Worker gefahrene Zeilen weichen die meisten Fahrten leicht ab, auch ohne `t2_r2`. **Folge:** Zwei Netze immer auf demselben Rechner vergleichen.
+
+**Abnahme (`bench/accept_avoid.py`)** im Bild-Simulator gegen `ppo_e6_s0` allein, 400 neue Szenen mit Tor als Ziel und einer markierten Dose 4 bis 10 cm neben dem Weg. Mit und ohne Gyro getrennt beurteilt, alle Regeln müssen in beiden Betriebsarten halten:
+1. Dose am Ziel (10,5 cm neben der Mitte): höchstens 5 Prozentpunkte seltener.
+2. Gelöst (am Ziel und markierte Dose höchstens 5 cm bewegt): öfter, p < 0,01.
+3. Ohne Markierung (24 Tor-, 24 Banden-Szenen): jede Fahrt gleich. Damit entfallen eigene Regeln für Tor und Bande, dort fährt dasselbe Netz mit denselben Werten.
+
+Nur berichtet: am Ziel bis 14 cm, wie weit die markierte Dose bewegt wurde, Fehlgriffe, Zahl der Übergaben. Umfahren mit freiem Ziel ist nicht Teil der Abnahme.
+
+Zum Ausprobieren des Skripts sind vorher 8 Szenen je Satz mit Gyro gefahren worden (am Ziel 4 gegen 6 von 8); sie gehören nicht zu den 400.
+
+**Vorhersage (HighLevel):**
+
+| | mit Gyro | ohne Gyro |
+|---|---|---|
+| am Ziel, heute | 62 % (54 bis 70) | 40 % (32 bis 48) |
+| am Ziel, neu gegen heute | −3 Punkte (−8 bis +2) | −4 (−10 bis +2) |
+| gelöst, heute → neu | 17 → 27 % | 11 → 18 % |
+| besteht | 70 % | 50 % |
+
+Ohne Markierung alles gleich: 97 %. Insgesamt angenommen: 40 %.
