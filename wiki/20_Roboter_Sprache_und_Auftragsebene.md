@@ -2288,3 +2288,10 @@ Thomas hat das Go gegeben, antigravity und HighLevel waren dafür. Grundlage: Ab
 - `bench/accept_obs_v2.py` bleibt bei `robot_v4`, weil seine Regeln für dieses Profil festgelegt wurden.
 - `robot_v4` bleibt als Vergleich erhalten. Ohne markierte Dose fahren beide Profile gleich (§13.29).
 - Live-Läufe brauchen weiterhin jedes Mal Thomas' Go.
+
+### 13.33 Ausblick nach Schritt 5: Doppelspur-Architektur, 16-Objekt-Vektor & Aktions-JEPA (2026-12-30) [I]
+
+Auf Wunsch von Thomas als langfristige Forschungsrichtung festgehalten (nichts gestartet; ausführlicher Entwurf in [wiki/21](21_Offene_Objektkarte_JEPA_und_Doppelspur.md)):
+- **Doppelspur-Prinzip:** Jedes neue, „schlaue“, lernende/experimentelle Modul (**Spur B**) läuft immer parallel zu einem einfachen, „dummen“, stabilen Basis-Modul (**Spur A** — zuerst Shadow-Mode, dann begrenzte Delegation mit Rückfall auf A, erst nach Abnahme Ablösung).
+- **16-Objekt-Vektor (`frame_objects_v1`):** Neben der 4-Dosen-Karte wird ein generischer Objekt-Vektor (`16` Slots pro Bild mit `obj, dx, dy, radius, z`) eingeplant, damit unbeklebte Dosen und beliebige Tisch-/Raumgegenstände als Hindernisse erkannt, in der Map visualisiert (`robot/map_view.py`) und ohne Schnittstellen-Bruch später nachgelernt werden können.
+- **Aktions-JEPA im Wach-/Schlaf-Zyklus:** Selbstüberwachtes Lernen aus `(Bild_t, Aktion_t, Gyro Δyaw) → z_{t+1}` (EMA-Lehrer) auf gesammelten `--raw-dir`-Läufen in einer Offline-Schlafphase mit festen Anker-Daten und automatischem Sicherheits-Gate (kein unkontrolliertes Live-Überschreiben im Betrieb).
