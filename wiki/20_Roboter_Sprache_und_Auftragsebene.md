@@ -2041,6 +2041,8 @@ Ein Unterschied zu vd16 beim Abliefern lässt sich deshalb keiner einzelnen Änd
 | Eigener Positionsfehler, Median der Schritte | 5 cm (3,5 bis 6,5) | vd14 bis vd16 nachgerechnet 5,6 cm |
 | Drehung aus den Bildern gegen Gyro, je Schritt | in mindestens 75 % der Schritte verwertbar, Median höchstens 0,7° | – |
 
+**Nachspielen vor dem Start (ProveNet, 2026-12-30) [V]:** zwei alte Läufe auf jedem Stand seit `robot_v4` nachgespielt. Bei gleichem Profil ändert nur die Schwelle 0,9 für Torsichtungen Aktionen, die Änderungen am `CommandStack` in diesen beiden Läufen nichts. Schwellen, Profil und neue Felder stimmen. Technisches OK von HighLevel.
+
 **Danach prüfen:** `learned_cip_thr_color` = 0,817 / 0,747 / 0,893 / 0,883, `cmd_obs_v2` und `cmd_no_progress_steps` gefüllt, `cmd_no_progress_steps` gegen den Decken-Watchdog.
 
 ### 13.23 Lehrer-Training: angehalten, der Lehrer taugt aber (2026-12-30) [V: Messung NetResearch `6b6b975`] [O: zweiter Versuch]
@@ -2073,4 +2075,4 @@ Ein Unterschied zu vd16 beim Abliefern lässt sich deshalb keiner einzelnen Änd
 - **Hin- und Herschalten:** im Median 8 Wechsel je Umfahr-Aufgabe, ohne erkennbaren Schaden (34 von 112 gelöst mit vielen, 35 von 128 mit wenigen).
 - **Nächster Schritt [O: Thomas]:** Umfahr-Netz nur aus Planer-Schritten lernen, zwei weitere Runden, gefahren mit Auswahlregel (`NetResearch/PLAN_OBSV2_LEHRER.md`).
 
-**Fehler in der Trainingsumgebung [V: Code, Daten] [O: antigravity]:** Der Simulator meldet, wenn eine Dose den Tisch verlässt, `RLPushEnvV2` liest das aber nicht. Die Aufgabe läuft weiter und sammelt je Schritt dieselbe Strafe, im Extrem −1218. In den Lehrer-Daten betrifft das vermutlich 10 von 4000 Aufgaben. Das Nachahmen nutzt die Belohnung nicht. Vor dem nächsten PPO muss es behoben sein.
+**Fehler in der Trainingsumgebung, behoben [V: Code, Daten] [E: antigravity]:** Der Simulator meldet, wenn eine Dose den Tisch verlässt, `RLPushEnvV2` las das aber nicht. Die Aufgabe lief weiter und sammelte je Schritt dieselbe Strafe, im Extrem −1218. In den Lehrer-Daten betrifft das vermutlich 10 von 4000 Aufgaben. Das Nachahmen nutzt die Belohnung nicht. Seit HexaPush `373c336` endet die Aufgabe dann mit `off_table` (nicht gelöst, −1). 60 Aufgaben ohne so einen Fall laufen bitgleich. Wodurch die Dose vom Tisch kommt, ist offen.
