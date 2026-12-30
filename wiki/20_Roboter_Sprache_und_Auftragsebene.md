@@ -2142,14 +2142,14 @@ Frage nach vd17 (Blau → B, 70 Schritte in der Ecke): Soll der Roboter selbst `
 - In vd17 sah es trennscharf aus (78 gegen höchstens 24). Das waren acht Läufe und ein einziger Festlauf. Das Ergebnis passt zu §11, dort lohnte sich das Anhalten bei 60 auch nicht.
 - **Entschieden (antigravity):** Es bleibt beim Mitschreiben. Ein späterer Melder müsste erkennen, dass der Roboter wirklich steht, nicht dass der Abstand zum Ziel stockt. Für einen Wechsel des Netzes statt eines Abbruchs ist ein falscher Alarm weniger teuer, das prüft NetResearch (§13.25).
 
-### 13.27 Umfahren mit Übergabe: eingebaut, Regeln und Vorhersage für die Abnahme (2026-12-30) [E: antigravity, Grundlage `ppo_e6_s0`] [O: Ja zu Regeln und Lauf]
+### 13.27 Umfahren mit Übergabe: eingebaut, Regeln und Vorhersage für die Abnahme (2026-12-30) [E: antigravity, Grundlage `ppo_e6_s0`, Regeln und Start]
 
 **Einbau (HexaPush `0c7b0a2`, `robot/planner/avoid_net.py`).** Liegt eine markierte Dose nahe am Weg oder am Roboter, fährt `t2_r2`, sonst `ppo_e6_s0`. Nach 10 Schritten ohne Fortschritt oder 40 Schritten von `t2_r2` fährt `ppo_e6_s0` den laufenden Befehl zu Ende (Werte von NetResearch gewählt und auf neuen Aufgaben geprüft).
 - Beide Netze liegen in einer Datei, die wie ein Netz geladen wird. Kein Schalter, noch kein Profil benutzt sie.
 - **Berichtigung:** `ppo_e6_s0` darf nicht `obs_v2[:36]` bekommen, wie ich vorgeschlagen hatte. Dort steht der Ablagepunkt vor dem Tor statt der Tormitte. Es wird jetzt wie heute mit `build_obs_v1` gefragt.
 - Auf demselben Rechner fahren 180 von 180 Aufgaben bitgleich mit NetResearchs Versuch. Gegen dessen auf dem Worker gefahrene Zeilen weichen die meisten Fahrten leicht ab, auch ohne `t2_r2`. **Folge:** Zwei Netze immer auf demselben Rechner vergleichen.
 
-**Abnahme (`bench/accept_avoid.py`)** im Bild-Simulator gegen `ppo_e6_s0` allein, 400 neue Szenen mit Tor als Ziel und einer markierten Dose 4 bis 10 cm neben dem Weg. Mit und ohne Gyro getrennt beurteilt, alle Regeln müssen in beiden Betriebsarten halten:
+**Abnahme (`bench/accept_avoid.py`)** im Bild-Simulator gegen `ppo_e6_s0` allein, 400 neue Szenen mit Tor als Ziel (**Berichtigung:** nur 286 davon, siehe §13.28) und einer markierten Dose 4 bis 10 cm neben dem Weg. Mit und ohne Gyro getrennt beurteilt, alle Regeln müssen in beiden Betriebsarten halten:
 1. Dose am Ziel (10,5 cm neben der Mitte): höchstens 5 Prozentpunkte seltener.
 2. Gelöst (am Ziel und markierte Dose höchstens 5 cm bewegt): öfter, p < 0,01.
 3. Ohne Markierung (24 Tor-, 24 Banden-Szenen): jede Fahrt gleich. Damit entfallen eigene Regeln für Tor und Bande, dort fährt dasselbe Netz mit denselben Werten.
@@ -2168,3 +2168,29 @@ Zum Ausprobieren des Skripts sind vorher 8 Szenen je Satz mit Gyro gefahren word
 | besteht | 70 % | 50 % |
 
 Ohne Markierung alles gleich: 97 %. Insgesamt angenommen: 40 %.
+
+### 13.28 Umfahren mit Übergabe: im Bild-Simulator angenommen (2026-12-30) [V: Messung HighLevel (mit Gyro), NetResearch (ohne Gyro)] [O: Live-Test, nur mit Thomas' Go]
+
+Regeln aus §13.27 unverändert, HexaPush `0c7b0a2`, jedes Paar auf einem Rechner gefahren. „Heute“ ist `ppo_e6_s0` allein.
+
+| Regel | mit Gyro, heute → neu | ohne Gyro, heute → neu | |
+|---|---|---|---|
+| 1. am Ziel, höchstens 5 Punkte seltener | 214 → 228 von 400 (+78 −64, p 0,28) | 212 → 223 (+63 −52, p 0,35) | bestanden |
+| 2. gelöst, p < 0,01 | 54 → 107 (+79 −26, p 2e-7) | 50 → 110 (+77 −17, p 3e-10) | bestanden |
+| 3. ohne Markierung gleich | 48 von 48 | 48 von 48 | bestanden |
+
+**Fehler im Aufgabensatz (gefunden von NetResearch):** Mein Filter ließ auch Ziele zu, die ein Tor nur erwähnen. 114 der 400 Aufgaben haben deshalb kein Tor als Ziel. Das Urteil gilt wie festgelegt auf allen 400. Nachträglich aufgeteilt, nur berichtet:
+
+| echte Tore (286) | mit Gyro, heute → neu | ohne Gyro, heute → neu |
+|---|---|---|
+| am Ziel (10,5 cm) | 196 → 203 | 197 → 200 |
+| am Ziel (14 cm) | 218 → 229 | 214 → 212 |
+| gelöst | 49 → 90 (p 2e-5) | 43 → 97 (p 2e-9) |
+| Weg der markierten Dose, Median | 20,9 → 9,5 cm | 20,5 → 9,4 cm |
+
+- **Was es kann:** Die markierte Dose bleibt etwa doppelt so oft stehen, abgeliefert wird nicht seltener. Dass öfter abgeliefert wird, ist nicht gesichert.
+- **Was es nicht kann:** Auch neu bewegt der Roboter die markierte Dose in rund der Hälfte der Aufgaben um mehr als 5 cm (198 und 194 von 400, heute 281 und 284). Das ist Schonen, kein sicheres Meiden.
+- **Gegenprobe zum Worker:** 48 Fahrten ohne Gyro hier wiederholt. 45 enden mit derselben Meldung, die Dose im Schieber wird gleich oft erkannt (80 gegen 79 %). Bitgleich sind nur 5, wie erwartet (§13.27).
+- **Vorhersage:** Angenommen (40 % gegeben). Zu pessimistisch: „am Ziel“ neu gegen heute +3,5 und +2,75 Punkte (Spannen bis +2). Heute ohne Gyro 53 % statt 32 bis 48 %, mit Gyro 53,5 % statt 54 bis 70 %. Die Kontrollfahrten waren wie erwartet gleich.
+
+**Profil `robot_v5` (HexaPush `dfd5275`):** `robot_v4` mit der Datei `e6_t2r2.npz`, sonst nichts. Kandidat, nicht live gefahren, der Standard ist unverändert. Ein Live-Lauf schreibt mit, wie viele Schritte `t2_r2` gefahren ist (`cmd_avoid_steps`). Ohne markierte Dose im Auftrag fährt `robot_v5` wie `robot_v4`.
