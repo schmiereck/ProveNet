@@ -2076,3 +2076,43 @@ Ein Unterschied zu vd16 beim Abliefern lässt sich deshalb keiner einzelnen Änd
 - **Nächster Schritt [O: Thomas]:** Umfahr-Netz nur aus Planer-Schritten lernen, zwei weitere Runden, gefahren mit Auswahlregel (`NetResearch/PLAN_OBSV2_LEHRER.md`).
 
 **Fehler in der Trainingsumgebung, behoben [V: Code, Daten] [E: antigravity]:** Der Simulator meldet, wenn eine Dose den Tisch verlässt, `RLPushEnvV2` las das aber nicht. Die Aufgabe lief weiter und sammelte je Schritt dieselbe Strafe, im Extrem −1218. In den Lehrer-Daten betrifft das vermutlich 10 von 4000 Aufgaben. Das Nachahmen nutzt die Belohnung nicht. Seit HexaPush `373c336` endet die Aufgabe dann mit `off_table` (nicht gelöst, −1). 60 Aufgaben ohne so einen Fall laufen bitgleich. Wodurch die Dose vom Tisch kommt, ist offen.
+
+### 13.24 Ergebnis der Live-Serie vd17 mit `robot_v4` (2026-12-30) [V: gefahren ProveNet, gerechnet HighLevel] [O: Folgerungen]
+
+8 Läufe, HexaPush `580602f` (`robot/` und `profiles/` wie `53c3fa4`). Die Bestätigung von evC@0 rechnet NetResearch getrennt.
+
+| Lauf | Aufgabe | Ergebnis |
+|---|---|---|
+| 1798607450 | Blau → A | ohne Hilfe |
+| 1798607575 | Gelb → B | ohne Hilfe |
+| 1798607685 | Grün → A | ohne Hilfe |
+| 1798607840 | Rot → B | mit Hilfe (4 Folgebefehle) |
+| 1798608474 | Gelb → A | ohne Hilfe |
+| 1798608600 | Blau → B | nicht abgeliefert, in der Ecke festgefahren |
+| 1798611407 | Rot → A | mit Hilfe (1) |
+| 1798611761 | Grün → B | nicht abgeliefert (4 verbraucht), Dose steht 12,5 cm neben der Mitte |
+
+| | Vorhersage (§13.22) | vd17 | |
+|---|---|---|---|
+| Am Tor ohne Hilfe | 5 (3 bis 7) | 4 | ✅ |
+| Mit Hilfe | mindestens 7 | 6 | ❌ |
+| Seitenfehler beim „Fertig“, Median | höchstens 2,5 cm | 3,6 cm (12 Meldungen) | ❌ |
+| „Fertig“ neben dem Tor | höchstens 1 | 6 von 12, alle in den zwei Läufen Rot → B und Grün → B | ❌ |
+| Eigener Positionsfehler, Median | 5 cm (3,5 bis 6,5) | 4,8 cm (p90 11,8) | ✅ |
+| Drehung aus den Bildern gegen Gyro | mindestens 75 % verwertbar, höchstens 0,7° | 80 %, 0,5° (p90 1,7°) | ✅ |
+
+Fehlgriffe: 0 von 14. Gegen vd16 (6 ohne Hilfe) ist der Unterschied nicht gesichert (Fisher p 0,6), und die Aufstellungen waren andere.
+
+**Was in den drei schlechten Läufen geschah:**
+1. **Dose neben der Platte von Tor B, dann falsches „Fertig“ (Rot, Grün).** Der Roboter kam 15 bis 18 cm neben der Mitte an der Wand an. Schräg an der Wand reichten die 12 Seitenschritte nicht. Danach stand die Dose 12 bis 13 cm neben der Mitte (Platte bis 10,5). Er glaubte sie bei 6 bis 9 cm und meldete `DONE`, bei jedem neuen Griff wieder. Der Fehler zeigt immer zur Mitte hin und kommt überwiegend aus der eigenen Position.
+2. **Ein Grund dafür: die Torrichtung mit Dose im Schieber.** Bei Grün → B stand das Tor 17 bis 19° rechts, gemeldet wurden 5 bis 8°, mit Faktor 1,27 also 6 bis 10°. Liegt das Tor mehr als 8° rechts, fehlen in vd17 im Median 5° (49 Schritte), in den 41 Läufen davor 1,6° (430 Schritte). Links und geradeaus passt der Faktor.
+3. **Ecke (Blau).** Das Netz schob die Dose schräg in die Seitenbande und drückte rund 70 Schritte weiter, ohne zum Tor zu drehen. `cmd_no_progress_steps` stieg dabei bis 78, in den anderen sieben Läufen höchstens bis 24. Der Roboter hätte das also selbst merken können. Beendet hat es der Decken-Watchdog.
+
+**Geprüft und verworfen: „halber Weg an der Bande“.** Bei Rot → B zählte der Roboter neben der Seitenbande 16 Schritte lang nur den halben Weg und glaubte sich 35 cm zu weit hinten. Gemessen läuft er flach an der Seitenbande (unter 20°) mit rund 75 % des angenommenen Wegs, steil dagegen mit 20 bis 30 %. Mit einer Regel nach Winkel ändert sich über die 45 älteren Läufe aber nichts (Median 4,9 zu 4,9 cm), in vd17 auch nicht. Nicht eingebaut.
+
+**Schwelle 0,9 für Torsichtungen, live:** nachgerechnet auf denselben Bildern kein Unterschied (Median 5,0 zu 5,0 cm, p90 12,0 zu 11,6), in den 45 älteren Läufen leicht besser (4,9 zu 5,1; 11,8 zu 12,9). Sie bleibt.
+
+**Offen:**
+- **Was zählt als „am Tor“? [O: Thomas]** Für Thomas hätte die Dose am Torpfosten als Erfolg gezählt. Vorschlag: Eine Dose zählt, wenn sie die Platte noch überdeckt (Mitte höchstens 14 cm daneben). Dann wären Rot → B und Grün → B nach dem zweiten beziehungsweise ersten Folgebefehl abgeliefert gewesen: 4 ohne Hilfe, 7 mit Hilfe. Die Hauptzahl oben bleibt nach der alten Regel, damit die Serien vergleichbar sind.
+- **Selbst merken, dass nichts vorangeht [O: antigravity]:** `no_progress` als `FAILED` melden. Bisher bewusst nicht eingebaut (§11).
+- **Torrichtung mit Dose [O: NetResearch]:** bessere Messung statt festem Faktor.
