@@ -1993,3 +1993,25 @@ Der Wegplaner aus §13.18 sitzt hier an der Stelle des Netzes in der ganzen Kett
 | Greifen | 36 | 42 | 0,26 |
 
 **Vorschlag [O]:** Der Planer ist nur beim Meiden Lehrer, und dort auf der Karte des Roboters: Dann ist jede seiner Aktionen aus dem erklärbar, was das Netz sieht. Bei allen anderen Aufgaben bleibt das heutige Netz der Lehrer. Danach kurz mit Belohnung weiterlernen. Der Planer bleibt Trainingsmittel. Skript: `HexaPush/data/avoid_diag/detour_map.py` (lokal).
+
+### 13.21 Lehrer fürs Umfahren als Baustein, und wann er gefragt wird (2026-12-30) [V: Messung an Übungsaufgaben] [E: antigravity, Bau]
+
+`HexaPush/sim/avoid_teacher.py` (`AvoidTeacher`): Restschritte je erlaubter Aktion, nur aus Karte, Position, Greifzustand und Befehl des Roboters. Nur fürs Training, nie am Roboter. Plan-Entwurf: `NetResearch/PLAN_OBSV2_LEHRER.md`. Der Lehrer wird nach der **Lage** gefragt, nicht nach der Aufgabenart (NetResearch: 35 % der anderen Aufgaben tragen auch eine Markierung).
+
+80 Übungsaufgaben, gelöst wie in §13.20:
+
+| wer fährt | gelöst | Dose am Ziel | markierte Dose über 5 cm bewegt |
+|---|---|---|---|
+| Netz `o2m_p1_s3` allein | 8 | 45 | 56 |
+| Messskript allein | 22 | 29 | 22 |
+| Messskript, wo gefragt (17 / 20 cm), sonst Netz | **32** | 53 | 25 |
+| `AvoidTeacher`, wo gefragt (17 / 20 cm), sonst Netz | 28 | 42 | 26 |
+| `AvoidTeacher`, wo gefragt (21 / 25 cm), sonst Netz | **31** | 47 | 26 |
+
+- **Die Mischung ist besser als das Netz allein** (32 gegen 8: 25 zu 1, p < 0,0001) und eher besser als das Skript allein (19 zu 9, p 0,09).
+- **Der Baustein ersetzt das Messskript** ohne gesicherten Verlust (28 gegen 32: 6 zu 10, p 0,45), obwohl er sich nichts merkt.
+- **Grenzen 21 cm neben dem Weg, 25 cm neben der Robotermitte.** Mit 17 / 20 fehlen beim Fahren der Mischung 18 % der Schritte, in denen das Meiden zählt, mit 21 / 25 rund 1 %. Fährt das Netz, fehlen 4 % und 1 %.
+- **Meiden zählt nur in 4 bis 6 % der Schritte** mit bekannter markierter Dose (der Weg ohne Rücksicht wäre mehr als 1,5 Schritte teurer). Zählt im Training jeder Schritt gleich, geht das leicht unter.
+- **Zeit:** 8 bis 11 s Rechenzeit je Aufgabe bei 7 Prozessen.
+- Geprüft: Ein mitrechnender Lehrer verändert die Fahrt nicht (80 von 80 gleich lang, im Test bitgleich). Verschobene wahre Dosen ändern die Kosten nicht. Der behaltene Plan nennt in mindestens 95 % der Fälle eine gleich gute Aktion wie ein neuer.
+- **Grenze:** An diesen 80 Aufgaben wurde ausgewählt, die Zahlen sind keine Bestätigung. Die kommt in der Vorprüfung des Plans.
