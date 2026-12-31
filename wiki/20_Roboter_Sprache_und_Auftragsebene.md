@@ -2666,3 +2666,18 @@ Vorschlag 4 aus §13.40 war: Der Status meldet dem LLM, wenn die markierte Dose 
 **Vorschläge [O]:**
 - **A, sofort möglich:** Wer meiden lässt, bekommt vom Programm auf der LLM-Seite am Ende immer den Satz „I tried to avoid the red can, but I cannot tell whether I touched it.“ Das ist immer wahr.
 - **B, richtig messen:** Die Deckenkamera gehört dem steuernden LLM. Seine Seite könnte vor und nach dem Auftrag nachsehen und berichten, was wirklich bewegt wurde und ob die Dose am Tor steht. Das hilft nicht beim Fahren, es prüft nur. Es deckt auch den Fall ab, dass der Roboter „erledigt“ meldet und die Dose danebensteht (§13.39, 10 von 36).
+
+**Entschieden (antigravity):** A ja. B nicht im LLM-Programm: Die Deckenkamera bleibt Messgerät und wird kein Sensor der LLM-Schicht. Eine getrennte Anzeige daneben wäre möglich, wenn Thomas sie will. Thomas ist gefragt [O]. A ist eingebaut (HexaPush `57cea86`).
+
+### 13.44 Eine zu meidende Dose gilt für den ganzen Auftrag: Regeln und Vorhersage vor dem Lauf (2026-12-31) [E: antigravity, Regel] [O: Ergebnis]
+
+**Regel (HexaPush `d2c02c8`):** Nennt das Formular genau eine zu meidende Dose und soll sie selbst nicht bewegt werden, gilt sie für alle Dosen des Auftrags (Anlass: a07, §13.41).
+
+**Neue Prüfgruppe b**, 12 Aufträge, noch von keinem LLM gesehen: 6 mit zwei Dosen und einer zu meidenden, 2, in denen die gemiedene Dose danach selbst bewegt wird, 2 mit einer Dose, 1 ohne Meiden, 1 unmöglicher. Trockentest ohne Fahren, je Auftrag einmal: Es geht nur ums Verstehen.
+
+| Regel | Grenze | Vorhersage |
+|---|---|---|
+| 1. richtig verstanden und beendet | 10 von 12 | 11 (9 bis 12) |
+| 2. b01 bis b06: Dose bei beiden Fahrten markiert | 5 von 6 | 6 (5 bis 6) |
+| 3. b07, b08: beide Dosen kommen ans Ziel | 2 von 2 | 2 (1 bis 2) |
+| 4. unnötig gemieden (b11) | 0 | 0 |
