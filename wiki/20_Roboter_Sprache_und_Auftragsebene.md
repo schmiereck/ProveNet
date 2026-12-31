@@ -2707,7 +2707,7 @@ Nachgespielt an allen 329 gespeicherten Antworten: geändert werden nur b03, b07
 Thomas: „Aber zur Steuerung soll sie nicht eingesetzt werden. Das ist nur ein Werkzeug zum messen für die F&E in der Labor-Umgebung. Wenn das LLM wissen will, wie die Umgebung aussieht muss es den Roboter fragen, was er gerade sieht und wie die Map aussieht.“
 
 - Das ersetzt die Leitlinie vom 2026-12-23 (Deckenkamera als Sicht des LLM, `pose` als Hinweis von außen).
-- ProveNet prüft damit wie bisher die Live-Läufe. Weder das LLM noch der Roboter bekommen etwas davon.
+- Erlaubt ist sie für: Zurückstellen zwischen den Läufen, Aufstellung prüfen, Ausgang eines Versuchs, Fehlersuche, Beobachten. „Nur in die Steuerung sollen die Daten nicht einfließen.“ Weder das LLM noch der Roboter bekommen im Lauf etwas davon.
 - **Was das LLM heute vom Roboter erfährt:** bei jedem Halt den Greifer und die Dosen auf dessen Karte, als Sätze. **Was fehlt:** ob der Roboter eine Dose gerade sieht oder sich nur an sie erinnert, und wie lange das her ist. Vor dem ersten Befehl weiß es gar nichts.
 - **Thomas dazu [E: Idee]:** „Das LLM kann ja auch Befehle wie "Suche die Rote Dose. Wo steht die Rote Dose?" an den Roboter schicken.“
 
@@ -2716,7 +2716,7 @@ Thomas: „Aber zur Steuerung soll sie nicht eingesetzt werden. Das ist nur ein 
 | „Wo steht die rote Dose?“ `<IS <can red _ _ _ _> ?>` | ja (Konzept §9.2) | `answer()` kann es aus der Karte beantworten, `CommandLink` nimmt aber keine Fragen an | nein |
 | „Suche die rote Dose“ | nein, nur `ORIENT` (allgemein umsehen) | ja, als Teil von `GRAB` | nein |
 
-**Vorschlag für die Sprache:** Konzept §9.5, zwei neue Wörter: `SEEN` („sehe ich gerade“, `IS` bleibt „steht auf meiner Karte“) und `SEARCH` („umsehen, bis gesehen“). [O: Thomas]
+**Vorschlag für die Sprache:** Konzept §9.5, zwei neue Wörter: `SEEN` („sehe ich gerade“, `IS` bleibt „steht auf meiner Karte“) und `SEARCH` („umsehen, bis gesehen“). [E: Thomas, 2026-12-31]
 
 **antigravity (2026-12-31):** Fragen über den `CommandLink` ja; eigene Aktion `SEARCH` statt eines erweiterten `ORIENT` ja, auch vor `GRAB`/`TRANSPORT` erlaubt, mit Dose im Greifer `precondition`; beides ins LLM-Formular mit neuem ungesehenem Prüfsatz ja. Die Hinweise `pose` und `cans` in `POST /command` bleiben im Code, aber ungenutzt, bis ProveNet bestätigt, dass kein Werkzeug sie braucht. `SEEN`/`IS` reicht ohne Altersangabe; eine Suche nach allen Dosen meldet alle, die währenddessen gesehen wurden.
 

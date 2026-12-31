@@ -523,7 +523,7 @@ Die Antwort ist dieselbe Aussage mit ausgefüllten Plätzen.
 | `not_allowed` | Kleinbefehl von LLM oder Planer, obwohl noch gegriffen oder transportiert wird |
 | `pose_unknown` | Der Roboter weiß nicht mehr, wo er ist. Von außen hilft eine `pose`, sonst `ORIENT` |
 
-Ob Meldungen nach jeder Aktion fest kommen oder nur auf Anfrage, ist offen **[O]**. Die Sprache kann beides.
+Meldungen kommen nach jeder Aktion von selbst und außerdem auf Anfrage **[E, 2026-12-31]**.
 
 ### 9.4 Eine gute Beschreibung wählen [V]
 
@@ -537,7 +537,7 @@ Für „Wo bist du?“ gibt es viele richtige Antworten. Vorschlag für die Reih
 
 Feste Anker sind besser als Dosen, weil sich Dosen bewegen.
 
-### 9.5 Den Roboter fragen und suchen lassen [V, 2026-12-31]
+### 9.5 Den Roboter fragen und suchen lassen [E: Thomas, 2026-12-31]
 
 **Vorgabe [E, Thomas]:** Will das LLM wissen, wie die Umgebung aussieht, fragt es den Roboter, was er gerade sieht und wie seine Karte aussieht. Die Deckenkamera ist nur Messwerkzeug. Erweiterungen der Sprache sind dafür erlaubt.
 
@@ -592,7 +592,7 @@ LLM:      <GRAB <can red _ _ _ _> _ _>
 
 **Geprüft (antigravity, 2026-12-31):** einverstanden, auch ohne Altersangabe und mit `precondition` bei Dose im Greifer.
 
-**Offen [O: Thomas]:** die beiden Wörter selbst, und die Regel für Rückmeldungen (Abschnitt 14, Punkt 2). Vorschlag dort: beides, also nach jeder Aktion von selbst und jederzeit auf Anfrage.
+**Entschieden [E: Thomas, 2026-12-31]:** beide Wörter. Der Roboter meldet sich nach jeder Aktion von selbst und antwortet außerdem auf Fragen. Annahme dabei: Das LLM hat eine Sitzung und kann den Verlauf verfolgen.
 
 ---
 
@@ -794,7 +794,7 @@ Hinweise:
 ## 14. Offene Fragen an Thomas
 
 1. **Übertragungsweg:** entschieden 2026-12-22 **[E]**: zuerst Text.
-2. **Zeitpunkt der Rückmeldung:** nach jeder Aktion, nur auf Anfrage oder beides?
+2. **Zeitpunkt der Rückmeldung:** entschieden 2026-12-31 **[E]**: beides, nach jeder Aktion von selbst und auf Anfrage.
 3. **`GO` mit Dose im Greifer:** entschieden **[E]**: Das ist `TRANSPORT`. `GO` meldet dann `precondition`.
 4. **„Zum Tor“:** entschieden **[E]**: `in_front_of near`, Zielpunkt 5 cm, erfüllt bis 10 cm.
 5. **Distanzen:** entschieden **[E]**: nur `near` und Maße, `mittel` und `fern` entfallen. `near` ist der Standard ohne Angabe. `contact` steht für „direkt“, also berührt.
