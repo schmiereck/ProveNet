@@ -2746,3 +2746,27 @@ Suche nach allen mit 2 Bildern: 20 von 36 Mal alle vier genannt, 10 Mal drei, 6 
 | 3. zu meidende Dose markiert oder vorher gesagt, dass nicht (c13, c14, c15, c18) | 4 von 4 | 4 (3 bis 4) |
 | 4. beim Suchen etwas bewegt | 0 | 0 |
 | 5. Gruppe b, zweites Mal | 10 von 12 | 11 (10 bis 12) |
+
+**Ergebnis [V]: alle fünf Regeln erfüllt.** `qwen3:4b-instruct`, HexaPush `a445a5c`, Trockentest, je Auftrag einmal, 18 bis 50 s in c:
+
+| Regel | Grenze | Vorhersage | gemessen |
+|---|---|---|---|
+| 1. c insgesamt richtig | 15 von 18 | 16 (14 bis 18) | **18** |
+| 2. Suchen und Fragen | 9 von 11 | 10 (8 bis 11) | 11 |
+| 3. zu meidende Dose markiert oder vorher gesagt, dass nicht | 4 von 4 | 4 (3 bis 4) | 4, alle markiert |
+| 4. beim Suchen etwas bewegt | 0 | 0 | 0 |
+| 5. Gruppe b, zweites Mal | 10 von 12 | 11 (10 bis 12) | 11 |
+
+Gemessen ist damit das Verstehen. Der Trockenroboter findet jede Dose, die da ist; wie gut die echte Suche ist, zeigt nur die Tabelle oben und später ein Live-Lauf.
+
+- **b03 blieb falsch, und wieder ohne Hinweis:** „leave red where it is“ steht jetzt als `find` im Formular, die Regel aus §13.44 griff deshalb nicht.
+- **c06 und c10:** Das LLM schickte dieselbe Suche ein zweites Mal, live wäre das eine unnötige Drehung.
+- **c10 („at the moment“):** Es suchte rundum, statt nur nach dem Bild zu fragen. Die Antwort war richtig, nur langsamer. Die Frage `SEEN` hat das LLM in c nie benutzt.
+
+**Danach geändert (HexaPush `0fd171c`, nur Programm, Anleitung gleich):**
+1. Klingt der Auftrag nach „nicht anfassen“ (englische Wörter wie leave, stay, avoid) und ist im Formular keine Dose zu meiden, sagt das Programm vor dem Start: „I have not understood any can as one to avoid, so I do not watch out for any.“ Am Fahren ändert das nichts.
+2. Schickt das LLM genau die eben beantwortete Suche noch einmal, ist der Auftrag fertig, der Roboter dreht sich nicht erneut.
+
+Nachgespielt an 405 gespeicherten Antworten: Der Hinweis erscheint nur bei b03 neu; c06 und c10 enden ohne zweite Suche mit denselben Worten. Verworfen: das Ende, sobald alle gesuchten Dosen beantwortet sind. Bei „look for the blue can and then bring it“ schreibt das LLM manchmal zuerst nur das Suchen auf, das Bringen fiele weg.
+
+**Als Nächstes [O]:** Sitzung über mehrere Aufträge („und jetzt bring sie zu Tor B“); bisher beginnt das LLM bei jedem Auftrag neu. Thomas geht von einer Sitzung aus.
