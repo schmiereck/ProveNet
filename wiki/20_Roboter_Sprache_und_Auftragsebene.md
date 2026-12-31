@@ -2874,4 +2874,4 @@ Ob die Dose wirklich ankommt, wird mitgeschrieben, ist aber keine Regel: Das hä
 
 **Schluss daraus [V: nur Simulator, je einmal]:** Einfache Aufträge und Folgeaufträge nach Erfolg versteht das 4B-Modell sicher (c 18/18, h 10/10). Nach einem Fehlschlag nicht: auf ungesehenen Sätzen 6 von 8 und 4 von 8, und ein Satz mehr in der Anleitung verschiebt andere Antworten. Wie von antigravity in §13.44 geraten, wird deshalb nicht weiter mit Sonderregeln nachgebessert.
 
-**Als Nächstes [O]:** Vergleich mit `qwen3.5:4b`, das schon auf der Platte liegt, auf r und q, dazu `qwen3:4b-instruct` auf r mit dem neuen Programm. Erwartung: kein klarer Unterschied (jeweils 4 bis 6 von 8 auf r), weil es in §13.37 auch nicht besser war. Ein größeres Modell braucht ein eigenes Ja von Thomas.
+**Als Nächstes [O]:** Vergleich mit `qwen3.5:4b`, das schon auf der Platte liegt, auf r und q, dazu `qwen3:4b-instruct` auf r mit dem neuen Programm. Erwartung: kein klarer Unterschied (jeweils 4 bis 6 von 8 auf r), weil es in §13.3 auch nicht besser war. Ein größeres Modell braucht ein eigenes Ja von Thomas.
