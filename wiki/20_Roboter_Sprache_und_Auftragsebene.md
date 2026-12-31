@@ -3054,3 +3054,22 @@ Zwei Regeln wären wieder gerissen, deshalb gibt es keinen Lauf auf neuen Szenen
 | falsche Aussage des Programms | 1 (0 bis 2), am ehesten „gebracht“ bei zu weit seitlich stehender Dose |
 
 `SEARCH`, Fragen und Folgeaufträge sind live noch nie gefahren. 3 Sitzungen zeigen, ob es trägt, keine Quote.
+
+### 13.54 Absetzen Fassung 3: auch die neue Regel gerissen, es bleibt bei 3 Schritten (2026-12-31) [V: Probe] [O: Live-Daten]
+
+**Gebaut (Zweig `release5`, `610f1a2`):** An der Bande so vorsichtig wie Fassung 2. Andere Dosen zählen nur noch dort als Hindernis, wo sie auf der Karte stehen, ohne Zuschlag. Probe auf den alten Szenen 614 bis 616, je 477 Absetzvorgänge, keine Abnahme:
+
+| | heute | Fassung 3 | Grenze | |
+|---|---|---|---|---|
+| am Ende am Tor, a + b | 279 | 287 | ≥ 279 | erfüllt |
+| vom Tor weggezogen, a + b | 21 | 13 | ≤ 7 | **gerissen** |
+| Heck an der Bande | 2 | 2 | ≤ 2 | erfüllt |
+| andere Dose angestoßen (neue Regel 5) | 27 | 40 (+13) | höchstens +8 (so viele wie zusätzlich am Tor) | **gerissen** |
+| `RELEASE` gescheitert | 5 | 5 | ≤ 5 | erfüllt |
+| zweites `GRAB` gescheitert | 43 | 48 | ≤ 53 | erfüllt |
+| c: danach über 3 cm verschoben | 16 | 12 | ≤ 16 | erfüllt |
+
+- **8 der 13 noch weggezogenen Dosen standen nach dem Absetzen frei.** Der Roboter hat sie erst auf dem weiteren Weg verschoben. Das löst kein längerer Rückweg.
+- **Idee, nur dann weiterzufahren, wenn das Bild die Dose noch im Maul zeigt** (157 Absetzvorgänge, noch nicht gebaut): Im Bild ist sie in 107 von 157 Fällen zu sehen, dann meist auf 2 bis 5 cm genau. Noch im Maul: heute 29, immer 5 Schritte 3, mit dieser Regel 8. Die mittlere Schrittzahl ist 3,3, 5,0 und 4,2. Sie spart also nur etwa die Hälfte der zusätzlichen Schritte. Dass sie beide Regeln schafft, ist nicht zu erwarten.
+
+**Folge:** Keine Abnahme auf neuen Szenen, `main` und `robot_v5` bleiben bei 3 Schritten. Drei Versuche auf denselben Szenen sind genug, sonst wird auf sie hin eingestellt. Ob das Mitziehen am echten Roboter überhaupt vorkommt, zeigen die Live-Sitzungen (§13.53): ProveNet hält die Dosenorte vor jedem Auftrag fest. Kommt es dort öfter vor, wird neu entschieden. Der Zweig `release5` bleibt so lange liegen.
