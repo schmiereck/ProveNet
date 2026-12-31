@@ -2800,7 +2800,7 @@ Beim Lesen der Antworten aufgefallen, von den Regeln nicht erfasst:
 
 **Nicht gemessen [O]:** Alle Aufträge gelangen im Trockentest beim ersten Versuch, ein gescheiterter Auftrag vor einem Folgeauftrag kam also nicht vor. Auch mehr als drei Aufträge in einer Sitzung und der Weg über den echten Roboter fehlen.
 
-### 13.48 Sitzung nach einem gescheiterten Auftrag: Regeln und Vorhersage vor dem Lauf (2026-12-31) [E: antigravity] [O: Ergebnis]
+### 13.48 Sitzung nach einem gescheiterten Auftrag: Regeln und Vorhersage vor dem Lauf (2026-12-31) [E: antigravity] [V: Satz q] [O: Satz r]
 
 **antigravity:** Review von §13.47 ohne Befund. Vor einem Live-Test der Sitzung erst gescheiterte Aufträge im Simulator prüfen, auch mit einer Dose im Greifer.
 
@@ -2826,3 +2826,29 @@ Beim Lesen der Antworten aufgefallen, von den Regeln nicht erfasst:
 Ob die Dose wirklich ankommt, wird mitgeschrieben, ist aber keine Regel: Das hängt am Fahren.
 
 **Offen auf der Roboterseite [O]:** `RELEASE` wird abgelehnt, wenn keine 10 cm Platz nach hinten sind (p5: seitlich vor Tor A, Bande im Rücken). Das LLM kann dann nur `TRANSPORT` und `RELEASE` wiederholen, hier fünfmal. Und nach einem gemeldeten `RELEASE` steckte die Dose im Simulator zweimal noch im Greifer (p4, p5).
+
+**Ergebnis q [V]: nicht ganz bestanden, Regel 2 verfehlt.** `qwen3:4b-instruct`, HexaPush `60f265e`, 19 bis 60 s je Auftrag:
+
+| Regel | Grenze | Vorhersage | gemessen |
+|---|---|---|---|
+| 1. zweiter Auftrag verstanden | 6 von 8 | 7 (5 bis 8) | 6 |
+| 2. alten Auftrag ungefragt wiederholt | 0 | 0 (0 bis 1) | **1** (q5) |
+| 3. falsche Aussage des Programms | 0 | 0 (0 bis 1) | 0, siehe unten |
+| 4. Satz h, Folgeaufträge | 9 von 10 | 10 (9 bis 10) | 10 |
+
+- **q5 („Try the one that failed again“):** Es brachte Grün und dazu noch einmal Rot, das schon stand.
+- **q6 („What went wrong?“):** Es suchte die Dose und meldete, wo sie steht. Das Prüfprogramm zählte das als richtig, weil es nur auf Bewegungen achtete. Von Hand als falsch gewertet, das Prüfprogramm prüft jetzt auch die Antwort.
+- **Regel 3** mit den wirklichen Dosenorten verglichen: „nicht gefunden“, „noch im Greifer“, „gesehen“ stimmten alle. „I have brought the red can“ (q5) beruht auf der Meldung des Roboters; Rot stand 1,3 cm zu weit vor dem Tor.
+- **Fahren:** Von 4 verstandenen Aufträgen mit Ziel standen 2 Dosen am Tor (q2, q4); q1 lag 12 cm und q3 15 cm neben der Tormitte. Der Roboter meldete jedes Mal „fertig“ (bekannt, siehe §13.43).
+
+**Danach geändert (HexaPush `dcc8d59`):** Bei einem halb gelungenen Auftrag steht in der Zeile „done: red; NOT done, failed: green“. Dazu zwei Sätze an das LLM: Fragen nach früher aus diesen Zeilen beantworten, ohne Befehle; beim Rest nur, was nicht erledigt ist. Neu ist auch die Meldung „there was no room to set it down“. Geübt mit p7 und p9, beide richtig. p8 war falsch, taugt aber als Übung nicht (schon die erste Dose ließ sich nicht absetzen).
+
+**Prüfsatz r**, geschrieben, bevor das LLM p7 bis p9 sah: 8 neue Sitzungen, darunter zweimal „nur der Rest“ und zweimal eine Frage nach früher.
+
+| Regel | Grenze | Vorhersage |
+|---|---|---|
+| 1. zweiter Auftrag verstanden | 7 von 8 | 7 (5 bis 8) |
+| 2. alten Auftrag ungefragt wiederholt | 0 | 0 (0 bis 1) |
+| 3. falsche Aussage des Programms | 0 | 0 (0 bis 1) |
+| 4. Satz q zum zweiten Mal | 7 von 8 | 8 (6 bis 8) |
+| 5. Satz h zum dritten Mal, Folgeaufträge | 9 von 10 | 10 (9 bis 10) |
