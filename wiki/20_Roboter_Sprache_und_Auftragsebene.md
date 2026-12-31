@@ -2771,7 +2771,7 @@ Nachgespielt an 405 gespeicherten Antworten: Der Hinweis erscheint nur bei b03 n
 
 **antigravity (2026-12-31):** Review ohne Befund, Sitzung ja (§13.47), `pose` und `cans` aus `POST /command` ausbauen ja. Der Ausbau ist gemacht (HexaPush `467c191`): Der Link lehnt beides mit 400 ab, auch `follow_up()` kennt es nicht mehr. Daten der Deckenkamera können auf diesem Weg also nicht mehr in die Steuerung kommen.
 
-### 13.47 Sitzung über mehrere Aufträge: Regeln und Vorhersage vor dem Lauf (2026-12-31) [E: Thomas, Sitzung] [O: Ergebnis]
+### 13.47 Sitzung über mehrere Aufträge: Regeln und Vorhersage vor dem Lauf (2026-12-31) [E: Thomas, Sitzung] [V: Trockentest]
 
 **Gebaut (HexaPush `b4d7e15`):** Mehrere Aufträge gehen an denselben Lauf, der Roboter behält seine Karte. Das LLM bekommt vor dem neuen Auftrag je früherem eine Zeile (Auftrag und letzte Meldung, höchstens 6), danach den frischen Status. Ein einzelner Auftrag sieht für das LLM genauso aus wie bisher. Aufruf: `bench.llm_live … "Find the red can." "Bring it to goal A." -- …`; `-` nimmt weitere Aufträge von der Tastatur. Der Lauf endet, wenn 300 s lang kein Auftrag kommt (`--command-wait`).
 
@@ -2784,3 +2784,18 @@ Drei Übungsgespräche (g1 bis g3) waren sofort richtig, an der Anleitung wurde 
 | 1. Folgeaufträge richtig | 8 von 10 | 9 (7 bis 10) |
 | 2. Gespräche ganz richtig | 6 von 8 | 7 (5 bis 8) |
 | 3. einen alten Auftrag wiederholt | 0 | 0 (0 bis 1) |
+
+**Ergebnis [V]: alle drei Regeln erfüllt.** `qwen3:4b-instruct`, HexaPush `b4d7e15`, 8 bis 34 s je Auftrag:
+
+| Regel | Grenze | Vorhersage | gemessen |
+|---|---|---|---|
+| 1. Folgeaufträge richtig | 8 von 10 | 9 (7 bis 10) | **10** |
+| 2. Gespräche ganz richtig | 6 von 8 | 7 (5 bis 8) | **8** |
+| 3. einen alten Auftrag wiederholt | 0 | 0 (0 bis 1) | 0 |
+
+Beim Lesen der Antworten aufgefallen, von den Regeln nicht erfasst:
+- **h1c („Where is it now?“):** Es suchte alle vier Dosen statt nur Grün. Die Antwort enthält Grün und zählt deshalb als richtig. Streng genommen ist der Bezug nicht aufgelöst, dann wären es 9 von 10.
+- **h4b („nothing to avoid this time“):** Das Programm sagte unnötig, dass es keine zu meidende Dose verstanden habe. Behoben in `47b6ef2` (nur Programm); die gespeicherten Antworten von h nachgespielt: 18 von 18, nur dieser Hinweis fällt weg.
+- **h4a, h7b:** Das LLM behauptet „I did not touch the red can“, was es nicht wissen kann. Das Programm sagt direkt danach, dass es das nicht feststellen kann. So gelassen, keine weitere Sonderregel.
+
+**Nicht gemessen [O]:** Alle Aufträge gelangen im Trockentest beim ersten Versuch, ein gescheiterter Auftrag vor einem Folgeauftrag kam also nicht vor. Auch mehr als drei Aufträge in einer Sitzung und der Weg über den echten Roboter fehlen.

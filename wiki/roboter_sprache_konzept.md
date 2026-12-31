@@ -574,7 +574,7 @@ Feste Anker sind besser als Dosen, weil sich Dosen bewegen.
 
 - Nicht gefunden: `FAILED not_found`. Mit Dose im Greifer: `precondition`, weil sie beim Drehen verloren gehen könnte.
 - Gemeldet werden alle Dosen, die er **während dieser Suche** gesehen hat, nicht nur die im letzten Bild (Hinweis von antigravity). In der Antwort auf eine Frage heißt `SEEN` dagegen: jetzt im Bild.
-- `SEARCH` ist kein Kleinbefehl. Es ist die Umschau, die `GRAB` schon benutzt: auf der Stelle drehen, höchstens 30 Schritte. Es greift nichts, kann beim Drehen aber eine sehr nahe Dose streifen.
+- `SEARCH` ist kein Kleinbefehl. Es ist die Umschau, die `GRAB` schon benutzt: auf der Stelle drehen, höchstens eine ganze Umdrehung (nach dem Gyro) oder 45 Schritte. Eine Dose gilt erst als gesehen, wenn sie in zwei Bildern war. Es greift nichts, kann beim Drehen aber eine sehr nahe Dose streifen.
 - `ORIENT` bleibt daneben: `ORIENT` klärt „wo bin ich“, `SEARCH` klärt „wo ist die Dose“.
 - Zum Suchen durch den Raum fahren gehört nicht dazu. Das wäre ein eigener, späterer Schritt.
 
