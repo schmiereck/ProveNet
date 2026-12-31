@@ -537,6 +537,60 @@ Für „Wo bist du?“ gibt es viele richtige Antworten. Vorschlag für die Reih
 
 Feste Anker sind besser als Dosen, weil sich Dosen bewegen.
 
+### 9.5 Den Roboter fragen und suchen lassen [V, 2026-12-31]
+
+**Vorgabe [E, Thomas]:** Will das LLM wissen, wie die Umgebung aussieht, fragt es den Roboter, was er gerade sieht und wie seine Karte aussieht. Die Deckenkamera ist nur Messwerkzeug. Erweiterungen der Sprache sind dafür erlaubt.
+
+**Zwei neue Wörter, keine neuen Plätze:**
+
+| Wort | Raum | Bedeutung |
+|---|---|---|
+| `SEEN` | Prädikat | „sehe ich gerade“. `IS` heißt weiter „steht so auf meiner Karte“ und kann veraltet sein |
+| `SEARCH` | Aktion | sich umsehen, bis das Objekt gesehen wurde. Braucht ein Objekt, hat kein Ziel |
+
+**Fragen.** Der Roboter antwortet sofort. Er bewegt sich dafür nicht, und die Befehlsfolge bleibt, wie sie ist.
+
+| Frage | Satz | heute |
+|---|---|---|
+| Wo steht die rote Dose? (Karte) | `<IS <can red _ _ _ _> ?>` | wird beantwortet |
+| Siehst du die rote Dose gerade, und wo? | `<SEEN <can red _ _ _ _> ?>` | neu |
+| Was siehst du gerade? | `<SEEN <can ? _ _ _ _> ?>` | neu |
+| Welche Dosen kennst du, und wo stehen sie? | `<IS <can ? _ _ _ _> ?>` | Satz gültig, Antwort fehlt |
+| Welche Dose steht an Tor A? | `<IS <can ? _ _ _ _> <in_front_of near _ <goal _ A _ _ _> _>>` | Satz gültig, Antwort fehlt |
+| Wie weit bist du von der roten Dose weg? | `<IS <me _ _ _ _ _> <at ? _ <can red _ _ _ _> _>>` | Satz gültig, Antwort fehlt |
+
+**Antworten:**
+- Je Treffer eine Aussage, in der die `?` ausgefüllt sind.
+- Kein Treffer ist auch eine Antwort, nie eine leere: `<FAILED not_found <IS <can green _ _ _ _> _>>`, also „kenne ich nicht“.
+- Kennt der Roboter seinen eigenen Ort nicht, antwortet er auf Ortsfragen mit `pose_unknown` statt mit einer geratenen Stelle.
+
+**Suchen:**
+
+| Befehl | Satz | fertig, wenn |
+|---|---|---|
+| Suche die rote Dose | `<SEARCH <can red _ _ _ _> _ _>` | Rot gesehen: `<DONE _ <SEEN <can red _ _ _ _> <…>>>`, die Meldung sagt gleich, wo |
+| Suche alle Dosen | `<SEARCH <can _ _ _ _ _> _ _>` | einmal ganz umgesehen, je gesehener Dose eine Aussage |
+| Suche eine Dose vor Tor A (später) | `<SEARCH <can _ _ _ _ <in_front_of _ _ <goal _ A _ _>>> _ _>` | wie oben, nur dort |
+
+- Nicht gefunden: `FAILED not_found`. Mit Dose im Greifer: `precondition`, weil sie beim Drehen verloren gehen könnte.
+- `SEARCH` ist kein Kleinbefehl. Es ist die Umschau, die `GRAB` schon benutzt: auf der Stelle drehen, höchstens 30 Schritte. Es greift nichts, kann beim Drehen aber eine sehr nahe Dose streifen.
+- `ORIENT` bleibt daneben: `ORIENT` klärt „wo bin ich“, `SEARCH` klärt „wo ist die Dose“.
+- Zum Suchen durch den Raum fahren gehört nicht dazu. Das wäre ein eigener, späterer Schritt.
+
+**Beispiel:**
+
+```
+Mensch:   Is the red can already at goal A? If not, bring it there.
+LLM:      <SEARCH <can red _ _ _ _> _ _>
+Roboter:  <DONE _ <SEEN <can red _ _ _ _> <in _ _ <half _ _ _ _ <in_front_of _ _ <goal _ B _ _>>> _>>>
+LLM:      <GRAB <can red _ _ _ _> _ _>
+          <TRANSPORT _ <in_front_of near _ <goal _ A _ _ _> _> _>
+```
+
+**Weggelassen:** Zeitangaben wie „vor 40 Schritten gesehen“. Dafür bräuchte es einen neuen Platz in jeder Aussage. `SEEN` und `IS` trennen das Wichtigste: gerade gesehen oder nur erinnert.
+
+**Offen [O]:** die beiden Wörter selbst, und die Regel für Rückmeldungen (Abschnitt 14, Punkt 2). Vorschlag dort: beides, also nach jeder Aktion von selbst und jederzeit auf Anfrage.
+
 ---
 
 ## 10. Darstellung als Vektoren
