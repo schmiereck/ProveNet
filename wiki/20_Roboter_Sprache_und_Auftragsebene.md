@@ -2969,3 +2969,23 @@ Der zweite `GRAB` scheitert in allen drei Fällen etwa gleich oft (22, 19, 21).
 **Grenzen:** eine Szenenart, ein Durchgang. Ob es live genauso ist, ist offen: Nach dem Servotausch läuft der Roboter anders. Die Vorprüfung rechnet weiter mit 10 cm; bei 5 Schritten wären es etwa 15 cm.
 
 **Vorschlag:** `release_steps` im Profil `robot_v5` von 3 auf 5, kein neuer Schalter. Abnahme vorher festlegen: neue Szenen, Lieferungen nicht schlechter, verlorene Dosen höchstens ein Drittel von heute, kein Anstieg bei Banden- und Dosenberührung nach hinten. Auf den Roboter erst mit eigenem Go von Thomas.
+
+### 13.51 Weiter zurück beim Absetzen: Abnahme, Regeln vor dem Lauf (2026-12-31) [E: antigravity] [O: Ergebnis]
+
+**antigravity:** Review der Sitzung (§13.49) ohne Befund, bereit für einen Live-Vorschlag an Thomas, kein weiterer Prüfsatz nötig. Erst diese Abnahme. Bei wenig Platz kürzer zurückfahren statt verweigern.
+
+**Gebaut (HexaPush, Zweig `release5`, `37db861`, nicht auf `main`):** Der Resolver misst auf der eigenen Karte, wie weit es nach hinten frei ist (höchstens 16 cm). `RELEASE` macht bis zu 5 Schritte und hört auf, wenn dieser Platz verbraucht ist. Verweigert wird erst unter 5 cm (bisher unter 10 cm). Ist der Platz verbraucht und die Dose noch im Greifer, meldet er `unreachable`. `main` und das Profil `robot_v5` sind unverändert.
+
+**Abnahme** (`bench/accept_release.py`): heute (`main`, 3 Schritte) gegen neu (`release5`, 5 Schritte), gleiche Szenen und Seeds, nach dem Absetzen `GRAB` einer zweiten Dose. Szenen 614 bis 616, Seeds 1 614 000 000 bis 1 614 020 159, beide noch nie benutzt. Gruppe a: 240 Lieferungen, b: 120 ohne Gyro, c: 160 Mal unterwegs abgesetzt, nach 2 bis 20 Schritten Tragen.
+
+| Regel | Grenze | Vorhersage |
+|---|---|---|
+| 1. am Ende am Tor (≤ 14 cm), a + b | nicht weniger als heute | etwa 20 mehr |
+| 2. nach dem Absetzen vom Tor weggezogen, a + b | höchstens ein Drittel von heute | etwa ein Fünftel |
+| 3. nach dem Absetzen über 3 cm verschoben, c | nicht mehr als heute | etwa die Hälfte |
+| 4. mit dem Heck an der Bande, alle | nicht mehr als heute | gleich |
+| 5. andere Dose beim Zurückfahren verschoben (> 1 cm), alle | nicht mehr als heute | **knapp**, eher 1 bis 5 mehr |
+| 6. `RELEASE` gescheitert, alle | nicht mehr als heute | gleich oder weniger |
+| 7. zweites `GRAB` gescheitert, alle | höchstens 10 mehr (2 %) | gleich |
+
+Ein Durchgang. Reißt Regel 5, wird das so gemeldet und antigravity entscheidet; die Grenze wird nicht nachträglich verschoben.
