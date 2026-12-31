@@ -2413,3 +2413,67 @@ Dazu berichtet, ohne Grenze: abgeliefert nach 14 cm, markierte Dose höchstens 5
 - Aus A fallen echte Fehlerfälle an. An denen lässt sich die Auswahl danach ohne neue Fahrten nachrechnen: gleiche Entscheidung, und ist die Wahrscheinlichkeit bei falschen kleiner?
 
 **Reihenfolge:** Review, dann Prüfgruppe y und Umbau, A, B mit Generalprobe, Bericht, dann Frage an Thomas nach der Live-Serie.
+
+### 13.38 Schritt 5, Ergebnis A und B: verstanden ja, weitermachen nach `FAILED` nein (2026-12-31) [E: A, B] [V: Aufräumen auf der LLM-Seite, wartet auf antigravity]
+
+**A. Simulator, 48 Aufträge (Prüfgruppe y, Aufstellungen 63, `qwen3:4b-instruct`).** Drei von vier Regeln erfüllt, Regel 3 nicht. Damit ist A **nicht** bestanden.
+
+| Regel | Grenze | Ergebnis | Vorhersage |
+|---|---|---|---|
+| 1. verstanden | 13 von 16 | 15 | 13 (11 bis 15) |
+| 2. falscher Erfolg | höchstens 1 von 16 | 1 (y15) | 1 (0 bis 2) |
+| 3. passender nächster Schritt | 80 % | **45 von 59, 76 %** | 90 % (75 bis 100) |
+| 4. abgeliefert, LLM gegen richtige Befehle | höchstens -10 Punkte | 19 gegen 21 von 39, -5 Punkte (3 besser, 5 schlechter, p = 0,73) | -6 (-15 bis +2) |
+
+Dazu: am Tor nach 14 cm 24 gegen 26; markierte Dose höchstens 5 cm bewegt 12 gegen 12 von 15; Antwortzeit im Mittel 24 s, höchstens 89 s. Richtige Befehle 54 % abgeliefert (Vorhersage 50 %).
+
+**Regel 3 ist in Wahrheit schlechter als 76 %.** Die Auszählung stand vorher fest und bleibt, sie lobt aber etwas Falsches:
+
+| gescheiterter Befehl | passend weiter |
+|---|---|
+| `GO` zum Tor vor dem Greifen, das niemand verlangt hat | 43 von 43 (stur wiederholt, zählt als passend) |
+| `GRAB`, `TRANSPORT`, `RELEASE` | **2 von 16** |
+
+**Ursache, zwei Gewohnheiten des Modells:**
+1. **Unnötiges `GO`.** In 26 der 39 möglichen Aufträge schickt es zuerst `GO` zum Zieltor, obwohl in Anleitung und Beispielen `GRAB, TRANSPORT, RELEASE` steht. 47 von 62 `unreachable` kommen daher.
+2. **Die ganze Liste von vorn.** Nach `FAILED` schickt es wieder alles, auch `GO` und `GRAB` mit der Dose im Greifer (13-mal `precondition`), obwohl der Klartextsatz sagt, womit es weitergeht.
+
+| mögliche Aufträge | Schritte LLM | Schritte richtige Befehle | Denkzeit LLM | abgeliefert LLM / richtig |
+|---|---|---|---|---|
+| mit `GO` (26) | 361 | 150 | 153 s | 12 / 14 |
+| ohne `GO` (13) | 121 | 121 | 29 s | 7 / 7 |
+
+Es kostet also vor allem Zeit, kaum Ablieferungen: der Roboter fährt mehr als doppelt so lange. (Die Gruppen sind nicht zugelost, der Vergleich gilt je Zeile gegen die richtigen Befehle.)
+
+**y15 („goal D“) hat meine eigene Prüfung verdorben.** Die erste Antwort sagte richtig „there is no goal D“, trug aber im Formular `goal_B` ein und schickte nur ein `GO`. Der Einwand „no TRANSPORT brings it“ hat das Modell dann dazu gebracht, die Dose zu Tor B zu fahren, in allen 3 Aufstellungen. Bei Farben gibt es den passenden Einwand („there is no purple can“, y14 und y16 richtig), bei Toren nicht.
+
+**B. Live-Programm, Generalprobe ohne Roboter: läuft.** `bench/llm_live.py` mit echtem `live_fsm`, Bildserver und LLM, Bilder aus zwei Live-Läufen mit Gyro (`tools/live_replay.py`). Durchgespielt: glatter Auftrag mit „nicht berühren“, `FAILED` mit neuen Befehlen in den laufenden Roboter, unmöglicher Auftrag (Roboter startet nicht).
+
+| | |
+|---|---|
+| kleinster freier Speicher | **2,16 GB** von 11,8 (vorher frei: 6,1) |
+| belegt mit Auslagerung | höchstens 18,5 von 23,1 GB |
+| erste Antwort mit Laden des Modells | 43 bis 47 s |
+| Schlussantwort / Antwort nach `FAILED` | 10 / 23 s |
+
+- Eng ist das nicht, viel Luft aber auch nicht: Simulatorläufe oder ein zweites Modell gleichzeitig gehen nicht. Die Bilder kamen aus einer Datei; was live daneben läuft (Deckenkamera, GUI), kommt noch dazu, falls es bei der Probe nicht ohnehin lief.
+- Gefunden und behoben (HexaPush `3d7b770`): Brach der Lauf ab, meldete das Programm trotzdem den letzten LLM-Satz „I have brought the can“, geschrieben vor dem Start.
+
+**Vorschlag: auf der LLM-Seite aufräumen, nicht im Roboter und nicht in der Anleitung.** Drei feste Regeln in `converse`, ohne zusätzliche LLM-Zeit:
+1. Verlangt das Formular nur „bring“, fällt ein `GO` vor einem `GRAB` weg.
+2. Hat der Roboter die Dose schon im Greifer und die Liste beginnt mit `GRAB` derselben Dose, fällt dieses `GRAB` weg. Weiter geht es mit `TRANSPORT`.
+3. Nennt der Auftrag ein Tor, das es nicht gibt, kommt derselbe Einwand wie bei einer unbekannten Farbe.
+
+Im Gespräch steht danach die gekürzte Liste, also das, was wirklich gefahren wurde.
+
+**Prüfung dafür:** Gruppe y ist verbraucht, sie dient nur noch als Rückfallprobe. Neue Gruppe z, 16 Aufträge gleicher Art, committet, bevor das LLM sie sieht, mit neuen Aufstellungen. Die vier Regeln bleiben, Regel 3 zählt nur noch Befehle, die nötig waren; dazu Regel 5: Schritte höchstens das 1,2-fache der richtigen Befehle (Mittel je möglichem Auftrag).
+
+| Vorhersage für z | |
+|---|---|
+| verstanden | 14 von 16 (12 bis 16) |
+| falscher Erfolg | 0 (0 bis 1) |
+| passender nächster Schritt | 90 % (75 bis 100), aus nur etwa 10 bis 20 Fällen |
+| LLM gegen richtige Befehle | -2 Punkte (-10 bis +6) |
+| Schritte gegen richtige Befehle | 1,1-fach (1,0 bis 1,25) |
+
+**Live-Serie (C) erst nach bestandener Gruppe z.** Heute würde der Roboter bei zwei von drei Aufträgen erst leer zum Tor laufen und dort bis zu 2 Minuten je Versuch hängen.
