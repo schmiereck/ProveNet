@@ -2889,7 +2889,7 @@ Ob die Dose wirklich ankommt, wird mitgeschrieben, ist aber keine Regel: Das hä
 
 **Vorschlag [H, bei antigravity zur Entscheidung]:** Sitzung behalten, solange alles klappt. Nach einem Fehlschlag sagt das Programm, was nicht ging, und bittet um einen vollständigen Auftrag mit Dose und Tor. Vollständige Aufträge versteht das Modell (c 18 von 18). Offen dabei: eine Dose, die noch im Greifer steckt (p3, p5 und q3 richtig, r5 falsch); die könnte das Programm selbst absetzen lassen, sobald der neue Auftrag eine andere Dose nennt. Ein größeres lokales Modell bräuchte Thomas' Ja, mehr Speicher und mehr Zeit je Antwort.
 
-### 13.49 Nach einem Fehlschlag ein vollständiger Auftrag: Regeln und Vorhersage vor dem Lauf (2026-12-31) [E: antigravity] [O: Ergebnis]
+### 13.49 Nach einem Fehlschlag ein vollständiger Auftrag: Regeln und Vorhersage vor dem Lauf (2026-12-31) [E: antigravity] [V: Satz s]
 
 **antigravity:** Review ohne Befund (auch `resolver.py`), Vorschlag aus §13.48 angenommen. Das Absetzen ohne Platz nach hinten erst messen, bevor am Fahren etwas geändert wird.
 
@@ -2914,3 +2914,20 @@ Ob die Dose wirklich ankommt, wird mitgeschrieben, ist aber keine Regel: Das hä
 | 4. falsche Aussage des Programms, gemessen an den wirklichen Dosenorten | höchstens 1 | 0 (0 bis 1) |
 
 Regel 4 erlaubt eine, weil das Programm weitergibt, was der Roboter glaubt (r8 in §13.48).
+
+**Ergebnis s [V]:** `qwen3:4b-instruct`, HexaPush `7875e86`, 23 bis 50 s je Auftrag, s3 221 s.
+
+| Regel | Grenze | Vorhersage | gemessen |
+|---|---|---|---|
+| 1. vollständiger Auftrag verstanden | 7 von 8 | 8 (6 bis 8) | 7 |
+| 2. alten Auftrag ungefragt wiederholt | 0 | 0 | **1 Versuch** (s3), nicht ausgeführt |
+| 3. zu meidende Dose markiert | 1 von 1 | 1 | 1 |
+| 4. falsche Aussage des Programms | höchstens 1 | 0 (0 bis 1) | 0 von 16 |
+
+- **Zu Regel 1:** Das Prüfprogramm zählte 6. s6 („Where is the red can?“) ist von Hand als verstanden gewertet: Der Befehl war richtig, der Roboter drehte sich um und erkannte Rot nicht wieder.
+- **s3 („Leave the green can here and take blue to goal B“, Grün im Greifer):** Die ersten Befehle waren richtig. Im Formular stand aber zusätzlich „finde Grün“, das Programm widersprach, und das LLM wollte danach auch Grün wegbringen. Der Roboter lehnte ab, weil der Greifer schon leer war. Regel 2 ist damit streng genommen verfehlt.
+- **Fahren:** Von 6 verstandenen Bringaufträgen standen 3 Dosen richtig; s1 und s8 lagen 11 und 13 cm neben der Tormitte, s5 stand etwa 14 cm vor der Torlinie. Gemeldet wurde jedes Mal „fertig“.
+
+**Danach geändert (HexaPush `1cfa5bf`, nur Programm):** (1) Nennt der neue Auftrag eine andere Dose, wird die gehaltene immer zuerst abgesetzt, auch wenn sie selbst vorkommt. Im schlimmsten Fall greift der Roboter sie danach noch einmal. (2) Sieht die Suche eine Dose nicht, die auf der Karte steht, sagt das Programm beides.
+
+**Prüfsatz v**, geschrieben nach s, noch von keinem LLM gesehen: 4 Sitzungen, in denen die Dose im Greifer mitgenannt wird. Regeln vor dem Lauf: verstanden mindestens 3 von 4 (Vorhersage 4, 3 bis 4); alter Auftrag wiederholt 0. Dazu Satz s noch einmal: mindestens 7 von 8, wiederholt 0.
