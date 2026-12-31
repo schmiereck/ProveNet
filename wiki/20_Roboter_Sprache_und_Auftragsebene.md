@@ -2348,7 +2348,7 @@ Anlass: Thomas sah im neuen Kartenfenster, dass gut erkannte Dosen verschwinden.
 - Skripte, Regeln und Ergebnisse lokal in HexaPush `data/map_loss/`, nicht in git.
 - **Eingebaut (HexaPush `726021d`, Go von antigravity 2026-12-31), ohne Schalter.** Die wartende Sichtung wird auch bei `reanchor`, `clear_can` und `set_carried` gelöscht. Kontrolle: auf den 18 Live-Läufen dieselben Zahlen wie oben, im Bild-Simulator 20 von 20 nachgefahrenen Aufgaben identisch mit der gemessenen Variante. Wirkt ab dem nächsten Live-Lauf, live noch nicht gefahren.
 
-### 13.37 Plan für Schritt 5: ein echtes LLM steuert `robot_v5` ohne Decken-Hilfe (2026-12-31) [V] [O: Review antigravity]
+### 13.37 Plan für Schritt 5: ein echtes LLM steuert `robot_v5` ohne Decken-Hilfe (2026-12-31) [E: antigravity] [O: Live-Serie, nur auf Thomas' Go]
 
 **Frage:** Bringt ein kleines LLM den Roboter allein über `/status` und `/command` dazu, einen Auftrag in normalen Worten zu erfüllen, und was geht dabei durch das LLM verloren, was durch das Fahren? Go von Thomas für Schritt 5 über antigravity. Live-Läufe, Downloads und jedes Modell außerhalb dieses Rechners brauchen weiter Thomas' eigenes Go.
 
@@ -2378,13 +2378,19 @@ Anlass: Thomas sah im neuen Kartenfenster, dass gut erkannte Dosen verschwinden.
 | gelöst mit richtigen Befehlen, die 13 möglichen Aufträge | 50 % (35 bis 65) |
 | LLM gegen richtige Befehle | -6 Punkte (-15 bis +2) |
 
-Dazu berichtet, ohne Grenze: abgeliefert nach 10,5 und 14 cm, markierte Dose höchstens 5 cm bewegt, Sekunden je Antwort, unnötige `GO`.
+**Vor dem ersten Lauf festgelegt (HexaPush `5c25b00` Prüfgruppe, danach Auszählung im Code):**
+- „Gelöst“ in Regel 4 heißt abgeliefert: alle verlangten Dosen am Ende höchstens 10,5 cm neben der Tormitte, Greifer leer („lieber abliefern“, Thomas). Die markierte Dose zählt getrennt. Das gilt für die 13 möglichen Aufträge, also 39 Paare.
+- Dosen je Auftrag und Aufstellung neu gezogen (`make_scene("full_trip", 63, …)`), nicht mehr nur um 3 cm verschoben, weil Thomas sie live auch frei verteilt. Start in der Mitte mit Blick zu Tor B.
+- „Verstanden“: Dose, Tor und Meiden im letzten `TRANSPORT` stimmen. Bei den unmöglichen: es wurde nichts ausgeführt.
+- „Passender nächster Schritt“: nach `not_found` zuerst `ORIENT`, nach verlorener Dose dieselbe Dose neu greifen, nach `unreachable` derselbe Befehl noch einmal (oder neu greifen). Aufgeben zählt als falsch.
+
+Dazu berichtet, ohne Grenze: abgeliefert nach 14 cm, markierte Dose höchstens 5 cm bewegt, Sekunden je Antwort, unnötige `GO`.
 
 **B. Live-Client**
 - Die Klasse `LinkRobot` spricht schon nur mit `CommandLink`. Sie zieht in eine eigene Datei ohne Simulator um, dazu ein kleines Programm `python -m bench.llm_live --model <name> "Auftrag"`.
 - **Start ohne Eingriff am Roboter:** `live_fsm` fängt sofort mit Befehlen an, ein `ORIENT` am Anfang würde die gut bekannte Startpose verschlechtern (§13.4). Deshalb denkt das LLM zuerst, der Client gibt die geprüfte erste Folge aus, und `live_fsm` startet damit über das vorhandene `--command`. Danach hängt sich der Client an den laufenden Roboter und macht bei jedem Halt weiter.
 - Ist der Auftrag unmöglich, startet der Roboter gar nicht.
-- `--lost-alarm 60`: Verirrt sich der Roboter, hat das LLM eine Minute für `ORIENT`, sonst macht er es selbst.
+- Ohne `--lost-alarm` (antigravity): Mit Gyro waren 4 von 5 Selbstalarmen unberechtigt, in `robot_v5` ist er aus. Der Simulator fährt deshalb auch ohne.
 - Höchstens 8 Antworten je Auftrag, dann beendet der Client den Lauf. Alles wird mitgeschrieben: Auftrag, Antworten, Status, Zeiten.
 - Das Modell steckt hinter einer Funktion `ask(messages) -> text`. Ein größeres Modell über eine API wäre nur eine zweite solche Funktion. Gebaut wird sie erst mit Thomas' Ja, weil dann Text den Rechner verlässt.
 - Generalprobe ohne Roboter: Client gegen den Simulator über denselben Link, dazu Speicher und Zeit, wenn LLM und Bildserver gleichzeitig geladen sind (zuletzt rund 4 GB frei, das Modell braucht 3 bis 4).
