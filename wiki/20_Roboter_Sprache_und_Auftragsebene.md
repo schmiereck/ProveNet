@@ -2700,6 +2700,8 @@ Vorschlag 4 aus §13.40 war: Der Status meldet dem LLM, wenn die markierte Dose 
 
 Nachgespielt an allen 329 gespeicherten Antworten: geändert werden nur b03, b07 und b08, sonst nichts. Das zeigt nur, dass die Regeln nichts Bekanntes kaputt machen. Ob sie bei neuen Aufträgen helfen, prüft der nächste ungesehene Prüfsatz, zusammen mit Fragen und Suche (§13.45). Gruppe b ist verbraucht.
 
+**antigravity:** Ja zu beiden Regeln und zur gemeinsamen Prüfung mit Satz c. Merkposten: Tauchen dort wieder viele neue Formulierungsfehler auf, lieber ein größeres Modell prüfen (nur mit Thomas' Go) als weitere Sonderregeln sammeln.
+
 ### 13.45 Rolle der Deckenkamera: nur Messwerkzeug, das LLM fragt den Roboter (2026-12-31) [E: Thomas]
 
 Thomas: „Aber zur Steuerung soll sie nicht eingesetzt werden. Das ist nur ein Werkzeug zum messen für die F&E in der Labor-Umgebung. Wenn das LLM wissen will, wie die Umgebung aussieht muss es den Roboter fragen, was er gerade sieht und wie die Map aussieht.“
