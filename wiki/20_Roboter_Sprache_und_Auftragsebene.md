@@ -2654,3 +2654,15 @@ Ohne Markierung alles gleich: 99 %. Angenommen in beiden Betriebsarten: 35 %.
 - Zur Vorprobe fuhr NetResearch je 4 Szenen desselben Seeds. Regel und Netze standen vorher fest.
 
 **Nächster Schritt [O: Thomas]:** `robot_v5` bekommt `e6_t2r2_s35.npz` statt `e6_t2r2.npz`. Ohne „nicht berühren“ im Auftrag ändert sich nichts.
+
+### 13.43 Der Roboter sieht auf seiner eigenen Karte nicht, ob er die markierte Dose verschoben hat (2026-12-31) [V: Messung] [O: antigravity, was stattdessen]
+
+Vorschlag 4 aus §13.40 war: Der Status meldet dem LLM, wenn die markierte Dose auf der Karte des Roboters über 5 cm verrutscht ist. Vor dem Einbau gemessen, ob die Karte das hergibt. Verglichen wird, wo die Dose zuerst und zuletzt gesehen wurde.
+
+- **Simulator** (318 neue Aufgaben ab Seed 1 611 000 000, 301 mit Schätzung): „über 5 cm verrutscht“ stimmt nur in 66 % der Fälle, „stehen geblieben“ in 69 %. Wirklich bewegt wurde sie in 57 % aller Aufgaben, viel besser als Raten ist das nicht. Dosen, die sicher stehen blieben, wandern auf der Karte im Median um 10 cm. Größere Schwellen oder das Mitteln über mehrere Sichtungen ändern daran wenig.
+- **Live** (10 Läufe mit markierter Dose): dasselbe Bild. In Lauf 2 stand Gelb still (0,3 cm), auf der Karte wanderte es 28 cm. In Lauf 6 waren es 58 cm auf der Karte und 0,5 cm in Wahrheit. In Lauf 5 zeigte die Karte 8,5 cm statt 24 cm. In den Läufen 4 und 6 hat der Roboter die Dose im Auftrag nur 2- und 3-mal gesehen.
+- **Folge:** In dieser Form wird es nicht gebaut. Die Meldung wäre oft falsch und damit nicht ehrlicher als heute.
+
+**Vorschläge [O]:**
+- **A, sofort möglich:** Wer meiden lässt, bekommt vom Programm auf der LLM-Seite am Ende immer den Satz „I tried to avoid the red can, but I cannot tell whether I touched it.“ Das ist immer wahr.
+- **B, richtig messen:** Die Deckenkamera gehört dem steuernden LLM. Seine Seite könnte vor und nach dem Auftrag nachsehen und berichten, was wirklich bewegt wurde und ob die Dose am Tor steht. Das hilft nicht beim Fahren, es prüft nur. Es deckt auch den Fall ab, dass der Roboter „erledigt“ meldet und die Dose danebensteht (§13.39, 10 von 36).
