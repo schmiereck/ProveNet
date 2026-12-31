@@ -2588,3 +2588,21 @@ Reihenfolge: 2 und 3 (klein, nur LLM-Seite, neuer ungesehener Prüfsatz), dann 1
 - **Das LLM behauptet am Ende trotzdem, alle Dosen gemieden zu haben** (a08 bis a12). Der ehrliche Satz des Programms steht dahinter. Ob die markierte Dose wirklich stehen blieb, sagt erst Vorschlag 4.
 - Das Meiden selbst bleibt schwach: Die markierte Dose blieb in 16 von 21 Läufen innerhalb von 5 cm, mit LLM wie mit richtigen Befehlen.
 - Nach `FAILED` passte der nächste Schritt in 6 von 6 Fällen.
+
+### 13.42 Umfahr-Netz nicht zu früh aufgeben: Varianten, Regeln und Vorhersage vor dem Lauf (2026-12-31) [E: antigravity, Messung] [O: Ergebnis]
+
+Anlass: Live-Lauf 5 (§13.40). Kein Training, die Netze bleiben, nur die Übergabe-Regel in `avoid_net.py` ändert sich. Skript lokal in HexaPush `data/avoid_diag/second.py`.
+
+| Variante | Regel |
+|---|---|
+| T | heute: 10 Schritte ohne Fortschritt oder 40 Schritte, dann endgültig `ppo_e6_s0` |
+| N35, N45 | Umfahr-Netz startet erst, wenn die markierte Dose höchstens 35 / 45 cm entfernt ist (Vorschlag antigravity) |
+| S35, S45 | wie heute, aber war die Dose bei der Übergabe weiter weg, gibt es einmal neue Schritte, sobald sie so nah ist |
+| H | Drehen Richtung Ziel zählt auch als Fortschritt (jeweils 10° besser als bisher) |
+| HS45 | H und S45 zusammen |
+
+**Schritt 1, auswählen:** `RLPushEnvV2` (ohne Bilder), Umfahr-Aufgaben mit Tor als Ziel aus 600 neuen Seeds ab 1 610 000 000, alle Varianten auf denselben Aufgaben. In Frage kommt, was höchstens 2 Punkte seltener abliefert als heute. Davon gewinnt, was am meisten löst (am Ziel und markierte Dose höchstens 5 cm bewegt). Löst der Gewinner nicht mindestens 4 Punkte mehr als heute, wird nichts gebaut.
+
+**Schritt 2, prüfen:** nur der Gewinner, im Bild-Simulator mit `bench/accept_avoid.py` auf neuen Szenen gegen `robot_v5` von heute, mit und ohne Gyro. Regeln wie §13.27: am Ziel höchstens 5 Punkte seltener, gelöst öfter mit p < 0,01, ohne Markierung alles gleich.
+
+**Vorhersage Schritt 1:** heute am Ziel 67 % (60 bis 74), gelöst 28 % (22 bis 34). Gegen heute, am Ziel / gelöst in Punkten: N45 0 (-4 bis +4) / +2 (-3 bis +7); S45 -2 (-6 bis +2) / +3 (-1 bis +8); H -3 (-8 bis +2) / +4 (-1 bis +10). Eine Variante schafft Schritt 1: 40 %. Vorher gesehen: Live-Lauf 5 und 13 Probe-Aufgaben, dort war S45 nicht besser.
