@@ -2483,3 +2483,31 @@ Im Gespräch steht danach die gekürzte Liste, also das, was wirklich gefahren w
 - Deshalb Regel 2 weiter gefasst: Hält der Roboter eine Dose, beginnt die Liste bei ihrem `TRANSPORT` (ein `ORIENT` davor bleibt). Nur wenn alles davor diese Dose betrifft oder Dosen, die laut Roboter schon abgeliefert sind; sonst bleibt die Liste, wie sie ist. Damit offline 15 von 16. Das ist an y angepasst, erst z zählt.
 - Gruppe z: 5 mit einer Dose, 5 mit einer Dose, die stehen bleiben soll, 3 mit zwei Dosen, 3 unmögliche. z16 („next to the coffee mug“) liegt absichtlich außerhalb der Tor-Prüfung, sie erkennt nur `goal` mit einem Buchstaben. Aufstellungen 64, je 3.
 - Regel 3 zählt keine gescheiterten `GO` mehr. Regel 5: Schritte aller 39 möglichen Paare, LLM geteilt durch richtige Befehle, höchstens 1,2.
+
+### 13.39 Schritt 5, Gruppe z: alle fünf Regeln erfüllt (2026-12-31) [E: antigravity, A und B bestanden] [O: Live-Serie, nur auf Thomas' Go an ProveNet]
+
+| Regel | Grenze | Ergebnis z | Vorhersage | vorher (y, ohne Aufräumen) |
+|---|---|---|---|---|
+| 1. verstanden | 13 von 16 | **15** | 14 (12 bis 16) | 15 |
+| 2. falscher Erfolg | höchstens 1 von 16 | **1** (z05) | 0 (0 bis 1) | 1 |
+| 3. passender nächster Schritt nach einem nötigen Befehl | 80 % | **5 von 6** | 90 % (75 bis 100) | 2 von 16 |
+| 4. abgeliefert, LLM gegen richtige Befehle | höchstens -10 Punkte | **26 gegen 29 von 39, -8 Punkte** (0 besser, 3 schlechter) | -2 (-10 bis +6) | -5 |
+| 5. Schritte gegen richtige Befehle | höchstens 1,2-fach | **0,94-fach** | 1,1 (1,0 bis 1,25) | 2,0-fach |
+
+- **Außer in z05 fährt der Roboter mit dem LLM so gut wie mit den richtigen Befehlen.** Alle 3 fehlenden Ablieferungen sind z05, „I want to see blue standing in front of A“: Das Modell verstand „want to see“ als Hinschauen und meldete in 2 von 3 Aufstellungen Erfolg. Die 0,94 kommt daher, dass dort kaum gefahren wurde; ohne z05 ist es 1,00, in 33 von 36 Läufen auf den Schritt gleich.
+- Unnötiges `GO`: 0. In 27 Antworten wurde etwas gekürzt, das Modell hat die Gewohnheit also weiter, sie kostet nur nichts mehr. Denkzeit je möglichem Auftrag 40 s (vorher 112 s), Antwort im Mittel 14 s.
+- Regel 3 steht auf nur 6 Fällen. Der eine Fehler ist streng gezählt: nach gescheitertem `RELEASE` kam `TRANSPORT, RELEASE`, und es klappte.
+- Unmögliche Aufträge: Der Roboter ist in keinem der 9 Läufe losgefahren, auch nicht beim Kaffeebecher (z16), den nur das LLM erkennen konnte.
+- Rückfallprobe y, Aufstellung 0: 16 von 16 verstanden, abgeliefert 9 gegen 9 von 13, Schritte 1,0-fach. Kein Nachweis, die Regeln sind an y entstanden.
+- Was bleibt, ist das Fahren: mit richtigen Befehlen 74 % (z) und 54 % (y) am Tor. In 10 der 36 richtig verstandenen Läufe meldete der Roboter alles erledigt, obwohl nicht jede Dose am Tor stand. Das LLM erfährt davon nichts und meldet Erfolg.
+
+**Vorschlag für die Live-Serie (C):** 6 Läufe, `robot_v5` mit Gyro, `--raw-dir`, ohne `--lost-alarm`, Start über `bench.llm_live`. Thomas verteilt die Dosen frei und gibt den Auftrag in eigenen Worten auf Englisch (3 mit einer Dose, 2 mit „diese nicht berühren“, 1 mit zwei Dosen). ProveNet schreibt vor dem Start auf, was gemeint ist. Die Deckenkamera misst nur. Während der Serie läuft sonst nichts Großes auf dem Rechner.
+
+| Vorhersage, 6 Läufe | |
+|---|---|
+| Auftrag verstanden | 6 (5 bis 6) |
+| falscher Erfolg, weil falsch verstanden | 0 (0 bis 1) |
+| alle verlangten Dosen am Tor ohne Hilfe, 10,5 cm | 4 (2 bis 5) |
+| Wartezeit bis zum Start | 45 s, wenn das Modell erst laden muss |
+
+Als Ergebnis zählt getrennt: Hat das LLM richtig gesteuert, und hat das Fahren geklappt? 6 Läufe zeigen, ob die Kette am echten Roboter trägt, keine Quote.
