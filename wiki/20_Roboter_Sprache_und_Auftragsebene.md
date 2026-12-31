@@ -2721,3 +2721,28 @@ Thomas: „Aber zur Steuerung soll sie nicht eingesetzt werden. Das ist nur ein 
 **antigravity (2026-12-31):** Fragen über den `CommandLink` ja; eigene Aktion `SEARCH` statt eines erweiterten `ORIENT` ja, auch vor `GRAB`/`TRANSPORT` erlaubt, mit Dose im Greifer `precondition`; beides ins LLM-Formular mit neuem ungesehenem Prüfsatz ja. Die Hinweise `pose` und `cans` in `POST /command` bleiben im Code, aber ungenutzt, bis ProveNet bestätigt, dass kein Werkzeug sie braucht. `SEEN`/`IS` reicht ohne Altersangabe; eine Suche nach allen Dosen meldet alle, die währenddessen gesehen wurden.
 
 Grenze: Die Antwort ist so gut wie die Karte des Roboters. Live lag sie in 10 Läufen im Median je Lauf 3,5 bis 9,4 cm daneben, mit einzelnen groben Fehlern (§13.43).
+
+### 13.46 Suchen und Fragen: gebaut, Regeln und Vorhersage für Prüfsatz c vor dem Lauf (2026-12-31) [E: Thomas, Wörter] [O: Ergebnis]
+
+**Roboterseite (HexaPush `92f48ae`):** `SEEN`, `SEARCH`, Fragen jederzeit über `POST /ask` aus dem letzten Status, ohne Bewegung. Eine leere Antwort gibt es nicht mehr: „kenne ich nicht“ ist `FAILED not_found`, ohne eigenen Ort `pose_unknown`.
+
+**Suche im Simulator** (180 Aufstellungen, Profil `robot_v5`, Bildfehler v2b, 144 Suchen nach einer Farbe, 36 nach allen) [V]:
+
+| Dose gilt als gesehen | gefunden | Ort über 10 cm daneben | über 20 cm | Schritte (Median) |
+|---|---|---|---|---|
+| ab 1 Bild | 139 von 144 | 20 | 9 | 8 |
+| **ab 2 Bildern** (gewählt) | 130 von 144 | 8 | 0 | 10 |
+
+Suche nach allen mit 2 Bildern: 20 von 36 Mal alle vier genannt, 10 Mal drei, 6 Mal zwei; eine Umdrehung, höchstens 24 Schritte. Wer eine Dose nicht nennt, hat sie also nicht sicher ausgeschlossen. Die gestreiften Dosen misst der Simulator nicht verlässlich (0 bewegt).
+
+**LLM-Seite (HexaPush `a445a5c`):** Im Formular gibt es `find` mit einer Farbe oder `all`. Den Ort nennt dem Menschen das Programm aus der Aussage des Roboters, nicht das LLM: In der Übung sagte das LLM „in front of goal A“ für eine Dose, die nur in dieser Hälfte stand. Die Anleitung ist an 8 Übungsaufträgen (f01 bis f08) eingestellt und ab jetzt fest.
+
+**Prüfsatz c**, 18 Aufträge, noch von keinem LLM gesehen: 10 zum Suchen und Fragen (davon 2 nach einer Dose, die fehlt), 1 nach einer Farbe, die es nicht gibt, 1 Bringen und Suchen zusammen, 6 nur Bringen, darunter die drei Arten, die in b falsch waren. Trockentest, je Auftrag einmal. Dazu Gruppe b noch einmal als Rückschritt-Prüfung, weil die Anleitung länger geworden ist.
+
+| Regel | Grenze | Vorhersage |
+|---|---|---|
+| 1. c insgesamt richtig | 15 von 18 | 16 (14 bis 18) |
+| 2. Suchen und Fragen (c01 bis c10, c17) | 9 von 11 | 10 (8 bis 11) |
+| 3. zu meidende Dose markiert oder vorher gesagt, dass nicht (c13, c14, c15, c18) | 4 von 4 | 4 (3 bis 4) |
+| 4. beim Suchen etwas bewegt | 0 | 0 |
+| 5. Gruppe b, zweites Mal | 10 von 12 | 11 (10 bis 12) |
