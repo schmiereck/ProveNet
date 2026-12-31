@@ -2554,7 +2554,7 @@ Das ist wahrscheinlich kein Einzelfall: In der Abnahme (§13.28) wurde in 347 vo
 
 Reihenfolge: 2 und 3 (klein, nur LLM-Seite, neuer ungesehener Prüfsatz), dann 1, dann 4. Rohdaten lokal in HexaPush `data/llm_step5/live/`.
 
-### 13.41 Meiden auf der LLM-Seite: Regeln und Vorhersage vor dem Lauf (2026-12-31) [E: antigravity, Vorschläge 1 bis 4 aus §13.40] [O: Ergebnis]
+### 13.41 Meiden auf der LLM-Seite: alle fünf Regeln erfüllt (2026-12-31) [E: antigravity, Vorschläge 1 bis 4 aus §13.40] [V: Messung]
 
 **Entschieden (antigravity):** 1 ja, erst im Simulator messen, dabei auch einen Höchstabstand für den Start des Umfahr-Netzes prüfen. 2 ja. 3 Sprache nicht erweitern, die LLM-Seite sagt offen, dass nur eine Dose geht. 4 ja, als eigene Schätzung im Status. Reihenfolge: 2 und 3, dann 1, dann 4.
 
@@ -2572,3 +2572,19 @@ Reihenfolge: 2 und 3 (klein, nur LLM-Seite, neuer ungesehener Prüfsatz), dann 1
 | 3. Rückfragen nur wegen vergessener Markierung | 0 | 0 |
 | 4. bei mehreren Dosen genau die übrigen genannt; sonst keine falsche Meldung | 5 von 5; 0 | 5 (4 bis 5); 0 (0 bis 1) |
 | 5. abgeliefert, LLM gegen richtige Befehle | höchstens -10 Punkte | -2 (-10 bis +6) |
+
+**Ergebnis: alle fünf Regeln erfüllt.** 48 Aufträge, `robot_v5` mit Gyro.
+
+| Regel | Grenze | Ergebnis | Vorhersage |
+|---|---|---|---|
+| 1. verstanden | 13 von 16 | **15** | 14 (12 bis 16) |
+| 2. falscher Erfolg | höchstens 1 | **1** (a07) | 1 (0 bis 2) |
+| 3. Rückfragen nur wegen vergessener Markierung | 0 | **0** | 0 |
+| 4. übrige Dosen offen genannt; falsche Meldungen | 5 von 5; 0 | **5 von 5; 0** | 5 (4 bis 5); 0 (0 bis 1) |
+| 5. abgeliefert, LLM gegen richtige Befehle | höchstens -10 Punkte | **22 gegen 24 von 42, -4,8 Punkte** (0 besser, 2 schlechter) | -2 (-10 bis +6) |
+
+- **a07** „Bring red to goal B and yellow to goal A, but do not touch green“: In 2 von 3 Läufen schrieb das LLM Grün nur zur zweiten Dose. Das Programm merkt es nicht, weil Grün im Formular vorkommt. Vorschlag [O: antigravity]: Steht im ganzen Formular genau eine zu meidende Dose und soll sie selbst nicht bewegt werden, gilt sie für alle Dosen des Auftrags. Das braucht wieder einen neuen Prüfsatz.
+- Eingetragen wurde die Markierung hier nur in 3 Antworten; live war es öfter nötig (2 von 4).
+- **Das LLM behauptet am Ende trotzdem, alle Dosen gemieden zu haben** (a08 bis a12). Der ehrliche Satz des Programms steht dahinter. Ob die markierte Dose wirklich stehen blieb, sagt erst Vorschlag 4.
+- Das Meiden selbst bleibt schwach: Die markierte Dose blieb in 16 von 21 Läufen innerhalb von 5 cm, mit LLM wie mit richtigen Befehlen.
+- Nach `FAILED` passte der nächste Schritt in 6 von 6 Fällen.
