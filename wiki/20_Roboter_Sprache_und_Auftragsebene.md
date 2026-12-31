@@ -2606,3 +2606,32 @@ Anlass: Live-Lauf 5 (§13.40). Kein Training, die Netze bleiben, nur die Überga
 **Schritt 2, prüfen:** nur der Gewinner, im Bild-Simulator mit `bench/accept_avoid.py` auf neuen Szenen gegen `robot_v5` von heute, mit und ohne Gyro. Regeln wie §13.27: am Ziel höchstens 5 Punkte seltener, gelöst öfter mit p < 0,01, ohne Markierung alles gleich.
 
 **Vorhersage Schritt 1:** heute am Ziel 67 % (60 bis 74), gelöst 28 % (22 bis 34). Gegen heute, am Ziel / gelöst in Punkten: N45 0 (-4 bis +4) / +2 (-3 bis +7); S45 -2 (-6 bis +2) / +3 (-1 bis +8); H -3 (-8 bis +2) / +4 (-1 bis +10). Eine Variante schafft Schritt 1: 40 %. Vorher gesehen: Live-Lauf 5 und 13 Probe-Aufgaben, dort war S45 nicht besser.
+
+**Ergebnis Schritt 1:** 359 Aufgaben mit Tor als Ziel (251 mit, 108 ohne Gyro), Unterschied zu heute in Punkten:
+
+| Variante | am Ziel | gelöst | markierte Dose über 5 cm bewegt |
+|---|---|---|---|
+| T, heute | 61,3 % | 25,3 % | 53,8 % |
+| N35 | +2,5 | +3,9 (p 0,12) | 51,8 % |
+| N45 | +1,4 | +3,3 (p 0,12) | 49,6 % |
+| **S35** | **+1,1** | **+7,0 (+39 -14, p 0,001)** | **46,0 %** |
+| S45 | -1,4 | +1,9 (p 0,34) | 50,7 % |
+| H | +2,5 | +2,2 (p 0,38) | 50,7 % |
+| HS45 | +1,9 | +4,5 (p 0,07) | 48,2 % |
+
+- **Gewinner ist S35.** Der Wert ist durch die Auswahl aus sechs Varianten eher zu günstig; S45, fast dieselbe Regel, liegt nur bei +1,9.
+- **Die Vermutung aus Lauf 5 stimmt zum Teil:** 36 % der Übergaben beim Transport geschahen über 45 cm vor der markierten Dose. Der Gewinn von S35 kommt fast ganz aus diesen Aufgaben (111 Stück: gelöst 44 → 62, sonst 47 → 54 von 248). In den übrigen bleibt das Meiden schwach.
+- Die Vorhersage traf bei N45 und H. S45 blieb am Ziel in der Spanne. S35 und HS45 hatte ich nicht vorhergesagt.
+
+**Eingebaut (HexaPush `54ead37`):** Der Abstand steht als `again_m` in der Netz-Datei `e6_t2r2_s35.npz`, sonst sind beide Dateien gleich. Fehlt er, fährt der Roboter wie bisher. `robot_v5` ist unverändert. Der fertige Code fährt 276 von 276 Aufgaben genau wie der Versuch.
+
+**Schritt 2, Abnahme:** `e6_t2r2_s35` gegen `e6_t2r2`, 400 neue Szenen (Seed 20270104) und 48 ohne Markierung, Regeln wie oben.
+
+| Vorhersage | mit Gyro | ohne Gyro |
+|---|---|---|
+| am Ziel, heute | 71 % (64 bis 78) | 69 % (62 bis 76) |
+| am Ziel, neu gegen heute | 0 (-4 bis +4) | 0 (-4 bis +4) |
+| gelöst, heute | 31 % (25 bis 38) | 33 % (26 bis 40) |
+| gelöst, neu gegen heute | +4 (0 bis +8) | +4 (0 bis +8) |
+
+Ohne Markierung alles gleich: 99 %. Angenommen in beiden Betriebsarten: 35 %.
