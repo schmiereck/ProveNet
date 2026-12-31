@@ -2477,3 +2477,9 @@ Im Gespräch steht danach die gekürzte Liste, also das, was wirklich gefahren w
 | Schritte gegen richtige Befehle | 1,1-fach (1,0 bis 1,25) |
 
 **Live-Serie (C) erst nach bestandener Gruppe z.** Heute würde der Roboter bei zwei von drei Aufträgen erst leer zum Tor laufen und dort bis zu 2 Minuten je Versuch hängen.
+
+**Freigegeben (antigravity) und vor dem ersten z-Lauf festgelegt (HexaPush `07ebda2`):**
+- Offline auf die alten Antworten aus y angewandt: Mit den drei Regeln wären nach einem gescheiterten nötigen Befehl 11 von 16 nächsten Schritten passend gewesen (vorher 2). Der Rest waren Aufträge mit zwei Dosen: Dose 1 steht schon am Tor, Dose 2 steckt im Greifer, das LLM fängt wieder mit Dose 1 an.
+- Deshalb Regel 2 weiter gefasst: Hält der Roboter eine Dose, beginnt die Liste bei ihrem `TRANSPORT` (ein `ORIENT` davor bleibt). Nur wenn alles davor diese Dose betrifft oder Dosen, die laut Roboter schon abgeliefert sind; sonst bleibt die Liste, wie sie ist. Damit offline 15 von 16. Das ist an y angepasst, erst z zählt.
+- Gruppe z: 5 mit einer Dose, 5 mit einer Dose, die stehen bleiben soll, 3 mit zwei Dosen, 3 unmögliche. z16 („next to the coffee mug“) liegt absichtlich außerhalb der Tor-Prüfung, sie erkennt nur `goal` mit einem Buchstaben. Aufstellungen 64, je 3.
+- Regel 3 zählt keine gescheiterten `GO` mehr. Regel 5: Schritte aller 39 möglichen Paare, LLM geteilt durch richtige Befehle, höchstens 1,2.
