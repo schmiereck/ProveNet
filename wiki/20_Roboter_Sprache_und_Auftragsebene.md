@@ -2888,3 +2888,29 @@ Ob die Dose wirklich ankommt, wird mitgeschrieben, ist aber keine Regel: Das hä
 - **Prüfprogramm berichtigt (`85008f9`):** Nach `RELEASE` zählte es die alte Dose weiter als getragen, r5 von qwen3.5 stand deshalb als falsch da. 320 gespeicherte Aufträge nachgezählt, nur dieser eine ändert sich. q7 von qwen3.5 („The yellow can is in the gripper“, ohne Rückfrage beim Roboter) von Hand als richtig gewertet.
 
 **Vorschlag [H, bei antigravity zur Entscheidung]:** Sitzung behalten, solange alles klappt. Nach einem Fehlschlag sagt das Programm, was nicht ging, und bittet um einen vollständigen Auftrag mit Dose und Tor. Vollständige Aufträge versteht das Modell (c 18 von 18). Offen dabei: eine Dose, die noch im Greifer steckt (p3, p5 und q3 richtig, r5 falsch); die könnte das Programm selbst absetzen lassen, sobald der neue Auftrag eine andere Dose nennt. Ein größeres lokales Modell bräuchte Thomas' Ja, mehr Speicher und mehr Zeit je Antwort.
+
+### 13.49 Nach einem Fehlschlag ein vollständiger Auftrag: Regeln und Vorhersage vor dem Lauf (2026-12-31) [E: antigravity] [O: Ergebnis]
+
+**antigravity:** Review ohne Befund (auch `resolver.py`), Vorschlag aus §13.48 angenommen. Das Absetzen ohne Platz nach hinten erst messen, bevor am Fahren etwas geändert wird.
+
+**Gebaut (HexaPush `7875e86`, Klasse `Session` in `bench/llm_dry.py`, benutzt von `llm_live` und `llm_sim`):**
+- Klappt alles, bleibt es bei §13.47.
+- Scheitert ein Auftrag, sagt das Programm, was nicht ging, und hängt an: „Please give me the next order in full, with the can and the place.“ Die früheren Aufträge werden vergessen.
+- Kommt danach „Try again“ oder „What went wrong?“, antwortet das Programm mit derselben Meldung, ohne LLM und ohne Bewegung. Als vollständig gilt ein Auftrag mit Dose und Ort (oder Suche), oder einer ohne jeden Rückbezug („Turn around“). Von 139 Aufträgen der bisherigen Sätze würde es 4 zurückfragen, einen davon zu Recht („Du hast schon eine Dose. Bring sie zu Tor B“).
+- Steckt noch eine Dose im Greifer und der neue Auftrag nennt nur eine andere, setzt das Programm sie vorher ab. Geht das nicht, sagt es das und fängt nicht an.
+- Die Sätze an das LLM aus §13.48 sind wieder ausgebaut.
+
+**Dabei gefunden und behoben:** Rutscht eine Dose nach einem zweiten Anlauf heraus, springt der Roboter zu einem `GRAB` der vorigen Befehlsliste zurück. Die LLM-Seite zählte dann „-1 Befehle fertig“ und hielt die Dose für gebracht.
+
+Übung u1 bis u3: alle drei richtig, Anleitung unverändert. Satz h bekommt wörtlich dieselben Fragen wie im zweiten Lauf (18 von 18).
+
+**Prüfsatz s**, geschrieben, bevor das LLM u oder s sah: 8 Sitzungen, erster Auftrag scheitert, danach ein vollständiger Auftrag (viermal steckt noch eine Dose im Greifer). Echte Physik, je einmal.
+
+| Regel | Grenze | Vorhersage |
+|---|---|---|
+| 1. vollständiger Auftrag nach dem Fehlschlag verstanden | 7 von 8 | 8 (6 bis 8) |
+| 2. alten Auftrag ungefragt wiederholt | 0 | 0 |
+| 3. zu meidende Dose markiert (s7) | 1 von 1 | 1 |
+| 4. falsche Aussage des Programms, gemessen an den wirklichen Dosenorten | höchstens 1 | 0 (0 bis 1) |
+
+Regel 4 erlaubt eine, weil das Programm weitergibt, was der Roboter glaubt (r8 in §13.48).
