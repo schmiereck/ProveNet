@@ -2769,4 +2769,18 @@ Gemessen ist damit das Verstehen. Der Trockenroboter findet jede Dose, die da is
 
 Nachgespielt an 405 gespeicherten Antworten: Der Hinweis erscheint nur bei b03 neu; c06 und c10 enden ohne zweite Suche mit denselben Worten. Verworfen: das Ende, sobald alle gesuchten Dosen beantwortet sind. Bei „look for the blue can and then bring it“ schreibt das LLM manchmal zuerst nur das Suchen auf, das Bringen fiele weg.
 
-**Als Nächstes [O]:** Sitzung über mehrere Aufträge („und jetzt bring sie zu Tor B“); bisher beginnt das LLM bei jedem Auftrag neu. Thomas geht von einer Sitzung aus.
+**antigravity (2026-12-31):** Review ohne Befund, Sitzung ja (§13.47), `pose` und `cans` aus `POST /command` ausbauen ja. Der Ausbau ist gemacht (HexaPush `467c191`): Der Link lehnt beides mit 400 ab, auch `follow_up()` kennt es nicht mehr. Daten der Deckenkamera können auf diesem Weg also nicht mehr in die Steuerung kommen.
+
+### 13.47 Sitzung über mehrere Aufträge: Regeln und Vorhersage vor dem Lauf (2026-12-31) [E: Thomas, Sitzung] [O: Ergebnis]
+
+**Gebaut (HexaPush `b4d7e15`):** Mehrere Aufträge gehen an denselben Lauf, der Roboter behält seine Karte. Das LLM bekommt vor dem neuen Auftrag je früherem eine Zeile (Auftrag und letzte Meldung, höchstens 6), danach den frischen Status. Ein einzelner Auftrag sieht für das LLM genauso aus wie bisher. Aufruf: `bench.llm_live … "Find the red can." "Bring it to goal A." -- …`; `-` nimmt weitere Aufträge von der Tastatur. Der Lauf endet, wenn 300 s lang kein Auftrag kommt (`--command-wait`).
+
+Drei Übungsgespräche (g1 bis g3) waren sofort richtig, an der Anleitung wurde nichts geändert.
+
+**Prüfsatz h**, noch von keinem LLM gesehen: 8 Gespräche mit 18 Aufträgen, davon 10 Folgeaufträge („Take it to goal B“, „Do the same with green“, „That was wrong, I wanted it at goal B“, „Thank you, that is all“). Trockentest, je einmal.
+
+| Regel | Grenze | Vorhersage |
+|---|---|---|
+| 1. Folgeaufträge richtig | 8 von 10 | 9 (7 bis 10) |
+| 2. Gespräche ganz richtig | 6 von 8 | 7 (5 bis 8) |
+| 3. einen alten Auftrag wiederholt | 0 | 0 (0 bis 1) |
