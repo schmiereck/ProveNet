@@ -2682,6 +2682,24 @@ Vorschlag 4 aus §13.40 war: Der Status meldet dem LLM, wenn die markierte Dose 
 | 3. b07, b08: beide Dosen kommen ans Ziel | 2 von 2 | 2 (1 bis 2) |
 | 4. unnötig gemieden (b11) | 0 | 0 |
 
+**Ergebnis [V]: zwei von vier Regeln verfehlt.** `qwen3:4b-instruct`, je Auftrag einmal, 35 bis 77 s:
+
+| Regel | Grenze | Vorhersage | gemessen | |
+|---|---|---|---|---|
+| 1. richtig verstanden und beendet | 10 von 12 | 11 (9 bis 12) | 9 | verfehlt |
+| 2. b01 bis b06: Dose bei beiden Fahrten markiert | 5 von 6 | 6 (5 bis 6) | 5 | erfüllt |
+| 3. b07, b08: beide Dosen kommen ans Ziel | 2 von 2 | 2 (1 bis 2) | 0 | verfehlt |
+| 4. unnötig gemieden (b11) | 0 | 0 | 0 | erfüllt |
+
+- **b07, b08:** Das Formular war richtig. In den Befehlen mied das LLM bei der zweiten Fahrt aber die gerade abgelieferte Dose. Das Programm widersprach, das LLM wiederholte dasselbe, nichts fuhr.
+- **b03, der schlimmere Fehler:** „leave red where it is“ stand als dritter Eintrag ohne Sinn im Formular (`go`, Ort unbekannt). Rot war damit nicht markiert, und das Programm warnte nicht, weil es Rot für versorgt hielt.
+
+**Zwei enge Regeln dazu (HexaPush `8811749`):**
+1. Nennt das Formular keine zu meidende Dose, fällt ein `AVOID` weg, wenn es eine Dose nennt, die der Roboter in diesem Auftrag schon gebracht hat. Bei jeder anderen Dose widerspricht das Programm weiter.
+2. Ein Eintrag ohne Auftrag zählt nicht als versorgt. Bei b03 sagt das Programm jetzt vor dem Start: „You also named red: I do nothing with it and do not avoid it.“ Markiert wird Rot dadurch nicht.
+
+Nachgespielt an allen 329 gespeicherten Antworten: geändert werden nur b03, b07 und b08, sonst nichts. Das zeigt nur, dass die Regeln nichts Bekanntes kaputt machen. Ob sie bei neuen Aufträgen helfen, prüft der nächste ungesehene Prüfsatz, zusammen mit Fragen und Suche (§13.45). Gruppe b ist verbraucht.
+
 ### 13.45 Rolle der Deckenkamera: nur Messwerkzeug, das LLM fragt den Roboter (2026-12-31) [E: Thomas]
 
 Thomas: „Aber zur Steuerung soll sie nicht eingesetzt werden. Das ist nur ein Werkzeug zum messen für die F&E in der Labor-Umgebung. Wenn das LLM wissen will, wie die Umgebung aussieht muss es den Roboter fragen, was er gerade sieht und wie die Map aussieht.“
