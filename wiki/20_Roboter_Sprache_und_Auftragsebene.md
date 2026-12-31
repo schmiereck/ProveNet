@@ -2875,3 +2875,16 @@ Ob die Dose wirklich ankommt, wird mitgeschrieben, ist aber keine Regel: Das hä
 **Schluss daraus [V: nur Simulator, je einmal]:** Einfache Aufträge und Folgeaufträge nach Erfolg versteht das 4B-Modell sicher (c 18/18, h 10/10). Nach einem Fehlschlag nicht: auf ungesehenen Sätzen 6 von 8 und 4 von 8, und ein Satz mehr in der Anleitung verschiebt andere Antworten. Wie von antigravity in §13.44 geraten, wird deshalb nicht weiter mit Sonderregeln nachgebessert.
 
 **Als Nächstes [O]:** Vergleich mit `qwen3.5:4b`, das schon auf der Platte liegt, auf r und q, dazu `qwen3:4b-instruct` auf r mit dem neuen Programm. Erwartung: kein klarer Unterschied (jeweils 4 bis 6 von 8 auf r), weil es in §13.3 auch nicht besser war. Ein größeres Modell braucht ein eigenes Ja von Thomas.
+
+**Vergleich der Modelle [V: Simulator, je einmal], HexaPush `16f4868`:** verstandene Folgeaufträge nach einem Fehlschlag.
+
+| | qwen3:4b-instruct | qwen3.5:4b |
+|---|---|---|
+| Satz r | 4 von 8 | 4 von 8 |
+| Satz q | 7 von 8 (mit `dcc8d59`) | 5 von 8 |
+
+- **Kein Gewinn durch den Wechsel.** Die Fehler sind andere: qwen3.5 bringt bei „the one that failed“ und „the missing one“ nur die richtige Dose, hält aber „Then bring it to goal B“, „Do that once more“ und „Go on“ für Fragen nach früher und tut nichts. Der Satz dazu in der Anleitung ist an qwen3 entstanden, der Vergleich ist für qwen3.5 also eher ungünstig.
+- **`qwen3:4b-instruct` mit dem neuen Programm:** wieder 4 von 8 auf r. r1 wird jetzt gesucht statt abgelehnt, danach gibt das LLM trotzdem auf.
+- **Prüfprogramm berichtigt (`85008f9`):** Nach `RELEASE` zählte es die alte Dose weiter als getragen, r5 von qwen3.5 stand deshalb als falsch da. 320 gespeicherte Aufträge nachgezählt, nur dieser eine ändert sich. q7 von qwen3.5 („The yellow can is in the gripper“, ohne Rückfrage beim Roboter) von Hand als richtig gewertet.
+
+**Vorschlag [H, bei antigravity zur Entscheidung]:** Sitzung behalten, solange alles klappt. Nach einem Fehlschlag sagt das Programm, was nicht ging, und bittet um einen vollständigen Auftrag mit Dose und Tor. Vollständige Aufträge versteht das Modell (c 18 von 18). Offen dabei: eine Dose, die noch im Greifer steckt (p3, p5 und q3 richtig, r5 falsch); die könnte das Programm selbst absetzen lassen, sobald der neue Auftrag eine andere Dose nennt. Ein größeres lokales Modell bräuchte Thomas' Ja, mehr Speicher und mehr Zeit je Antwort.
