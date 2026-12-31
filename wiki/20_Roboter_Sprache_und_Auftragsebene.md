@@ -2589,7 +2589,7 @@ Reihenfolge: 2 und 3 (klein, nur LLM-Seite, neuer ungesehener Prüfsatz), dann 1
 - Das Meiden selbst bleibt schwach: Die markierte Dose blieb in 16 von 21 Läufen innerhalb von 5 cm, mit LLM wie mit richtigen Befehlen.
 - Nach `FAILED` passte der nächste Schritt in 6 von 6 Fällen.
 
-### 13.42 Umfahr-Netz nicht zu früh aufgeben: Varianten, Regeln und Vorhersage vor dem Lauf (2026-12-31) [E: antigravity, Messung] [O: Ergebnis]
+### 13.42 Umfahr-Netz nicht zu früh aufgeben: zweiter Versuch nah an der Dose, im Simulator angenommen (2026-12-31) [V: Messung] [O: ins Profil `robot_v5`, nur mit Thomas' Go]
 
 Anlass: Live-Lauf 5 (§13.40). Kein Training, die Netze bleiben, nur die Übergabe-Regel in `avoid_net.py` ändert sich. Skript lokal in HexaPush `data/avoid_diag/second.py`.
 
@@ -2635,3 +2635,22 @@ Anlass: Live-Lauf 5 (§13.40). Kein Training, die Netze bleiben, nur die Überga
 | gelöst, neu gegen heute | +4 (0 bis +8) | +4 (0 bis +8) |
 
 Ohne Markierung alles gleich: 99 %. Angenommen in beiden Betriebsarten: 35 %.
+
+**Ergebnis Schritt 2: angenommen.** 400 neue Szenen je Betriebsart, mit Gyro hier, ohne Gyro von NetResearch auf dem Worker gefahren. Jedes Paar auf einem Rechner, beide von mir geurteilt.
+
+| Regel | mit Gyro, heute → neu | ohne Gyro, heute → neu | |
+|---|---|---|---|
+| 1. am Ziel, höchstens 5 Punkte seltener | 281 → 283 (+26 -24) | 295 → 296 (+24 -23) | bestanden |
+| 2. gelöst, p < 0,01 | 119 → 143 (+40 -16, p 0,002) | 135 → 159 (+42 -18, p 0,003) | bestanden |
+| 3. ohne Markierung gleich | 48 von 48 | 48 von 48 | bestanden |
+| berichtet: am Ziel bis 14 cm | 319 → 323 | 323 → 320 | |
+| berichtet: markierte Dose über 5 cm bewegt | 213 → 188 | 214 → 183 | |
+| berichtet: Weg der markierten Dose, Median | 7,1 → 3,8 cm | 7,2 → 2,8 cm | |
+| berichtet: Schritte, Median | 112 → 122 | 116 → 122,5 | |
+
+- **Der Gewinn kommt nur aus den Fahrten mit zweitem Versuch** (150 und 144 von 400; gelöst 51 → 75 und 50 → 74). Alle anderen 250 und 256 Fahrten sind gleich.
+- **Vorhersage:** Alle Spannen getroffen. Angenommen hatte ich mit 35 % erwartet. In der Auswahl war der Vorsprung +7,0 Punkte, hier +6,0 und +6,0.
+- **Weiterhin kein sicheres Meiden:** In 46 bis 47 % der Aufgaben wird die markierte Dose über 5 cm bewegt.
+- Zur Vorprobe fuhr NetResearch je 4 Szenen desselben Seeds. Regel und Netze standen vorher fest.
+
+**Nächster Schritt [O: Thomas]:** `robot_v5` bekommt `e6_t2r2_s35.npz` statt `e6_t2r2.npz`. Ohne „nicht berühren“ im Auftrag ändert sich nichts.
