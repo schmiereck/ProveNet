@@ -2553,3 +2553,22 @@ Das ist wahrscheinlich kein Einzelfall: In der Abnahme (§13.28) wurde in 347 vo
 4. **Ehrlicher Schlusssatz.** Der Roboter meldet dem LLM nicht, ob die markierte Dose auf seiner Karte verrutscht ist. Ein kurzer Satz im Status würde reichen.
 
 Reihenfolge: 2 und 3 (klein, nur LLM-Seite, neuer ungesehener Prüfsatz), dann 1, dann 4. Rohdaten lokal in HexaPush `data/llm_step5/live/`.
+
+### 13.41 Meiden auf der LLM-Seite: Regeln und Vorhersage vor dem Lauf (2026-12-31) [E: antigravity, Vorschläge 1 bis 4 aus §13.40] [O: Ergebnis]
+
+**Entschieden (antigravity):** 1 ja, erst im Simulator messen, dabei auch einen Höchstabstand für den Start des Umfahr-Netzes prüfen. 2 ja. 3 Sprache nicht erweitern, die LLM-Seite sagt offen, dass nur eine Dose geht. 4 ja, als eigene Schätzung im Status. Reihenfolge: 2 und 3, dann 1, dann 4.
+
+**Gebaut (HexaPush `802ca29`, nur LLM-Seite, Anleitung und Formular unverändert):**
+- `add_avoid`: Steht im Formular eine Dose unter `not_touch` und fehlt sie im Befehl, trägt das Programm sie ein. Nennt der Befehl eine andere, wird weiter zurückgefragt. Eine Dose, die es nicht gibt, fällt weg.
+- `openly`: Nennt der Mensch Dosen, für die das Formular keinen Platz hatte, sagt das Programm das vor dem Losfahren und noch einmal am Ende. Den Satz schreibt das Programm, nicht das LLM. Nur englische Farbwörter.
+- Alte Antworten nachgespielt: In y wären 3, in z 1 und live 2 Rückfragen entfallen. Die Meldung kommt nur bei Lauf 4 („I do not watch out for red and yellow“).
+
+**Neue Prüfgruppe a**, 16 Aufträge, noch von keinem LLM gesehen: 7 mit einer zu meidenden Dose, 5 mit mehreren, 2 ohne, 2 unmögliche. Je 3 Aufstellungen (`--scatter 65`), `robot_v5` mit Gyro, dazu dieselben Szenen mit richtigen Befehlen.
+
+| Regel | Grenze | Vorhersage |
+|---|---|---|
+| 1. verstanden (bei mehreren Dosen zählt, dass eine davon markiert ist) | 13 von 16 | 14 (12 bis 16) |
+| 2. falscher Erfolg, weil falsch verstanden | höchstens 1 von 16 | 1 (0 bis 2) |
+| 3. Rückfragen nur wegen vergessener Markierung | 0 | 0 |
+| 4. bei mehreren Dosen genau die übrigen genannt; sonst keine falsche Meldung | 5 von 5; 0 | 5 (4 bis 5); 0 (0 bis 1) |
+| 5. abgeliefert, LLM gegen richtige Befehle | höchstens -10 Punkte | -2 (-10 bis +6) |
