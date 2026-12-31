@@ -2949,3 +2949,23 @@ Nach dem Prüfprogramm ist v **nicht bestanden**, nur nach der Durchsicht von Ha
 - **v4 („Set green down and tell me where yellow is“): Befehle richtig,** dazu eine unnötige Suche nach Grün. Der Roboter fand Gelb nicht, das Programm sagte das auch.
 
 **Danach geändert (HexaPush `7064eac`):** Scheitert derselbe Befehl dreimal hintereinander aus demselben Grund, endet der Auftrag mit einer Meldung. Vorher liefen v1 und v3 bis zur Grenze von acht Runden, also rund vier Minuten.
+
+### 13.50 Diagnose RELEASE: selten verweigert, aber oft zu kurz (2026-12-31) [V: Simulator] [O: Entscheidung antigravity, live nicht gemessen]
+
+Reine Messung, am Fahren ist nichts geändert. Simulator mit `robot_v5`, 240 Lieferungen (Szenen 613, Seeds 1 613 000 000 bis 1 613 000 239), Skripte lokal in HexaPush `data/release/`.
+
+**1. Verweigerung ist selten.** Im Simulator 1 von 219 Absetzvorgängen am Tor, in den aufgezeichneten Live-Läufen 1 Verweigerung neben 123 gelungenen (112 Läufe). Im Simulatorfall lehnte die Vorprüfung im Resolver ab (10 cm Platz nach hinten verlangt, wirklich frei waren 7,5 cm), nicht E0. Nach einem gescheiterten Auftrag kommt es häufiger vor (p5, p8, v3). Dafür gibt es noch keine Quote.
+
+**2. `RELEASE` fährt oft zu wenig zurück.** Der Roboter macht 3 Schritte und meldet „fertig“, sobald sein eigenes Bild keine Dose im Greifer mehr zeigt. In 45 von 221 Fällen steht sie nach der Geometrie des Simulators dann noch im Maul. Beim Losfahren zur nächsten Dose nimmt er sie teils mit. Dieselben 221 Lieferungen, danach `GRAB` einer zweiten Dose:
+
+| Schritte zurück | Weg (Median) | noch im Maul | danach über 3 cm verschoben | über 10 cm | ≤ 14 cm am Tor: direkt danach → am Ende | davon verloren |
+|---|---|---|---|---|---|---|
+| 3 (heute) | 10,3 cm | 45 | 39 | 18 | 212 → 194 | 18 |
+| 4 | 12,6 cm | 11 | 19 | 9 | 212 → 205 | 7 |
+| 5 | 15,5 cm | 4 | 11 | 1 | 212 → 209 | 3 |
+
+Der zweite `GRAB` scheitert in allen drei Fällen etwa gleich oft (22, 19, 21).
+
+**Grenzen:** eine Szenenart, ein Durchgang. Ob es live genauso ist, ist offen: Nach dem Servotausch läuft der Roboter anders. Die Vorprüfung rechnet weiter mit 10 cm; bei 5 Schritten wären es etwa 15 cm.
+
+**Vorschlag:** `release_steps` im Profil `robot_v5` von 3 auf 5, kein neuer Schalter. Abnahme vorher festlegen: neue Szenen, Lieferungen nicht schlechter, verlorene Dosen höchstens ein Drittel von heute, kein Anstieg bei Banden- und Dosenberührung nach hinten. Auf den Roboter erst mit eigenem Go von Thomas.
