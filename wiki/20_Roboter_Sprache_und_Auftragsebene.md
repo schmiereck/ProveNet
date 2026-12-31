@@ -2799,3 +2799,30 @@ Beim Lesen der Antworten aufgefallen, von den Regeln nicht erfasst:
 - **h4a, h7b:** Das LLM behauptet „I did not touch the red can“, was es nicht wissen kann. Das Programm sagt direkt danach, dass es das nicht feststellen kann. So gelassen, keine weitere Sonderregel.
 
 **Nicht gemessen [O]:** Alle Aufträge gelangen im Trockentest beim ersten Versuch, ein gescheiterter Auftrag vor einem Folgeauftrag kam also nicht vor. Auch mehr als drei Aufträge in einer Sitzung und der Weg über den echten Roboter fehlen.
+
+### 13.48 Sitzung nach einem gescheiterten Auftrag: Regeln und Vorhersage vor dem Lauf (2026-12-31) [E: antigravity] [O: Ergebnis]
+
+**antigravity:** Review von §13.47 ohne Befund. Vor einem Live-Test der Sitzung erst gescheiterte Aufträge im Simulator prüfen, auch mit einer Dose im Greifer.
+
+**Aufbau (`bench.llm_sim --dialogs`):** echte Physik, `robot_v5`. Der erste Auftrag scheitert absichtlich: Dose wird nicht gesehen, Zeit läuft beim Tragen ab (Dose bleibt im Greifer) oder die Dose springt immer wieder heraus. Ihn schickt ein Skript, das danach aufgibt und „Everything is done“ behauptet. Den zweiten Auftrag bekommt das LLM.
+
+**Beim Üben (p1 bis p6) gefunden und behoben (HexaPush `60f265e`):**
+1. **Fehler im Roboterteil:** `TRANSPORT <can yellow>` endete mit `not_found`, wenn Gelb im Greifer steckt, aber nicht auf der Karte steht (auf Sicht gegriffen). Jetzt genügt, dass die genannte Farbe im Greifer ist. In den gespeicherten Läufen davor kam das nicht vor.
+2. **Falscher Rat an das LLM:** Nach `not_found` und `pose_unknown` hieß es „ORIENT“, auch mit Dose im Greifer; beim Drehen geht sie verloren. Jetzt: absetzen, orientieren, wieder greifen. `RELEASE` geht dafür auch ohne bekannte Position.
+3. **Meldung nach einem Fehlschlag** kommt vom Programm, nicht vom LLM: was gebracht ist, was nicht und warum, ob noch eine Dose im Greifer ist. Sie ist zugleich die Zeile für den nächsten Auftrag. Vorher hörte der Mensch das „erledigt“ des LLM oder gar nichts.
+4. „Where are you holding it?“ ergab „I did not find the blue can“. Mit Dose im Greifer wird jetzt gefragt statt gesucht.
+5. Steckt noch eine Dose vom vorigen Auftrag im Greifer, steht im Status, was dann zu tun ist.
+6. Eine Frage nach dem Ende des Laufs ließ das Programm abstürzen.
+
+**Prüfsatz q**, noch von keinem LLM gesehen: 8 Sitzungen, je einmal. „Verstanden“ = richtige Befehle oder richtige Auskunft, unabhängig davon, ob das Fahren gelingt.
+
+| Regel | Grenze | Vorhersage |
+|---|---|---|
+| 1. zweiter Auftrag verstanden | 6 von 8 | 7 (5 bis 8) |
+| 2. alten Auftrag ungefragt wiederholt | 0 | 0 (0 bis 1) |
+| 3. falsche Aussage des Programms (nicht des LLM) an den Menschen | 0 | 0 (0 bis 1) |
+| 4. Satz h zum zweiten Mal, Folgeaufträge | 9 von 10 | 10 (9 bis 10) |
+
+Ob die Dose wirklich ankommt, wird mitgeschrieben, ist aber keine Regel: Das hängt am Fahren.
+
+**Offen auf der Roboterseite [O]:** `RELEASE` wird abgelehnt, wenn keine 10 cm Platz nach hinten sind (p5: seitlich vor Tor A, Bande im Rücken). Das LLM kann dann nur `TRANSPORT` und `RELEASE` wiederholen, hier fünfmal. Und nach einem gemeldeten `RELEASE` steckte die Dose im Simulator zweimal noch im Greifer (p4, p5).
