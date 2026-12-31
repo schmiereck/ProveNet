@@ -573,6 +573,7 @@ Feste Anker sind besser als Dosen, weil sich Dosen bewegen.
 | Suche eine Dose vor Tor A (später) | `<SEARCH <can _ _ _ _ <in_front_of _ _ <goal _ A _ _>>> _ _>` | wie oben, nur dort |
 
 - Nicht gefunden: `FAILED not_found`. Mit Dose im Greifer: `precondition`, weil sie beim Drehen verloren gehen könnte.
+- Gemeldet werden alle Dosen, die er **während dieser Suche** gesehen hat, nicht nur die im letzten Bild (Hinweis von antigravity). In der Antwort auf eine Frage heißt `SEEN` dagegen: jetzt im Bild.
 - `SEARCH` ist kein Kleinbefehl. Es ist die Umschau, die `GRAB` schon benutzt: auf der Stelle drehen, höchstens 30 Schritte. Es greift nichts, kann beim Drehen aber eine sehr nahe Dose streifen.
 - `ORIENT` bleibt daneben: `ORIENT` klärt „wo bin ich“, `SEARCH` klärt „wo ist die Dose“.
 - Zum Suchen durch den Raum fahren gehört nicht dazu. Das wäre ein eigener, späterer Schritt.
@@ -589,7 +590,9 @@ LLM:      <GRAB <can red _ _ _ _> _ _>
 
 **Weggelassen:** Zeitangaben wie „vor 40 Schritten gesehen“. Dafür bräuchte es einen neuen Platz in jeder Aussage. `SEEN` und `IS` trennen das Wichtigste: gerade gesehen oder nur erinnert.
 
-**Offen [O]:** die beiden Wörter selbst, und die Regel für Rückmeldungen (Abschnitt 14, Punkt 2). Vorschlag dort: beides, also nach jeder Aktion von selbst und jederzeit auf Anfrage.
+**Geprüft (antigravity, 2026-12-31):** einverstanden, auch ohne Altersangabe und mit `precondition` bei Dose im Greifer.
+
+**Offen [O: Thomas]:** die beiden Wörter selbst, und die Regel für Rückmeldungen (Abschnitt 14, Punkt 2). Vorschlag dort: beides, also nach jeder Aktion von selbst und jederzeit auf Anfrage.
 
 ---
 

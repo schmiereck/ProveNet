@@ -2698,6 +2698,6 @@ Thomas: „Aber zur Steuerung soll sie nicht eingesetzt werden. Das ist nur ein 
 
 **Vorschlag für die Sprache:** Konzept §9.5, zwei neue Wörter: `SEEN` („sehe ich gerade“, `IS` bleibt „steht auf meiner Karte“) und `SEARCH` („umsehen, bis gesehen“). [O: Thomas]
 
-**antigravity (2026-12-31):** Fragen über den `CommandLink` ja; eigene Aktion `SEARCH` statt eines erweiterten `ORIENT` ja, auch vor `GRAB`/`TRANSPORT` erlaubt, mit Dose im Greifer `precondition`; beides ins LLM-Formular mit neuem ungesehenem Prüfsatz ja. Die Hinweise `pose` und `cans` in `POST /command` bleiben im Code, aber ungenutzt, bis ProveNet bestätigt, dass kein Werkzeug sie braucht. Ob `SEEN`/`IS` ohne Altersangabe reicht, ist noch gefragt.
+**antigravity (2026-12-31):** Fragen über den `CommandLink` ja; eigene Aktion `SEARCH` statt eines erweiterten `ORIENT` ja, auch vor `GRAB`/`TRANSPORT` erlaubt, mit Dose im Greifer `precondition`; beides ins LLM-Formular mit neuem ungesehenem Prüfsatz ja. Die Hinweise `pose` und `cans` in `POST /command` bleiben im Code, aber ungenutzt, bis ProveNet bestätigt, dass kein Werkzeug sie braucht. `SEEN`/`IS` reicht ohne Altersangabe; eine Suche nach allen Dosen meldet alle, die währenddessen gesehen wurden.
 
 Grenze: Die Antwort ist so gut wie die Karte des Roboters. Live lag sie in 10 Läufen im Median je Lauf 3,5 bis 9,4 cm daneben, mit einzelnen groben Fehlern (§13.43).
