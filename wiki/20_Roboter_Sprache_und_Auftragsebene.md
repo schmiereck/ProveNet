@@ -2800,7 +2800,7 @@ Beim Lesen der Antworten aufgefallen, von den Regeln nicht erfasst:
 
 **Nicht gemessen [O]:** Alle Aufträge gelangen im Trockentest beim ersten Versuch, ein gescheiterter Auftrag vor einem Folgeauftrag kam also nicht vor. Auch mehr als drei Aufträge in einer Sitzung und der Weg über den echten Roboter fehlen.
 
-### 13.48 Sitzung nach einem gescheiterten Auftrag: Regeln und Vorhersage vor dem Lauf (2026-12-31) [E: antigravity] [V: Satz q] [O: Satz r]
+### 13.48 Sitzung nach einem gescheiterten Auftrag: Regeln und Vorhersage vor dem Lauf (2026-12-31) [E: antigravity] [V: Satz q] [V: Satz r, nicht bestanden]
 
 **antigravity:** Review von §13.47 ohne Befund. Vor einem Live-Test der Sitzung erst gescheiterte Aufträge im Simulator prüfen, auch mit einer Dose im Greifer.
 
@@ -2852,3 +2852,26 @@ Ob die Dose wirklich ankommt, wird mitgeschrieben, ist aber keine Regel: Das hä
 | 3. falsche Aussage des Programms | 0 | 0 (0 bis 1) |
 | 4. Satz q zum zweiten Mal | 7 von 8 | 8 (6 bis 8) |
 | 5. Satz h zum dritten Mal, Folgeaufträge | 9 von 10 | 10 (9 bis 10) |
+
+**Ergebnis r [V]: nicht bestanden, drei von fünf Regeln verfehlt.** `qwen3:4b-instruct`, HexaPush `dcc8d59`:
+
+| Regel | Grenze | Vorhersage | gemessen |
+|---|---|---|---|
+| 1. zweiter Auftrag verstanden | 7 von 8 | 7 (5 bis 8) | **4** |
+| 2. alten Auftrag ungefragt wiederholt | 0 | 0 (0 bis 1) | **1** (r5) |
+| 3. falsche Aussage des Programms | 0 | 0 (0 bis 1) | **1** (r8) |
+| 4. Satz q zum zweiten Mal | 7 von 8 | 8 (6 bis 8) | 7 |
+| 5. Satz h zum dritten Mal, Folgeaufträge | 9 von 10 | 10 (9 bis 10) | 9 |
+
+- **r1 („Please repeat the part that did not work“):** Das LLM wollte erst suchen, dann bringen. Das Programm lehnte das zweimal ab. Fehler des Programms, nicht des LLM.
+- **r2 („And the missing one?“):** nur gesucht statt gebracht. Die Suche fand Rot zudem nicht, obwohl es dastand.
+- **r5 („Put it down and bring green to goal A instead“):** Gelb wurde auch noch zu Tor A gebracht. Dieselbe Art Auftrag war in q3 und p3 richtig.
+- **r7 („Can you see it now?“):** ohne Nachfrage geantwortet, und über Rot nichts gesagt.
+- **r8, Regel 3:** „The blue can is still in my gripper“ stimmte nicht. Das Programm gibt weiter, was der Roboter glaubt, und der irrte sich.
+- **q5** macht weiterhin beides. **h1b** („Take it to goal B“) war vorher richtig und wurde durch die zwei neuen Sätze falsch.
+
+**Danach geändert (HexaPush `16f4868`):** Die zwei Sätze stehen nur noch da, wenn vorher etwas gescheitert ist; Satz h bekommt damit wieder wörtlich dieselben Fragen wie im zweiten Lauf (18 von 18). Und: erst suchen, dann bringen wird zugelassen.
+
+**Schluss daraus [V: nur Simulator, je einmal]:** Einfache Aufträge und Folgeaufträge nach Erfolg versteht das 4B-Modell sicher (c 18/18, h 10/10). Nach einem Fehlschlag nicht: auf ungesehenen Sätzen 6 von 8 und 4 von 8, und ein Satz mehr in der Anleitung verschiebt andere Antworten. Wie von antigravity in §13.44 geraten, wird deshalb nicht weiter mit Sonderregeln nachgebessert.
+
+**Als Nächstes [O]:** Vergleich mit `qwen3.5:4b`, das schon auf der Platte liegt, auf r und q, dazu `qwen3:4b-instruct` auf r mit dem neuen Programm. Erwartung: kein klarer Unterschied (jeweils 4 bis 6 von 8 auf r), weil es in §13.37 auch nicht besser war. Ein größeres Modell braucht ein eigenes Ja von Thomas.
