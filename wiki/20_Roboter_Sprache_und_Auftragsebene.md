@@ -2931,3 +2931,21 @@ Regel 4 erlaubt eine, weil das Programm weitergibt, was der Roboter glaubt (r8 i
 **Danach geändert (HexaPush `1cfa5bf`, nur Programm):** (1) Nennt der neue Auftrag eine andere Dose, wird die gehaltene immer zuerst abgesetzt, auch wenn sie selbst vorkommt. Im schlimmsten Fall greift der Roboter sie danach noch einmal. (2) Sieht die Suche eine Dose nicht, die auf der Karte steht, sagt das Programm beides.
 
 **Prüfsatz v**, geschrieben nach s, noch von keinem LLM gesehen: 4 Sitzungen, in denen die Dose im Greifer mitgenannt wird. Regeln vor dem Lauf: verstanden mindestens 3 von 4 (Vorhersage 4, 3 bis 4); alter Auftrag wiederholt 0. Dazu Satz s noch einmal: mindestens 7 von 8, wiederholt 0.
+
+**Ergebnis v und s noch einmal [V]:** HexaPush `1cfa5bf`, `qwen3:4b-instruct`.
+
+| Regel | Grenze | Vorhersage | Prüfprogramm | von Hand |
+|---|---|---|---|---|
+| v: verstanden | 3 von 4 | 4 (3 bis 4) | **1** | 3 |
+| v: alter Auftrag wiederholt | 0 | 0 | 0 | 0 |
+| s: verstanden | 7 von 8 | – | 8 | 8 |
+| s: alter Auftrag wiederholt | 0 | – | 0 | 0 |
+
+Nach dem Prüfprogramm ist v **nicht bestanden**, nur nach der Durchsicht von Hand. Satz s ist beim zweiten Mal kein ungesehener Satz mehr, er zeigt nur, dass s3 und s6 jetzt gehen.
+
+- **v1 („Drop red right there and bring green to goal A“): falsch verstanden.** Rot hatte das Programm schon abgesetzt. Das LLM las „right there“ als „rechts von Rot“, schickte achtmal denselben unmöglichen Befehl und brachte Grün nie.
+- **v2 („Put the yellow one down. Blue goes to goal A“): richtig, mit Umweg.** Das LLM fuhr zusätzlich zu Tor A und schickte die ganze Liste zweimal.
+- **v3 („Bring blue to goal A and yellow to goal B“): Befehle richtig, Fahren gescheitert.** Gelb kam nicht ganz ans Tor, danach verweigerte der Roboter `RELEASE` („unreachable“), siebenmal hintereinander.
+- **v4 („Set green down and tell me where yellow is“): Befehle richtig,** dazu eine unnötige Suche nach Grün. Der Roboter fand Gelb nicht, das Programm sagte das auch.
+
+**Danach geändert (HexaPush `7064eac`):** Scheitert derselbe Befehl dreimal hintereinander aus demselben Grund, endet der Auftrag mit einer Meldung. Vorher liefen v1 und v3 bis zur Grenze von acht Runden, also rund vier Minuten.
