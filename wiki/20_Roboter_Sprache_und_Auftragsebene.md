@@ -3073,3 +3073,25 @@ Zwei Regeln wären wieder gerissen, deshalb gibt es keinen Lauf auf neuen Szenen
 - **Idee, nur dann weiterzufahren, wenn das Bild die Dose noch im Maul zeigt** (157 Absetzvorgänge, noch nicht gebaut): Im Bild ist sie in 107 von 157 Fällen zu sehen, dann meist auf 2 bis 5 cm genau. Noch im Maul: heute 29, immer 5 Schritte 3, mit dieser Regel 8. Die mittlere Schrittzahl ist 3,3, 5,0 und 4,2. Sie spart also nur etwa die Hälfte der zusätzlichen Schritte. Dass sie beide Regeln schafft, ist nicht zu erwarten.
 
 **Folge:** Keine Abnahme auf neuen Szenen, `main` und `robot_v5` bleiben bei 3 Schritten. Drei Versuche auf denselben Szenen sind genug, sonst wird auf sie hin eingestellt. Ob das Mitziehen am echten Roboter überhaupt vorkommt, zeigen die Live-Sitzungen (§13.53): ProveNet hält die Dosenorte vor jedem Auftrag fest. Kommt es dort öfter vor, wird neu entschieden. Der Zweig `release5` bleibt so lange liegen.
+
+### 13.55 Sitzungen live, Teil 1: Verstehen gut, STOP war nicht sicher (behoben), Grün neben Blau nicht erkannt (2026-12-31) [V: Live] [O: Review antigravity, Sitzung 3]
+
+Gefahren von ProveNet auf Thomas' Go, HexaPush `7064eac`. Sitzung 2 hat Thomas im dritten Auftrag unterbrochen, Sitzung 3 steht aus.
+
+| Auftrag | verstanden | Ergebnis |
+|---|---|---|
+| 1.1 Find the red can. | ja | gefunden, Tischhälfte richtig |
+| 1.2 Bring it to goal A. | ja, „it“ = Rot | 2,4 cm neben der Tormitte. Blau, nicht markiert, 40 cm mitgeschoben |
+| 2.1 What do you see? | ja | alle vier Hälften genannt, laut ProveNet richtig |
+| 2.2 Bring blue to goal B. | ja | Blau vor Tor B, zuletzt 4 cm neben der Mitte (vor dem Zurückfahren gemessen). Grün 41 cm mitgeschoben |
+| 2.3 Now bring green to goal A. | ja | nicht gefunden, dann Abbruch durch Thomas, zählt nicht als Fahrt |
+
+**1. STOP hielt nicht (Sicherheit).** ProveNet schickte zweimal STOP, während der Roboter nach `FAILED` stand. Die Schnittstelle nahm STOP dort wie einen gewöhnlichen Befehl an und merkte sich nichts. Wenige Sekunden später kamen die nächsten Befehle des LLM, das noch nachgedacht hatte, und der Roboter drehte weiter. `/end` wirkte nur im Stand. Meine Angabe „STOP beendet die ganze Sitzung“ war falsch.
+
+**Behoben (HexaPush `b1c176e`):** STOP gilt in jedem Zustand und bleibt. Alle weiteren Befehle werden abgelehnt, bis jemand `POST /resume` schickt; die LLM-Seite tut das nie, für sie endet die Sitzung. `/end` geht auch während der Fahrt. Nach STOP dreht sich der Roboter auch bei verlorener Position nicht mehr von selbst. Tests: der Fall aus dem Live-Lauf, STOP und `/end` während der Fahrt; `test_live_commands` 30, `test_llm_sim` 167, übrige 596 grün. Am Roboter noch nicht probiert.
+
+**2. Blau war richtig, Grün wurde übersehen.** Nach dem Lauf sah es aus, als hätte er Grün statt Blau gebracht. Die Deckenkamera hat in den Schritten 100 bis 164 Blau im Greifer, die Rohbilder zeigen Blau vor Tor B und Grün direkt rechts daneben. In diesen Bildern (Schritt 166 bis 176) steht Grün groß und ganz sichtbar 13 bis 24 cm entfernt. `v18c@1` gibt Grün dort 0,01 bis 0,39, in fünf dieser Bilder stattdessen Gelb 0,76 bis 0,96. Damit fehlt Grün auf der Karte. Beim Umsehen drehte der Roboter von Tor B weg und kam in 30 Schritten nicht ganz herum. Die zweite Runde lief zur Hälfte im Dunkeln, sie sagt nichts aus.
+
+Ein Fall, keine Quote. Für das nächste Encoder-Training vorgemerkt: zwei Dosen dicht nebeneinander aus 15 bis 25 cm.
+
+**3. Mitgeschobene Dosen:** In beiden Lieferungen schob er eine nicht markierte Dose rund 40 cm mit. Das ist erlaubt, macht aber den nächsten Auftrag schwerer. Ob eine abgelieferte Dose beim nächsten Auftrag mitgezogen wird, ist noch offen.
