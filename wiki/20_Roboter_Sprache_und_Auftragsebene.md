@@ -2326,7 +2326,7 @@ Vier Läufe von ProveNet auf Thomas' Go, Gang, Drehung und Pose von mir aus den 
 - **`h1` ist aus `live_fsm` entfernt** (Zustimmung antigravity, 2026-12-30), samt `home-e3a-weights`, `home-e3a-yaw-var-scale`, `needs_gyro` im Profil und `tools/stack_e3a_server_check.py`. Vier nachgespielte Läufe (zwei `vo`, zwei Gyro) sind vorher und nachher gleich. Im Simulator (`bench/sim_obstacle.py`) gibt es die alten `h1`-Player weiter.
 - **Nachtrag Gang (Messung ProveNet, 2026-12-30):** Bei vd19b stand „Geradeaus" in der GUI auf -5. Mit -4 und nach der Wackel-Kalibrierung: links 18,3°, rechts 18,25°, vorwärts 3,64 cm mit 0,25° Drehung je Einzelschritt (8 Wiederholungen, Roboter frei). Die schwache Drehung aus vd19b ist damit weg.
 
-### 13.36 Warum Dosen von der Karte verschwinden (2026-12-30) [E: Messung] [V: weite Sprünge erst nach zweiter Sichtung] [O: antigravity]
+### 13.36 Warum Dosen von der Karte verschwinden (2026-12-30) [E: Messung] [E: weite Sprünge erst nach zweiter Sichtung, eingebaut]
 
 Anlass: Thomas sah im neuen Kartenfenster, dass gut erkannte Dosen verschwinden. Die Anzeige stimmt, der Roboter vergisst sie wirklich. Eine Regel „außer Sicht = vergessen" gibt es nicht. Gelöscht wird, wenn die Dose der getragenen Dose oder der Robotermitte zu nah kommt (9 / 11 cm), wenn sie frei im Bild sein müsste und 6-mal fehlt, wenn eine andere Farbe an ihrer Stelle gesehen wird, und wenn eine neue Pose von außen kommt. Dazu überschreibt eine einzelne Sichtung mehr als 22 cm entfernt die alte Stelle sofort. Zwischen zwei Läufen ist die Karte mit Absicht leer.
 
@@ -2345,4 +2345,65 @@ Anlass: Thomas sah im neuen Kartenfenster, dass gut erkannte Dosen verschwinden.
 - **Bild-Simulator**, nur die bestandene Regel, 160 neue Aufgaben (80 ohne, 80 mit markierter Dose, je zur Hälfte Gyro und `vo`), `robot_v5`: am Tor 118 statt 121 (+8 -11, p 0,65). Karte gut 55,3 statt 52,3 %, falsch 14,3 statt 15,2 %. Falsche Sprünge von richtiger Stelle 32 statt 151. Markierte Dose höchstens 5 cm bewegt 38 statt 34 von 80 (p 0,22). Beide vorab gesetzten Bedingungen erfüllt (am Tor höchstens 5 Punkte weniger, Karte nicht schlechter).
 - **Bewertung [V]:** einbauen, weil die Karte stimmiger wird. Dass der Roboter dadurch öfter abliefert, ist **nicht** gezeigt. Die 11 verlorenen und 8 gewonnenen Fahrten haben keine gemeinsame Ursache.
 - **Grenzen:** Der Gewinn in den Live-Läufen kommt vor allem aus sechs Läufen (+2,5 bis +13,8 Punkte), einer wurde deutlich schlechter (-5,0). Regel und Messung stammen aus denselben Läufen, nur der Simulator ist unabhängig.
-- Skripte, Regeln und Ergebnisse lokal in HexaPush `data/map_loss/`, nicht in git. Am Robotercode ist noch nichts geändert.
+- Skripte, Regeln und Ergebnisse lokal in HexaPush `data/map_loss/`, nicht in git.
+- **Eingebaut (HexaPush `726021d`, Go von antigravity 2026-12-31), ohne Schalter.** Die wartende Sichtung wird auch bei `reanchor`, `clear_can` und `set_carried` gelöscht. Kontrolle: auf den 18 Live-Läufen dieselben Zahlen wie oben, im Bild-Simulator 20 von 20 nachgefahrenen Aufgaben identisch mit der gemessenen Variante. Wirkt ab dem nächsten Live-Lauf, live noch nicht gefahren.
+
+### 13.37 Plan für Schritt 5: ein echtes LLM steuert `robot_v5` ohne Decken-Hilfe (2026-12-31) [V] [O: Review antigravity]
+
+**Frage:** Bringt ein kleines LLM den Roboter allein über `/status` und `/command` dazu, einen Auftrag in normalen Worten zu erfüllen, und was geht dabei durch das LLM verloren, was durch das Fahren? Go von Thomas für Schritt 5 über antigravity. Live-Läufe, Downloads und jedes Modell außerhalb dieses Rechners brauchen weiter Thomas' eigenes Go.
+
+**Regeln für alles Folgende**
+- Keine Pose und keine Dosenlage von der Deckenkamera, weder ans LLM noch an den Roboter. Der Client kann nur `commands` senden, `pose` und `cans` gibt es in ihm nicht.
+- Am Roboter und in `live_fsm.py` ändert sich nichts, kein neuer Schalter.
+- Anleitung und Formular bleiben wie in §13.6. Wer sie ändert, braucht danach wieder eine neue Prüfgruppe.
+- Aufträge auf Englisch, Modell `qwen3:4b-instruct`, lokal.
+
+**A. Simulator (`bench/llm_sim.py`)**
+1. Auf den heutigen Stand bringen: Fehlerdatei `obsv2_noise_v2b` statt `v1b`. Profil `robot_v5` (beide Netze) und die Kartenregel aus §13.36 sind schon drin.
+2. Neue Prüfgruppe y, 16 Aufträge, geschrieben und committet, bevor das LLM sie sieht. Nur was der Roboter kann, also Tore: 5 mit einer Dose, 5 mit einer Dose, die stehen bleiben soll, 3 mit zwei Dosen, 3 unmögliche (Farbe oder Ort gibt es nicht). Freie Ziele, Bande und Tischmitte bleiben draußen, dort scheitert schon das Fahren (§13.4).
+3. Jeder Auftrag mit 3 Aufstellungen, einmal mit dem LLM und einmal mit den richtigen Befehlen (`--right`), also 48 Paare. Gleiche Anfragen an das LLM werden nur einmal gerechnet (Temperatur 0).
+
+| Regel, vorab | Grenze |
+|---|---|
+| 1. Auftrag verstanden, gezählt je Auftrag (in allen 3 Aufstellungen richtig) | mindestens 13 von 16 |
+| 2. Das LLM meldet Erfolg, obwohl seine Befehle nicht zum Auftrag passten | höchstens 1 von 16 Aufträgen |
+| 3. Nach `FAILED` kommt der passende nächste Schritt | mindestens 80 % |
+| 4. gelöst, LLM gegen richtige Befehle | höchstens 10 Punkte weniger |
+
+| Vorhersage | |
+|---|---|
+| verstanden | 13 von 16 (11 bis 15) |
+| falscher Erfolg | 1 (0 bis 2) |
+| passender nächster Schritt | 90 % (75 bis 100) |
+| gelöst mit richtigen Befehlen, die 13 möglichen Aufträge | 50 % (35 bis 65) |
+| LLM gegen richtige Befehle | -6 Punkte (-15 bis +2) |
+
+Dazu berichtet, ohne Grenze: abgeliefert nach 10,5 und 14 cm, markierte Dose höchstens 5 cm bewegt, Sekunden je Antwort, unnötige `GO`.
+
+**B. Live-Client**
+- Die Klasse `LinkRobot` spricht schon nur mit `CommandLink`. Sie zieht in eine eigene Datei ohne Simulator um, dazu ein kleines Programm `python -m bench.llm_live --model <name> "Auftrag"`.
+- **Start ohne Eingriff am Roboter:** `live_fsm` fängt sofort mit Befehlen an, ein `ORIENT` am Anfang würde die gut bekannte Startpose verschlechtern (§13.4). Deshalb denkt das LLM zuerst, der Client gibt die geprüfte erste Folge aus, und `live_fsm` startet damit über das vorhandene `--command`. Danach hängt sich der Client an den laufenden Roboter und macht bei jedem Halt weiter.
+- Ist der Auftrag unmöglich, startet der Roboter gar nicht.
+- `--lost-alarm 60`: Verirrt sich der Roboter, hat das LLM eine Minute für `ORIENT`, sonst macht er es selbst.
+- Höchstens 8 Antworten je Auftrag, dann beendet der Client den Lauf. Alles wird mitgeschrieben: Auftrag, Antworten, Status, Zeiten.
+- Das Modell steckt hinter einer Funktion `ask(messages) -> text`. Ein größeres Modell über eine API wäre nur eine zweite solche Funktion. Gebaut wird sie erst mit Thomas' Ja, weil dann Text den Rechner verlässt.
+- Generalprobe ohne Roboter: Client gegen den Simulator über denselben Link, dazu Speicher und Zeit, wenn LLM und Bildserver gleichzeitig geladen sind (zuletzt rund 4 GB frei, das Modell braucht 3 bis 4).
+
+**C. Live-Serie, erst nach bestandenem A und B und nur auf Thomas' Go an ProveNet**
+- 6 Läufe `robot_v5` mit Gyro und `--raw-dir`, Thomas verteilt die Dosen frei. Die Aufträge gibt am besten Thomas in eigenen Worten, ProveNet schreibt vor dem Start auf, was gemeint ist.
+- Die Deckenkamera misst nur. Greift jemand ein (`STOP`, Folgebefehl), zählt der Lauf als „mit Hilfe“.
+- Hauptzahl: am Tor ohne Hilfe (10,5 cm), dazu 14 cm. Getrennt davon: Auftrag verstanden, falscher Erfolg. Vorhersage und Aufbau folgen nach A.
+
+**Choice-/Logit-Idee (§13.7): danach, nicht jetzt [V].** Kurz ausprobiert, Ollama 0.40 liefert Wahrscheinlichkeiten je Antwort:
+
+| `qwen3:4b-instruct` auf diesem Rechner | Zeit | davon Schreiben |
+|---|---|---|
+| erste Antwort (Modell laden, Anleitung lesen, 145 Zeichenblöcke schreiben) | 48 s | 17 s |
+| Antwort nach `FAILED lost` | 23 s | 19 s |
+| dieselbe Entscheidung als Auswahl A bis D | 2 s | 0 s |
+
+- Der Zeitgewinn ist also echt, etwa zehnfach.
+- Nach `FAILED` nennt der Klartextsatz aber schon genau einen nächsten Schritt, zu wählen gibt es dort fast nichts. Und die Wahrscheinlichkeit war in diesem einen Versuch praktisch 1, als Maß für Unsicherheit wäre sie erst zu prüfen.
+- Aus A fallen echte Fehlerfälle an. An denen lässt sich die Auswahl danach ohne neue Fahrten nachrechnen: gleiche Entscheidung, und ist die Wahrscheinlichkeit bei falschen kleiner?
+
+**Reihenfolge:** Review, dann Prüfgruppe y und Umbau, A, B mit Generalprobe, Bericht, dann Frage an Thomas nach der Live-Serie.
