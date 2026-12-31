@@ -3033,3 +3033,24 @@ Zwei Regeln wären wieder gerissen, deshalb gibt es keinen Lauf auf neuen Szenen
 **Warum (Karte gegen Wahrheit zu Beginn des Absetzens, 472 Fälle):** Die Karte liegt im Median 3,4 cm neben der wirklichen Position. Mit Sicherheitsabstand bleibt vor dem Tor zu selten Platz: In 237 von 477 Fällen kam kein Schritt dazu, 40 davon mit der Dose noch im Maul. Umgekehrt stehen manche Dosen dahinter gar nicht auf der Karte. Beim Weiterfahren bis 17 cm würden 18 Dosen neu berührt, 6 davon sind dem Roboter unbekannt. **Kein Anstieg bei Regel 5 ist deshalb mit keiner Fassung zu erreichen, die weiter zurückfährt und wirklich hilft.** Es bleibt eine Abwägung.
 
 **Vorschlag Fassung 3:** Weiterfahren, wenn auf der Karte ohne Zuschlag frei ist (rechnerisch 82 von 91 Dosen frei), Abbruchfehler aus Fassung 1 behoben. Dafür müsste Regel 5 **vor** einem neuen Lauf bewusst anders lauten, zum Beispiel: höchstens so viele andere Dosen zusätzlich angestoßen, wie abgelieferte Dosen am Tor dazukommen. Thomas hat am 30.12. für das Umfahren entschieden: „lieber abliefern und die andere Dose wegschieben.“ Ob das auch hier gilt, ist nicht entschieden. Ohne Einigung bleibt es bei 3 Schritten.
+
+### 13.53 Sitzung live: Plan und Vorhersage vor den Läufen; Absetzen Fassung 3 (2026-12-31) [E: Thomas, antigravity] [O: Ergebnis]
+
+**Thomas:** Ja zur Abwägung beim Absetzen (Fassung 3, neue Regel 5 aus §13.52). Ja zu mehreren Aufträgen hintereinander. Dazwischen muss der Roboter nicht zur Mitte fahren. Das tut er in einer Sitzung auch nicht: Je Auftrag kommen nur `GRAB`, `TRANSPORT`, `RELEASE`, danach steht er am Tor und fährt von dort weiter.
+
+**Live, 3 Sitzungen** mit HexaPush `main` `7064eac`, `robot_v5` unverändert (3 Schritte beim Absetzen), Gyro, `--raw-dir`, `qwen3:4b-instruct`. Dosen frei verteilt, während einer Sitzung nicht umgestellt. Die Deckenkamera misst nur. Thomas darf die Aufträge in eigenen Worten geben.
+
+| Sitzung | Aufträge |
+|---|---|
+| 1 | „Find the red can.“ → „Bring it to goal A.“ |
+| 2 | „What do you see?“ → „Bring blue to goal B.“ → „Now bring green to goal A.“ |
+| 3 | „Bring yellow to goal A, but do not touch red.“ → frei nach Thomas' Wahl |
+
+| Vorhersage, 7 Aufträge | |
+|---|---|
+| Auftrag verstanden | 6 (5 bis 7) |
+| Bringaufträge am Tor ohne Hilfe, 10,5 cm (von 4 bis 5) | 3 (2 bis 4) |
+| abgelieferte Dose beim nächsten Auftrag wieder über 14 cm weg | 0 (0 bis 1) |
+| falsche Aussage des Programms | 1 (0 bis 2), am ehesten „gebracht“ bei zu weit seitlich stehender Dose |
+
+`SEARCH`, Fragen und Folgeaufträge sind live noch nie gefahren. 3 Sitzungen zeigen, ob es trägt, keine Quote.
