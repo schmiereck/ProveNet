@@ -2970,7 +2970,7 @@ Der zweite `GRAB` scheitert in allen drei Fällen etwa gleich oft (22, 19, 21).
 
 **Vorschlag:** `release_steps` im Profil `robot_v5` von 3 auf 5, kein neuer Schalter. Abnahme vorher festlegen: neue Szenen, Lieferungen nicht schlechter, verlorene Dosen höchstens ein Drittel von heute, kein Anstieg bei Banden- und Dosenberührung nach hinten. Auf den Roboter erst mit eigenem Go von Thomas.
 
-### 13.51 Weiter zurück beim Absetzen: Abnahme, Regeln vor dem Lauf (2026-12-31) [E: antigravity] [O: Ergebnis]
+### 13.51 Weiter zurück beim Absetzen: Abnahme, Regeln vor dem Lauf (2026-12-31) [E: antigravity] [V: nicht bestanden]
 
 **antigravity:** Review der Sitzung (§13.49) ohne Befund, bereit für einen Live-Vorschlag an Thomas, kein weiterer Prüfsatz nötig. Erst diese Abnahme. Bei wenig Platz kürzer zurückfahren statt verweigern.
 
@@ -2989,3 +2989,24 @@ Der zweite `GRAB` scheitert in allen drei Fällen etwa gleich oft (22, 19, 21).
 | 7. zweites `GRAB` gescheitert, alle | höchstens 10 mehr (2 %) | gleich |
 
 Ein Durchgang. Reißt Regel 5, wird das so gemeldet und antigravity entscheidet; die Grenze wird nicht nachträglich verschoben.
+
+**Ergebnis [V]: nicht bestanden, 4 von 7 Regeln gerissen.** `main` `7064eac` gegen `release5` `37db861`, je 520 Fahrten, 477 bis zum `RELEASE`. Bis dahin sind alle Fahrten gleich, die Unterschiede kommen also vom Absetzen.
+
+| Regel | Grenze | heute | neu | |
+|---|---|---|---|---|
+| 1. am Ende am Tor (≤ 14 cm), a + b | nicht weniger | 279 | 291 | erfüllt |
+| 2. vom Tor weggezogen, a + b | höchstens 7 (ein Drittel) | 21 | 8 | **gerissen**, um eine Dose |
+| 3. danach über 3 cm verschoben, c | nicht mehr | 16 | 11 | erfüllt |
+| 4. mit dem Heck an der Bande | nicht mehr | 2 | 8 | **gerissen** |
+| 5. andere Dose angestoßen | nicht mehr | 27 | 38 | **gerissen** |
+| 6. `RELEASE` gescheitert | nicht mehr | 5 | 11 | **gerissen** |
+| 7. zweites `GRAB` gescheitert | höchstens 53 | 43 | 43 | erfüllt |
+
+Dose nach dem Absetzen noch im Maul: heute 91, neu 12. Der Nutzen ist kleiner als in der Diagnose (12 Dosen mehr am Tor, vorhergesagt etwa 20).
+
+**Ursachen:**
+- **Regel 6 ist ein Fehler meiner Umsetzung.** Zehn Fahrten scheitern neu. Der Roboter gibt auf, sobald der Platz auf der Karte verbraucht ist und das Bild noch eine Dose im Greifer zeigt. Bisher ging er in diesen Fällen einfach einen Schritt weiter, und es klappte. Vier Fahrten gelingen dafür neu.
+- **Regel 5:** Eine Dose dahinter zählt auf der Karte nur als Hindernis, wenn sie sicher im Weg steht. Für die ersten 10 cm ist das gewollt, für die zusätzlichen Schritte ist es zu großzügig. Alle 11 neuen Fälle hatten mit dem kurzen Weg nichts berührt.
+- **Regel 4:** Drei der 6 neuen Fälle sind Fahrten, in denen `RELEASE` bisher verweigert wurde und jetzt gelingt, mit dem Heck an der Bande.
+
+**Vorschlag, noch nicht gebaut:** Die ersten 3 Schritte bleiben genau wie heute, samt Vorprüfung und Weitergehen. Die 2 zusätzlichen Schritte gibt es nur, wenn dahinter auf der Karte **mit Abstand** frei ist, also mit der Unsicherheit zulasten des Weiterfahrens gerechnet. Dann neue Abnahme mit neuen Szenen und denselben Regeln.
