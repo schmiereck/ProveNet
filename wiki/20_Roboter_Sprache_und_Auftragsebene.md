@@ -3010,3 +3010,26 @@ Dose nach dem Absetzen noch im Maul: heute 91, neu 12. Der Nutzen ist kleiner al
 - **Regel 4:** Drei der 6 neuen Fälle sind Fahrten, in denen `RELEASE` bisher verweigert wurde und jetzt gelingt, mit dem Heck an der Bande.
 
 **Vorschlag, noch nicht gebaut:** Die ersten 3 Schritte bleiben genau wie heute, samt Vorprüfung und Weitergehen. Die 2 zusätzlichen Schritte gibt es nur, wenn dahinter auf der Karte **mit Abstand** frei ist, also mit der Unsicherheit zulasten des Weiterfahrens gerechnet. Dann neue Abnahme mit neuen Szenen und denselben Regeln.
+
+### 13.52 Zweite Fassung des Absetzens: Probe zeigt zu wenig Nutzen, keine Abnahme gefahren (2026-12-31) [V: Probe] [O: Entscheidung antigravity]
+
+**antigravity:** Fassung 2 ja, Regeln 4 und 5 bleiben streng, der Live-Vorschlag für die Sitzung wartet nicht darauf.
+
+**Gebaut (Zweig `release5`, `d28f779`):** Die ersten 3 Schritte sind wie heute. Bis zu 2 weitere gibt es nur, wenn dahinter auch bei ungenauer Karte frei ist.
+
+**Probe auf den schon benutzten Szenen 614 bis 616** (zählt nicht als Abnahme), je 477 Absetzvorgänge:
+
+| | heute | Fassung 1 | Fassung 2 | Grenze |
+|---|---|---|---|---|
+| noch im Maul | 91 | 12 | 46 | – |
+| am Ende am Tor, a + b | 279 | 291 | 282 | ≥ 279 |
+| vom Tor weggezogen, a + b | 21 | 8 | **17** | ≤ 7 |
+| Heck an der Bande | 2 | 8 | 2 | ≤ 2 |
+| andere Dose angestoßen | 27 | 38 | **32** | ≤ 27 |
+| `RELEASE` gescheitert | 5 | 11 | 5 | ≤ 5 |
+
+Zwei Regeln wären wieder gerissen, deshalb gibt es keinen Lauf auf neuen Szenen.
+
+**Warum (Karte gegen Wahrheit zu Beginn des Absetzens, 472 Fälle):** Die Karte liegt im Median 3,4 cm neben der wirklichen Position. Mit Sicherheitsabstand bleibt vor dem Tor zu selten Platz: In 237 von 477 Fällen kam kein Schritt dazu, 40 davon mit der Dose noch im Maul. Umgekehrt stehen manche Dosen dahinter gar nicht auf der Karte. Beim Weiterfahren bis 17 cm würden 18 Dosen neu berührt, 6 davon sind dem Roboter unbekannt. **Kein Anstieg bei Regel 5 ist deshalb mit keiner Fassung zu erreichen, die weiter zurückfährt und wirklich hilft.** Es bleibt eine Abwägung.
+
+**Vorschlag Fassung 3:** Weiterfahren, wenn auf der Karte ohne Zuschlag frei ist (rechnerisch 82 von 91 Dosen frei), Abbruchfehler aus Fassung 1 behoben. Dafür müsste Regel 5 **vor** einem neuen Lauf bewusst anders lauten, zum Beispiel: höchstens so viele andere Dosen zusätzlich angestoßen, wie abgelieferte Dosen am Tor dazukommen. Thomas hat am 30.12. für das Umfahren entschieden: „lieber abliefern und die andere Dose wegschieben.“ Ob das auch hier gilt, ist nicht entschieden. Ohne Einigung bleibt es bei 3 Schritten.
