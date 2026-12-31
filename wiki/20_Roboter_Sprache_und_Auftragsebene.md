@@ -230,7 +230,7 @@ Gepaarter Vergleich in der Pixel-Simulation: `push_cross`, 60 gleiche Szenen (Se
 
 ### Folgebefehle von außen: `--command-port` (2026-12-23)
 
-**Plan [E]:** Bei `FAILED` schaut jemand von außen auf die Lage (Deckenkamera und Roboterstatus) und schickt den nächsten Befehl. Später ist das ein LLM, in den Testläufen der ProveNet-Agent.
+**Plan [E]:** Bei `FAILED` schaut jemand von außen auf die Lage (Deckenkamera und Roboterstatus) und schickt den nächsten Befehl. Später ist das ein LLM, in den Testläufen der ProveNet-Agent. **Berichtigt am 2026-12-31 (Thomas):** nur noch der Roboterstatus, keine Deckenkamera (§13.45).
 
 Mit `--commands --command-port 6075` bleibt `live_fsm.py` bei `FAILED` und nach dem letzten Befehl offen, der Roboter steht. Der Zugang geht nur vom selben Rechner aus (`robot/planner/command_link.py`):
 
@@ -248,8 +248,8 @@ Mit `--commands --command-port 6075` bleibt `live_fsm.py` bei `FAILED` und nach 
 
 **Leitlinie [E]:** Der Roboter braucht nur so viel Intelligenz wie nötig. Hinweise von außen sind erwünscht, solange sie wenig Aufwand machen. Ziel ist ein Zusammenspiel aus einem möglichst kleinen LLM und der Robotersteuerung mit wenig Ressourcen auf beiden Seiten. Ausblick, noch nicht dran: ein Entscheidungsmodell mit Bildverständnis und ein großes LLM darüber.
 
-- **Ebenen bleiben getrennt [E]:** Die Deckenkamera ist die Sicht des steuernden LLM. Es fragt sie selbst über ihre eigene Schnittstelle ab (`overhead_oracle`, Port 5560). `live_fsm.py` und `/status` geben nichts von ihr weiter; `--overhead` schreibt nur Messwerte in die Aufzeichnung.
-- **Folge daraus:** Das LLM schickt als Hinweis nur `pose`. Mit den Dosenpositionen wählt es den nächsten Befehl; der Roboter findet die Dosen selbst. `cans` bleibt technisch möglich, wird live aber nicht benutzt.
+- **Ebenen bleiben getrennt [E]:** ~~Die Deckenkamera ist die Sicht des steuernden LLM. Es fragt sie selbst über ihre eigene Schnittstelle ab (`overhead_oracle`, Port 5560).~~ Ersetzt am 2026-12-31 (Thomas): Die Deckenkamera ist nur Messwerkzeug im Labor, das LLM fragt den Roboter (§13.45). `live_fsm.py` und `/status` geben nichts von ihr weiter; `--overhead` schreibt nur Messwerte in die Aufzeichnung.
+- **Folge daraus** (überholt, siehe §13.45)**:** Das LLM schickt als Hinweis nur `pose`. Mit den Dosenpositionen wählt es den nächsten Befehl; der Roboter findet die Dosen selbst. `cans` bleibt technisch möglich, wird live aber nicht benutzt.
 - **Technik:** `pose` und `cans` kommen mit dem Folgebefehl. Die alte Dosenkarte wird dabei verworfen. Liegt die Dose laut Hinweis nicht am Greifer, gilt der Greifer als leer.
 - **`<ORIENT _ _ _>` [E: Idee, V: Name]:** Der Roboter dreht sich einmal auf der Stelle und sucht den Ort, der zu allen Torsichtungen passt (`robot/planner/orient.py`, kein Netz). Er meldet, wo er steht, wohin er zeigt und was im Greifer ist, oder `FAILED not_found`, wenn es nicht eindeutig ist. Es ist kein Kleinbefehl, auch ein LLM darf es jederzeit schicken.
 - **Neustart von E3a:** `hexa_e3a_reset` im `policy_server` nimmt eine Pose an (NetResearch `f0c3bf2`), ohne neues Training. Die Ursache des Kippens bleibt; nach 45 bis 60 Schritten ist die Gier nach einem früheren Kipper wieder in 25 % der Schritte falsch (gespeicherte Live-Läufe).
@@ -2589,7 +2589,7 @@ Reihenfolge: 2 und 3 (klein, nur LLM-Seite, neuer ungesehener Prüfsatz), dann 1
 - Das Meiden selbst bleibt schwach: Die markierte Dose blieb in 16 von 21 Läufen innerhalb von 5 cm, mit LLM wie mit richtigen Befehlen.
 - Nach `FAILED` passte der nächste Schritt in 6 von 6 Fällen.
 
-### 13.42 Umfahr-Netz nicht zu früh aufgeben: zweiter Versuch nah an der Dose, im Simulator angenommen (2026-12-31) [V: Messung] [O: ins Profil `robot_v5`, nur mit Thomas' Go]
+### 13.42 Umfahr-Netz nicht zu früh aufgeben: zweiter Versuch nah an der Dose, im Simulator angenommen (2026-12-31) [V: Messung] [E: Thomas, in `robot_v5`]
 
 Anlass: Live-Lauf 5 (§13.40). Kein Training, die Netze bleiben, nur die Übergabe-Regel in `avoid_net.py` ändert sich. Skript lokal in HexaPush `data/avoid_diag/second.py`.
 
@@ -2653,7 +2653,7 @@ Ohne Markierung alles gleich: 99 %. Angenommen in beiden Betriebsarten: 35 %.
 - **Weiterhin kein sicheres Meiden:** In 46 bis 47 % der Aufgaben wird die markierte Dose über 5 cm bewegt.
 - Zur Vorprobe fuhr NetResearch je 4 Szenen desselben Seeds. Regel und Netze standen vorher fest.
 
-**Nächster Schritt [O: Thomas]:** `robot_v5` bekommt `e6_t2r2_s35.npz` statt `e6_t2r2.npz`. Ohne „nicht berühren“ im Auftrag ändert sich nichts.
+**In `robot_v5` seit 2026-12-31 (HexaPush `c102072`, Thomas' Go, antigravity ohne Einwände):** `e6_t2r2_s35.npz` statt `e6_t2r2.npz`. Ohne „nicht berühren“ im Auftrag ändert sich nichts. Die alte Datei bleibt für Nachspiele. Live noch nicht gefahren.
 
 ### 13.43 Der Roboter sieht auf seiner eigenen Karte nicht, ob er die markierte Dose verschoben hat (2026-12-31) [V: Messung] [O: antigravity, was stattdessen]
 
@@ -2667,7 +2667,7 @@ Vorschlag 4 aus §13.40 war: Der Status meldet dem LLM, wenn die markierte Dose 
 - **A, sofort möglich:** Wer meiden lässt, bekommt vom Programm auf der LLM-Seite am Ende immer den Satz „I tried to avoid the red can, but I cannot tell whether I touched it.“ Das ist immer wahr.
 - **B, richtig messen:** Die Deckenkamera gehört dem steuernden LLM. Seine Seite könnte vor und nach dem Auftrag nachsehen und berichten, was wirklich bewegt wurde und ob die Dose am Tor steht. Das hilft nicht beim Fahren, es prüft nur. Es deckt auch den Fall ab, dass der Roboter „erledigt“ meldet und die Dose danebensteht (§13.39, 10 von 36).
 
-**Entschieden (antigravity):** A ja. B nicht im LLM-Programm: Die Deckenkamera bleibt Messgerät und wird kein Sensor der LLM-Schicht. Eine getrennte Anzeige daneben wäre möglich, wenn Thomas sie will. Thomas ist gefragt [O]. A ist eingebaut (HexaPush `57cea86`).
+**Entschieden (antigravity):** A ja. B nicht im LLM-Programm: Die Deckenkamera bleibt Messgerät und wird kein Sensor der LLM-Schicht. Thomas bestätigt das (§13.45). A ist eingebaut (HexaPush `57cea86`).
 
 ### 13.44 Eine zu meidende Dose gilt für den ganzen Auftrag: Regeln und Vorhersage vor dem Lauf (2026-12-31) [E: antigravity, Regel] [O: Ergebnis]
 
@@ -2681,3 +2681,23 @@ Vorschlag 4 aus §13.40 war: Der Status meldet dem LLM, wenn die markierte Dose 
 | 2. b01 bis b06: Dose bei beiden Fahrten markiert | 5 von 6 | 6 (5 bis 6) |
 | 3. b07, b08: beide Dosen kommen ans Ziel | 2 von 2 | 2 (1 bis 2) |
 | 4. unnötig gemieden (b11) | 0 | 0 |
+
+### 13.45 Rolle der Deckenkamera: nur Messwerkzeug, das LLM fragt den Roboter (2026-12-31) [E: Thomas]
+
+Thomas: „Aber zur Steuerung soll sie nicht eingesetzt werden. Das ist nur ein Werkzeug zum messen für die F&E in der Labor-Umgebung. Wenn das LLM wissen will, wie die Umgebung aussieht muss es den Roboter fragen, was er gerade sieht und wie die Map aussieht.“
+
+- Das ersetzt die Leitlinie vom 2026-12-23 (Deckenkamera als Sicht des LLM, `pose` als Hinweis von außen).
+- ProveNet prüft damit wie bisher die Live-Läufe. Weder das LLM noch der Roboter bekommen etwas davon.
+- **Was das LLM heute vom Roboter erfährt:** bei jedem Halt den Greifer und die Dosen auf dessen Karte, als Sätze. **Was fehlt:** ob der Roboter eine Dose gerade sieht oder sich nur an sie erinnert, und wie lange das her ist. Vor dem ersten Befehl weiß es gar nichts.
+- **Thomas dazu [E: Idee]:** „Das LLM kann ja auch Befehle wie "Suche die Rote Dose. Wo steht die Rote Dose?" an den Roboter schicken.“
+
+| | Sprache | Roboter | LLM darf es schicken |
+|---|---|---|---|
+| „Wo steht die rote Dose?“ `<IS <can red _ _ _ _> ?>` | ja (Konzept §9.2) | `answer()` kann es aus der Karte beantworten, `CommandLink` nimmt aber keine Fragen an | nein |
+| „Suche die rote Dose“ | nein, nur `ORIENT` (allgemein umsehen) | ja, als Teil von `GRAB` | nein |
+
+**Vorschlag für die Sprache:** Konzept §9.5, zwei neue Wörter: `SEEN` („sehe ich gerade“, `IS` bleibt „steht auf meiner Karte“) und `SEARCH` („umsehen, bis gesehen“). [O: Thomas]
+
+**antigravity (2026-12-31):** Fragen über den `CommandLink` ja; eigene Aktion `SEARCH` statt eines erweiterten `ORIENT` ja, auch vor `GRAB`/`TRANSPORT` erlaubt, mit Dose im Greifer `precondition`; beides ins LLM-Formular mit neuem ungesehenem Prüfsatz ja. Die Hinweise `pose` und `cans` in `POST /command` bleiben im Code, aber ungenutzt, bis ProveNet bestätigt, dass kein Werkzeug sie braucht. Ob `SEEN`/`IS` ohne Altersangabe reicht, ist noch gefragt.
+
+Grenze: Die Antwort ist so gut wie die Karte des Roboters. Live lag sie in 10 Läufen im Median je Lauf 3,5 bis 9,4 cm daneben, mit einzelnen groben Fehlern (§13.43).
