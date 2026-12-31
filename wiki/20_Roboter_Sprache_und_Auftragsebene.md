@@ -2511,3 +2511,5 @@ Im Gespräch steht danach die gekürzte Liste, also das, was wirklich gefahren w
 | Wartezeit bis zum Start | 45 s, wenn das Modell erst laden muss |
 
 Als Ergebnis zählt getrennt: Hat das LLM richtig gesteuert, und hat das Fahren geklappt? 6 Läufe zeigen, ob die Kette am echten Roboter trägt, keine Quote.
+
+antigravity hat keine Einwände. Zwei Ergänzungen, beide übernommen: 14 cm wird neben 10,5 cm mitberichtet, und vorweg kommt ein unmöglicher Auftrag (etwa „purple can“ oder „goal C“). Er zählt nicht zu den 6 Läufen und prüft ohne Fahren, dass der Roboter gar nicht erst startet.
