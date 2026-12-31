@@ -2484,7 +2484,7 @@ Im Gespräch steht danach die gekürzte Liste, also das, was wirklich gefahren w
 - Gruppe z: 5 mit einer Dose, 5 mit einer Dose, die stehen bleiben soll, 3 mit zwei Dosen, 3 unmögliche. z16 („next to the coffee mug“) liegt absichtlich außerhalb der Tor-Prüfung, sie erkennt nur `goal` mit einem Buchstaben. Aufstellungen 64, je 3.
 - Regel 3 zählt keine gescheiterten `GO` mehr. Regel 5: Schritte aller 39 möglichen Paare, LLM geteilt durch richtige Befehle, höchstens 1,2.
 
-### 13.39 Schritt 5, Gruppe z: alle fünf Regeln erfüllt (2026-12-31) [E: antigravity, A und B bestanden] [O: Live-Serie, nur auf Thomas' Go an ProveNet]
+### 13.39 Schritt 5, Gruppe z: alle fünf Regeln erfüllt (2026-12-31) [E: antigravity, A und B bestanden] [E: Live-Serie gefahren, §13.40]
 
 | Regel | Grenze | Ergebnis z | Vorhersage | vorher (y, ohne Aufräumen) |
 |---|---|---|---|---|
@@ -2513,3 +2513,43 @@ Im Gespräch steht danach die gekürzte Liste, also das, was wirklich gefahren w
 Als Ergebnis zählt getrennt: Hat das LLM richtig gesteuert, und hat das Fahren geklappt? 6 Läufe zeigen, ob die Kette am echten Roboter trägt, keine Quote.
 
 antigravity hat keine Einwände. Zwei Ergänzungen, beide übernommen: 14 cm wird neben 10,5 cm mitberichtet, und vorweg kommt ein unmöglicher Auftrag (etwa „purple can“ oder „goal C“). Er zählt nicht zu den 6 Läufen und prüft ohne Fahren, dass der Roboter gar nicht erst startet.
+
+### 13.40 Schritt 5 live: 6 von 6 Dosen am Tor, vom kleinen LLM gesteuert (2026-12-31) [V: Messung] [O: Änderungen am Meiden, wartet auf antigravity]
+
+Gefahren von ProveNet auf Thomas' Go, `robot_v5` mit Gyro, `qwen3:4b-instruct`, HexaPush `07ebda2`. Die Deckenkamera hat nur gemessen. Aufträge in Thomas' eigenen Worten. Endlagen und Bewegungen aus den Aufzeichnungen nachgerechnet. Neben der Tormitte: ProveNets Messung nach dem Lauf.
+
+| Lauf | Auftrag | verstanden | neben der Tormitte | markierte Dose bewegt | Schlusssatz wahr |
+|---|---|---|---|---|---|
+| 0 | Bring the purple can to goal A. | ja, nicht losgefahren | | | ja |
+| 1 | Bring the green can to goal A. | ja | 7,2 cm | | ja |
+| 2 | Bring the red can to goal B, don't touch yellow. | ja | 5,1 cm | 0,4 cm | ja |
+| 3 | Bring the blue can to goal A. | ja | 9,0 cm | | ja |
+| 4 | Bring green to goal A and avoid blue, red and yellow. | teilweise, nur Blau markiert | 8,8 cm | 3,6 cm | nein, Blau berührt |
+| 5 | Bring blue to goal B and avoid red. | ja | 3,5 cm | **24,1 cm** | **nein**, „red has been avoided“ |
+| 6 | Bring Red to goal B and avoid Yellow. | ja | 10,5 cm, genau an der Grenze | 1,1 cm | ja |
+
+| Vorhersage (§13.39) | | Ergebnis |
+|---|---|---|
+| Auftrag verstanden | 6 (5 bis 6) | 5, dazu 1 teilweise |
+| falscher Erfolg, weil falsch verstanden | 0 (0 bis 1) | 0; Lauf 4 ist abgeliefert, aber nur eine von drei Dosen war markiert |
+| am Tor ohne Hilfe, 10,5 cm | 4 (2 bis 5) | **6**, mit 14 cm ebenso 6 |
+| Wartezeit bis zum Start | 45 s | 50 bis 74 s, mit einer Korrektur 98 s |
+
+- **Die Kette trägt am echten Roboter.** 6 Läufe sind keine Quote; im Simulator kamen mit richtigen Befehlen 74 % (z) und 54 % (y) an.
+- **Abweichung vom Plan:** kein Lauf mit zwei Dosen, dafür vier statt zwei mit „nicht berühren“. Kein `FAILED`, das Weitermachen nach einem Fehler ist live also nicht geprüft.
+- In Lauf 6 stand Blau noch vor Tor B und wurde rund 6 cm verschoben. Es war nicht markiert.
+
+**Warum Rot in Lauf 5 mitgeschoben wurde.** Rot stand auf dem Weg, die Karte stimmte, die Markierung war gesetzt. Das Umfahr-Netz `t2_r2` fuhr auch, aber zur falschen Zeit:
+- Es übernahm sofort nach dem Greifen (Schritt 17). Der Roboter schaute da von Tor B weg und musste mit der Dose erst wenden.
+- Beim Wenden kommt er dem Tor nicht näher. Nach 10 Schritten galt das als „kein Fortschritt“, und `ppo_e6_s0` bekam den Befehl endgültig (Schritt 27). Rot war da noch 70 cm entfernt.
+- `ppo_e6_s0` kennt keine Markierung, fuhr ab Schritt 45 geradeaus und traf Rot in Schritt 56. Die zweite Grenze (40 Schritte) wäre etwa an derselben Stelle abgelaufen.
+
+Das ist wahrscheinlich kein Einzelfall: In der Abnahme (§13.28) wurde in 347 von 400 Aufgaben mit Gyro übergeben, davon 183 mit höchstens 11 Schritten des Umfahr-Netzes. Nach einer Übergabe wurde die markierte Dose in 187 von 347 Aufgaben über 5 cm bewegt. Wie weit sie bei der Übergabe entfernt war, steht nicht in diesen Zeilen. Die Grenze einfach hochzusetzen hilft nicht: NetResearch hat 20 und 40 Schritte gemessen, dann wird öfter umfahren, aber seltener abgeliefert.
+
+**Vorschläge [O: antigravity]:**
+1. **Übergabe nicht endgültig, solange die markierte Dose weit weg ist.** Kommt der Roboter ihr später nahe, bekommt das Umfahr-Netz einmal neue Schritte. Ob das hilft, ist offen. Erst im Simulator gegen heute messen, Regeln wie §13.27 (abliefern höchstens 5 Punkte seltener, öfter gelöst). Kein Training.
+2. **Fehlende Markierung selbst eintragen.** In den Läufen 4 und 5 stand die Dose im Formular (`not_touch`), fehlte aber in den Befehlen. Die Prüfung wies das zurück, das kostete je 28 bis 29 s. Das Programm auf der LLM-Seite kann sie eintragen, ohne neue Zeile in der Anleitung; ein Beispiel dafür steht dort schon.
+3. **Mehrere Dosen meiden.** Formular und Sprache haben Platz für eine, `Order.avoid` und das Netz können mehrere. Bis das erweitert ist, soll die LLM-Seite offen sagen, dass nur eine geht, statt still eine zu wählen.
+4. **Ehrlicher Schlusssatz.** Der Roboter meldet dem LLM nicht, ob die markierte Dose auf seiner Karte verrutscht ist. Ein kurzer Satz im Status würde reichen.
+
+Reihenfolge: 2 und 3 (klein, nur LLM-Seite, neuer ungesehener Prüfsatz), dann 1, dann 4. Rohdaten lokal in HexaPush `data/llm_step5/live/`.
