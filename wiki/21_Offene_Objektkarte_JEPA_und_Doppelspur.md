@@ -124,8 +124,8 @@ Die Doppelspur-Lösung dafür ist der **Wach-/Schlaf-Zyklus**:
 Diese Forschungsrichtung startet **nicht** vor Abschluss der laufenden Etappen, ist aber ab jetzt beim Entwurf neuer Schnittstellen (insbesondere `map_view.py`, `WorldState` und zukünftigem `obs_v3`) mitgedacht:
 
 1. **Jetzt (laufend):** Paket 2 abschließen (Schritt C „Blick nach unten“ im Simulator, `vo`-Live-Check nach Servo-Tausch) + **Schritt 5** (echtes LLM über `/command` + `/status` ohne Decken-Hilfe, optional Choice-/Logit-API).
-2. **Etappe 6a (Forschungs-Vorstudie bei `NetResearch`, offline, Null Risiko):**  
-   Aktions-JEPA auf den **bereits vorhandenen `--raw-dir`-Live-Läufen** (`vd14–vd19`) als reine Offline-Machbarkeitsstudie: Verbessert ein Aktions-JEPA-Ziel (oder kleiner Adapter) die Robustheit bei neuem Licht / Parallaxe, ohne die bestehenden Köpfe zu stören?
+2. **Etappe 6.3b (Forschungs-Vorstudie bei `NetResearch`, offline, Null Risiko):**  
+   Aktions-JEPA auf den **bereits vorhandenen `--raw-dir`-Live-Läufen** (`91` Läufe / `19.666` Paare, streng nach `Lernen`/`Auswahl`/`Prüfen` getrennt) als reine Offline-Machbarkeitsstudie — detaillierter, falsifizierbarer Vorstudien-Plan inkl. Daten-Bestandsaufnahme in [wiki/21a](21a_Vorstudie_Aktions_JEPA_63b.md).
 3. **Etappe 6b (Spur B im Shadow-Mode):**  
    16-Objekt-Slot-Detektor (`frame_objects_v1`) mit zufälligen Fremdkörpern im Simulator trainieren, als **Spur B** parallel zur 4-Dosen-Karte mitlaufen lassen und in `map_view.py` sichtbar machen.
 4. **Etappe 6c (Unbekannte Hindernisse umfahren):**  
