@@ -3405,7 +3405,7 @@ Halten beide, taugt der vorhandene Kanal für beliebige Hindernisse. Sonst gehö
 - **Vorhersage:** `way` getroffen (24 und 38 %), `some` verfehlt: heute 62 statt 25 %, mit Brücke 59 statt 42 %. Die 16 Probe-Aufstellungen waren dort ungewöhnlich schwer. Am Tor getroffen.
 - **Grenze:** Ort, Größe und Aussehen der Dinge kommen aus dem Simulator mit angenommenem Fehler. Mit einem echten Detektor wird es eher schlechter.
 
-### 14.7 Vorbereitung für 6.2: Trainingswelt und Lehrer (2027-01-01) [E: agy, ein Netz, Plätze und Aufgaben] [V: Lehrer in Runde 1 nicht geeignet] [O: Runde 2 läuft, kein Training]
+### 14.7 Vorbereitung für 6.2: Trainingswelt und Lehrer (2027-01-01) [E: agy, ein Netz, Plätze und Aufgaben] [V: Lehrer in beiden Runden nicht brauchbar] [O: Weg für 6.2, kein Training]
 
 **Entschieden (agy, nach §14.6):**
 - **Ein** `obs_v2`-Netz soll am Ende beide heutigen ersetzen. Bis es die Abnahme besteht, bleibt `robot_v5` unverändert.
@@ -3457,3 +3457,20 @@ Halten beide, taugt der vorhandene Kanal für beliebige Hindernisse. Sonst gehö
 Dieselbe Auswahlregel: höchstens 5 Punkte seltener am Ziel als das Netz allein, darunter der mit den meisten Fahrten, in denen beides gelingt. **Vorhersage:** Netz allein 85 % am Ziel und 8 % beides; `short` 80 und 20 %, `close` 72 und 24 %, `goal` 72 und 25 %. Gewählt wird `short` zu 55 %, keiner zu 35 %.
 
 **Offen, falls `short` gewinnt:** Die Rückgabe nach 40 Schritten hängt an der Vorgeschichte, die das Netz in seinen 46 Werten nicht sieht. Ob ein einzelnes Netz das trotzdem lernen kann, muss NetResearch beurteilen.
+
+**Ergebnis Runde 2 (HexaPush `3ce4797`, 600 Fahrten): Nach der Regel gewinnt `short`, als Lehrer nützt es aber nichts.** Es schont nicht messbar mehr als das Netz allein.
+
+| 150 Szenen (ohne `hidden`) | am Ziel | nichts über 5 cm verschoben | beides |
+|---|---|---|---|
+| Netz allein | 88,0 % | 22,0 % | 18,0 % |
+| `short` | 90,7 % (+12 / −8) | 24,0 % (+17 / −14) | 19,3 % (+16 / −14) |
+| `close` | 72,7 % (+7 / −30) | 45,3 % (+45 / −10) | 30,7 % (+30 / −11) |
+| `goal` | 74,0 % (+10 / −31) | 41,3 % (+37 / −8) | 26,7 % (+24 / −11) |
+
+- **Die Auswahlregel hatte eine Lücke:** Sie verlangte nur, dass kaum weniger abgeliefert wird, nicht dass messbar mehr geschont wird. Sie nachträglich zu ändern ist nicht nötig, `short` wird einfach nicht verwendet.
+- Wer mit diesem Lehrer schont, verliert 14 bis 15 Punkte am Ziel, auch in kleinerer Rolle.
+- **Vorhersage:** `short` als Gewinner (55 %) traf zu, ebenso die Werte von `close` und `goal` am Ziel. Die Ablieferung von `short` (80 %) und „beides“ beim Netz allein (8 %) waren zu niedrig geschätzt.
+
+**Nachträglich nachgesehen, keine Messung nach Regel:** In Runde 2 gelingt beides dem Netz in 27 von 150 Szenen, dem Netz **oder** `close` in 57 (38 %); in Runde 1 dem Netz in 13, dem Netz oder Lehrer 0,2 in 51. Diese Zahlen sind nach oben verzerrt, weil ein zweiter Versuch auch durch Glück gelingt. Wie viel davon Können ist, zeigt erst die Wiederholung derselben Szenen mit anderem Rauschen.
+
+**Vorschlag an agy [O]:** Den Lehrer nicht Schritt für Schritt nachmachen, sondern nur aus ganzen Fahrten lernen, die **abgeliefert und geschont** haben, egal ob vom Netz oder von `close`; sonst hält der Anker das Netz bei seinem heutigen Verhalten. Dazu PPO auf den neuen Szenen. Alternative: ganz ohne Lehrer, nur PPO mit der vorhandenen Strafe. Die Erzeugung solcher Fahrten ist Trainingsdaten und braucht Thomas' Go.
