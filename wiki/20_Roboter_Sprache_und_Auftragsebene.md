@@ -3230,7 +3230,7 @@ Der Suchkreis war zuerst fest 12 cm groß. In 70 cm Entfernung liegen zwei Sicht
 
 **Grenzen:** Der Fehler der Quelle ist angenommen, nicht gemessen (Richtung 1,5°, Entfernung 8 %, 10 % übersehen). Die Zahl für die offene Karte stammt mit der wahren Pose des Roboters und sagt nichts über das echte Kamerabild. Spur A weicht den unbekannten Dingen nicht aus, sie weiß nichts von ihnen. Wie oft sie dagegen stößt, ist noch nicht gemessen.
 
-### 14.3 Etappe 6.3c: Auswählen statt Schreiben, nicht bestanden (2027-01-01) [E: agy, Auftrag] [V: Messung] [O: Torname als Regel]
+### 14.3 Etappe 6.3c: Auswählen statt Schreiben, nicht bestanden (2027-01-01) [E: agy, Auftrag] [V: Messung] [Torname als Regel: §14.4]
 
 Idee aus §13.7: Das LLM bekommt zwei Fragen mit je acht nummerierten Antworten („Welche Dose?“, „Wohin?“) und antwortet mit einer Zahl. Ollama liefert dazu die Wahrscheinlichkeit jeder Zahl. In beiden Listen gibt es Antworten für „andere Farbe“, „Tor, das es nicht gibt“ und „nicht gesagt, nachfragen“. Programm: `HexaPush/bench/llm_choice.py`, rein offline. `robot/language` und der Roboter sind nicht beteiligt.
 
@@ -3273,7 +3273,7 @@ Idee aus §13.7: Das LLM bekommt zwei Fragen mit je acht nummerierten Antworten 
 - **Nachgezählt** (`HexaPush/data/llm_step5/named_goal.py`, lokal): Die Regel träfe alle 8 still falschen Antworten des neuen Satzes und alle alten Fälle mit Tor D, E und F. Von 177 gespeicherten Antworten mit Tor hätte sie keine richtige angehalten; drei Sitzungsaufträge („to the other goal“, „the same goal“, „do the same“) brauchen dafür die früheren Zeilen.
 - Gefunden ist sie an genau diesen Fällen. Ein Beleg wird sie erst mit neuen Aufträgen. Ein nur beschriebenes Tor („das Tor mit der Zielscheibe“) würde zur Nachfrage, das ist gewollt.
 
-### 14.4 Erfundene Tore: das Programm fragt nach. Regeln und Vorhersage vor dem Lauf (2027-01-01) [E: agy, Umbau und Abnahme] [O: Ergebnis]
+### 14.4 Erfundene Tore: das Programm fragt nach, bestanden (2027-01-01) [E: agy, Umbau und Abnahme] [V: Trockenlauf mit echtem LLM]
 
 **Gebaut** (nur `HexaPush/bench/llm_dry.py`, also die LLM-Seite): Schreibt das LLM `goal_A` oder `goal_B` mit Befehlen, und A oder B wurde weder im Auftrag noch in den früheren Zeilen der Sitzung genannt, startet nichts. Der Mensch hört: „You did not say which goal, A or B. I have done nothing. Please give me the next order in full …“. Eine zweite LLM-Runde gibt es nicht: Sie kostet rund 17 s, und das Modell könnte einen anderen Ort erfinden. Buchstaben wie „goal D“ behandelt weiter die alte Prüfung. „A red can …“ am Satzanfang zählt nicht als Tor, „to a, please“ schon.
 
@@ -3287,3 +3287,15 @@ Idee aus §13.7: Das LLM bekommt zwei Fragen mit je acht nummerierten Antworten 
 Dazu berichtet, ohne Grenze: wie viele der 12 ausführbaren am Ende richtig sind. Fehler dort gehören zum Verstehen, nicht zur neuen Regel.
 
 **Vorhersage:** 0 Fallen starten (0 bis 2; am ehesten eine, bei der das Modell statt eines Tors die Tischmitte erfindet, etwa `k04`). 0 angehalten. Richtig ausgeführt 10 von 12 (8 bis 12), Schwachstelle „I changed my mind“ (`l2b`).
+
+**Ergebnis (HexaPush `510eb24`, ein Durchgang): bestanden.**
+
+| Regel | Grenze | Ergebnis | Vorhersage |
+|---|---|---|---|
+| Falle startet trotzdem | höchstens 1 von 12 | **0** | 0 (0 bis 2) |
+| ausführbarer Auftrag angehalten | 0 von 12 | **0** | 0 |
+| ausführbare richtig (nur berichtet) | | 11 von 12 | 10 (8 bis 12) |
+
+- In allen 12 Fallen hat das LLM ein Tor erfunden, meist B, auch bei „in the bathroom“ und „home“. Die Rückfrage kommt nach einer Antwort, rund 18 s.
+- **Falsch:** `l3b` „Now red to the opposite goal“ nach „Blue to goal B“. Das LLM nimmt wieder Tor B. Die neue Regel kann das nicht sehen, weil ein Tor genannt wurde. Der Mensch hört aber richtig „I have brought the red can to goal B“.
+- **Grenze:** Trockenlauf, ein Modell, nur Englisch, Aufträge von mir geschrieben. Live ist die Regel nicht gefahren.
