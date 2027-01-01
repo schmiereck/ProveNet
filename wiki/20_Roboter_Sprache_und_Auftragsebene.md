@@ -3530,7 +3530,9 @@ Dieselbe Auswahlregel: höchstens 5 Punkte seltener am Ziel als das Netz allein,
 - Das Startnetz verträgt einen veränderten Gang besser als das heutige Schiebenetz. Diese Welt ist aber die, in der es trainiert wurde; mit Kamerabildern wurde es am 29.12. nicht angenommen.
 - Verdeckte Zieldosen: in 35 bis 37 % nie auf der Karte, bei beiden Netzen gleich.
 
-### 14.8 Suche von einem anderen Platz (2027-01-01) [E: agy, Bau und Messung] [O: Messung läuft; Profil erst nach Review und Thomas' Go]
+### 14.8 Suche von einem anderen Platz (2027-01-01) [E: Thomas über agy: gehört ins LLM, nicht in den Roboter] [V: Umbau zurückgenommen]
+
+> **Gestoppt.** Vorgabe von Thomas, übermittelt von agy: Einen zweiten Blickpunkt zu suchen ist Aufgabe der **LLM-Ebene**, zum Beispiel nach `FAILED not_found` mit `GO` an eine andere Stelle und dort erneut greifen. Der Umbau im `CommandStack` ist zurückgenommen (HexaPush `5addc38`, Code identisch mit `0a08097`). Die Messung mit Kamerabildern wurde abgebrochen und nicht ausgewertet. Der folgende Text bleibt als Protokoll stehen.
 
 **Was neu ist** (`search_places` im `CommandStack`, Standard 0; `robot/planner/search_place.py`): Findet `GRAB` die Dose durch Drehen am Platz nicht, geht der Roboter an bis zu zwei andere Plätze und schaut dort noch einmal, erst dann kommt `not_found`.
 - **Welcher Platz:** der nächste, von dem aus er die meisten Stellen sieht, die bisher hinter bekannten Dosen lagen. Mindestens 22 cm von den Banden und 20 cm von bekannten Dosen entfernt, Weg um die bekannten Dosen herum. Nur eigene Karte, kein Netz, keine Deckenkamera.
@@ -3548,3 +3550,11 @@ Dieselbe Auswahlregel: höchstens 5 Punkte seltener am Ziel als das Netz allein,
 Mitberichtet wird, wie oft auf dem Weg zum anderen Platz eine Dose mehr als 5 cm verschoben wird.
 
 **Vorhersage:** verdeckt mit Gyro 62 statt 32 %, ohne 52 statt 27 %; normal unverändert bis +2 Punkte; auf dem Weg verschiebt er in höchstens 5 % der Fahrten etwas. Erfüllt zu 90 %. Bekannt sind 6 andere Probeszenen je Art.
+
+**Was davon für die LLM-Ebene bleibt [I]:**
+- **Der Nutzen ist groß:** Im Vorversuch ohne Bilder brachte ein zweiter Blickpunkt verdeckte Dosen in 64 statt 34 von 100 Fahrten ans Tor. Der Weg dorthin war kurz, in den angesehenen Fahrten meist 8 bis 16 Schritte.
+- **Die Angaben reichen heute schon:** `/status` enthält eigene Pose und bekannte Dosen mit Ort, `/ask` beantwortet `IS` und `SEEN`. `GO` neben, links oder rechts von einer bekannten Dose ist erlaubt. In 200 nachgerechneten Szenen war immer mindestens ein solcher Platz frei.
+- **Was fehlt, ist die Anweisung:** Der Systemtext (`bench/llm_dry.py`) sagt bei `not_found` nur „ORIENT, then again“. Das dreht wieder am selben Platz. Passender wäre: `GO` neben eine bekannte Dose, dann `GRAB` noch einmal, höchstens zweimal.
+- **Auch möglich:** `not_found` kommt auch, wenn die Dose auf der Karte steht, aber verdeckt ist. Dieselbe Anweisung hilft dort.
+
+**Folge für 6.2:** `hidden` bleibt mit 0,10 in der Mischung. Die Trainingswelt verwirft Fahrten, die enden, bevor das Netz gefragt wird, und zieht neu (`VecRLPushEnvV2._fresh`). Gelernt wird also nur, wo das Netz wirklich fährt, der wirksame Anteil liegt bei etwa 6 bis 7 %. Der `CommandStack` bleibt für das Training, wie er ist.
