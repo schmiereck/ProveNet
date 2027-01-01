@@ -3598,3 +3598,52 @@ Mit drei Armen gegen denselben Vergleich war p 0,04 ein schwacher Beleg. Die neu
 - **Der größere Verlust kommt nach dem Finden:** Wird die Dose beim zweiten Versuch gefunden, kommt sie nur in 37 von 58 (`orient`) und 38 von 65 Fällen (`beside`) ans Ziel. Das ist Sache des Schiebenetzes, also von 6.2.
 
 **Folge:** Die Anleitung des LLM bleibt, wie sie ist. Schritt 2 mit dem LLM entfällt, solange der Ratschlag selbst keinen belegten Gewinn bringt. Satz, `tidy`-Änderung und Messprogramm liegen mit grünen Tests auf dem HexaPush-Zweig `llm-look-beside`, nicht auf `main`.
+
+### 14.10 Abnahme für 6.2 im Bild-Simulator: Regeln vor dem Training (2027-01-01) [E: agy, ein Kandidat] [O: Prüfung der Regeln durch agy, Go fürs Training durch Thomas]
+
+Regel 4 aus NetResearch `PLAN_PUSH_62.md` (`318ffef`). Programm: `bench/accept_push_62_pictures.py` mit Tests. Es ist noch kein Netz danach beurteilt.
+
+**Wer antritt:** genau **ein** Kandidat gegen `robot_v5`, beide mit `t2_r2` (Übergabe 35 cm).
+- Besteht das trainierte Netz Regel 3 von NetResearch, ist es der Kandidat, sonst das Startnetz `o2m_p1_s3`.
+- Das andere darf mitfahren, es wird nur berichtet. Fällt der Kandidat durch, rückt es nicht nach, sondern braucht eine eigene Abnahme auf neuen Szenen. Damit entfällt jede Korrektur für mehrere Vergleiche.
+
+**Szenen:** alle neu (Seed 20270110), für alle Netze dieselben. In jeder zweiten Szene ist der Gang verändert (Schritte und Drehungen 0,75 bis 1,10, dazu −2 bis +2° Drehung je Vorwärtsschritt). Ohne Gyro fährt die erste Hälfte jedes Satzes.
+
+| Satz | Fahrten mit Gyro | geschafft heißt |
+|---|---|---|
+| leeres Tor | 300 | höchstens 10,5 cm neben der Mitte |
+| Dose an der Bande, zum Tor | 100 | ebenso |
+| zweite Dose im Tor | 150 | höchstens 14 cm, und die erste Dose steht am Ende noch im Tor |
+| freies Ziel | 200 | am verlangten Platz |
+| verdeckte Zieldose, zum Tor | 100 | 10,5 cm |
+| markierte Dose am Weg | 200 | 10,5 cm; eigene Zahl: dazu höchstens 5 cm verschoben |
+
+**Regeln, alle nötig:**
+
+| | mit Gyro |
+|---|---|
+| 1 | leeres Tor, Bande und zweite Dose zusammen: höchstens 3 Punkte seltener geschafft |
+| 2 | jeder der fünf Sätze ohne Markierung für sich: höchstens 10 Punkte seltener |
+| 3 | diese fünf zusammen: öfter geschafft, p < 0,05 (zweiseitiger Vorzeichentest) |
+| 4 | markierte Dose: abgeliefert, sowie abgeliefert und geschont, je höchstens 5 Punkte seltener |
+| | **ohne Gyro** |
+| 5 | die fünf Sätze zusammen: höchstens 5 Punkte seltener |
+
+Nur berichtet: jeder Satz mit normalem und verändertem Gang, 14 cm, nie auf der Karte, falsche Dose gegriffen, andere Dosen verschoben. `bench/accept_push_62.py` (Trainingswelt ohne Bilder, Szenen ab 500) läuft ebenfalls nur zum Bericht.
+
+**Wie streng ist das?** Nachgerechnet unter der Annahme, dass 35 % der Paare verschieden ausgehen (am 30.12. waren es 33 bis 40 %) und beim Schonen 20 %:
+
+| das neue Netz ist in Wahrheit | besteht alles |
+|---|---|
+| gleich gut | 2 % |
+| so wie `o2m_p1_s3` am 30.12. (Tor +2, Bande −4, freies Ziel +15, zweite Dose +5 angenommen) | 45 % |
+| deutlich besser (Tor +5, Bande +3, zweite Dose +10, freies Ziel +20, verdeckt +3) | 82 % |
+| nur an freien Zielen besser (+20), am Tor 3 schlechter | 19 % |
+
+Regel 4 lässt auch ein gleich gutes Netz in 15 % der Fälle durchfallen. Das nehme ich in Kauf, sonst bräuchte sie viel mehr Fahrten.
+
+**Vorhersage:** Der Kandidat besteht zu 40 %. Mit Gyro: freies Ziel +14, zweite Dose +5, Tor +2, Bande 0, verdeckt 0 Punkte. Am ehesten scheitert er an Regel 3 oder 4.
+
+**Ausgangspunkt [V]:** Probelauf mit 5 anderen Szenen je Satz und beiden Netzen läuft durch; der veränderte Gang wirkt (Drehung je Schritt wie gezogen). Die Zahlen sind zu klein für eine Aussage. In 4 der 5 verdeckten Szenen kam die Zieldose nie auf die Karte, dort kann kein Schiebenetz etwas gewinnen.
+
+**Ablauf:** Je Netz rund 1 600 Fahrten, geschätzt 2 Stunden mit 8 Prozessen. Jede Betriebsart fahren alle Netze auf demselben Rechner. `robot/`, `sim/` und `profiles/` bleiben zwischen dem ersten und letzten Lauf unverändert, sonst verweigert das Programm das Urteil. Auf den Roboter kommt das Netz auch nach bestandener Abnahme erst mit eigenem Go von Thomas.
