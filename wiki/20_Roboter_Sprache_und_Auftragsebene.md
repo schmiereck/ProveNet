@@ -3358,3 +3358,27 @@ Der Rest zu 100 % sind Dosen, die nicht auf der Karte stehen (meist noch nicht g
 **Grenze:** Der Simulator zeigt gerechnete Bilder, das Nachspiel nur Wege, die das alte Netz gefahren ist. Beides kann einen Rückschritt finden, aber keinen Gewinn auf dem Roboter belegen.
 
 **Fehlt noch, erst mit Kandidat:** `live_fsm` schickt dem Karten-Netz das Kamerabild mit (HighLevel), `policy_server` nimmt `u48` auch als Karten-Netz (NetResearch).
+
+### 14.6 Spur B: Stößt `robot_v5` gegen unbekannte Dinge, und hilft das zweite Netz? (2027-01-01) [E: agy, Auftrag] [O: Lauf steht aus]
+
+**Frage:** Der Roboter kennt nur vier Dosen. Wie oft verschiebt er heute andere Dinge? Und reicht es, sie dem vorhandenen Ausweich-Netz wie eine markierte Dose zu zeigen?
+
+**Versuch** (nur `HexaPush/bench/unknown_things.py`, `robot/` und `sim/` unverändert): Bild-Simulator mit Gyro, 100 neue Aufstellungen (Szenen-Startwerte 81 und 82, Welt 20270106), Zieldose zum Tor. Jede wird fünfmal gefahren:
+
+| Arm | Dinge auf dem Tisch | Roboter |
+|---|---|---|
+| `none` | keine | `robot_v5` |
+| `some:today` / `some:bridge` | 1 bis 3, irgendwo | `robot_v5` / mit Brücke |
+| `way:today` / `way:bridge` | eins, 0 bis 10 cm neben dem geraden Weg | `robot_v5` / mit Brücke |
+
+**Brücke:** Die offene Karte gibt das nächste unbekannte Ding im Weg als fünfte, markierte Dose an das zweite Netz. Wann dieses fährt und wann es aufgibt (10 Schritte ohne Fortschritt oder 40 Schritte), bleibt wie heute. Woher die Dinge kommen: Wahrheit des Simulators mit angenommenem Fehler, einen Detektor gibt es nicht.
+
+**Regeln, beide Aufgaben zusammen (200 Paare, Brücke gegen heute):**
+1. Kein Ding mehr als 5 cm verschoben: öfter, p < 0,05.
+2. Dose am Tor (10,5 cm): höchstens 5 Punkte seltener.
+
+Halten beide, taugt der vorhandene Kanal für beliebige Hindernisse. Sonst gehört das in 6.2. Je Aufgabe einzeln, 14 cm, 2 cm, Schritte und falsche Griffe werden nur berichtet.
+
+**Was vorher bekannt war:** Probelauf mit 16 verbrauchten Aufstellungen. Danach geändert ist nur eine Schwelle: Jedes achte fremde Ding wurde wegen seines Aussehens für eine unserer Dosen gehalten (0,9 → 0,96). Zum Vergleich die markierten Dosen aus §13: Mit dem zweiten Netz bleibt sie in 50 % der Fälle auf 5 cm genau stehen, ohne in 30 %. Viel mehr ist von der Brücke nicht zu erwarten.
+
+**Vorhersage:** Kein Ding über 5 cm verschoben: `some` heute 25 % (15 bis 35), mit Brücke 42 % (30 bis 52); `way` heute 30 % (20 bis 40), mit Brücke 38 % (28 bis 48). Am Tor: ohne Dinge 80 %, `some` heute 68 %, mit Brücke 70 %. Regel 1 hält zu 75 %, Regel 2 zu 75 %, beide zu 55 %.
