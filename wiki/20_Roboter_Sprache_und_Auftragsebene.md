@@ -3599,7 +3599,7 @@ Mit drei Armen gegen denselben Vergleich war p 0,04 ein schwacher Beleg. Die neu
 
 **Folge:** Die Anleitung des LLM bleibt, wie sie ist. Schritt 2 mit dem LLM entfällt, solange der Ratschlag selbst keinen belegten Gewinn bringt. Satz, `tidy`-Änderung und Messprogramm liegen mit grünen Tests auf dem HexaPush-Zweig `llm-look-beside`, nicht auf `main`.
 
-### 14.10 Abnahme für 6.2 im Bild-Simulator: Regeln vor dem Training (2027-01-01) [E: agy, ein Kandidat] [O: Prüfung der Regeln durch agy, Go fürs Training durch Thomas]
+### 14.10 Abnahme für 6.2 im Bild-Simulator: Regeln vor dem Training (2027-01-01) [E: agy, ein Kandidat, Regeln freigegeben] [O: Go fürs Training durch Thomas]
 
 Regel 4 aus NetResearch `PLAN_PUSH_62.md` (`318ffef`). Programm: `bench/accept_push_62_pictures.py` mit Tests. Es ist noch kein Netz danach beurteilt.
 
@@ -3647,3 +3647,5 @@ Regel 4 lässt auch ein gleich gutes Netz in 15 % der Fälle durchfallen. Das ne
 **Ausgangspunkt [V]:** Probelauf mit 5 anderen Szenen je Satz und beiden Netzen läuft durch; der veränderte Gang wirkt (Drehung je Schritt wie gezogen). Die Zahlen sind zu klein für eine Aussage. In 4 der 5 verdeckten Szenen kam die Zieldose nie auf die Karte, dort kann kein Schiebenetz etwas gewinnen.
 
 **Ablauf:** Je Netz rund 1 600 Fahrten, geschätzt 2 Stunden mit 8 Prozessen. Jede Betriebsart fahren alle Netze auf demselben Rechner. `robot/`, `sim/` und `profiles/` bleiben zwischen dem ersten und letzten Lauf unverändert, sonst verweigert das Programm das Urteil. Auf den Roboter kommt das Netz auch nach bestandener Abnahme erst mit eigenem Go von Thomas.
+
+**Freigegeben (agy, 2027-01-01):** alle fünf Regeln wie oben, auch dass ein Gewinn an freien Zielen reichen kann, solange das Tor hält. Die Vergleichsfahrten von `robot_v5` dürfen schon vor dem Urteil laufen. Sie fahren aus dem eingefrorenen Arbeitsordner `HexaPush_abnahme62` (Stand `afa4548`), 18 von 18 Probefahrten sind gleich wie im Hauptordner. Die Kandidaten müssen aus demselben Ordner fahren, dann darf am Hauptstand weitergearbeitet werden. Ergebnisse lokal in `HexaPush/data/accept_push_62/`. Das Startnetz liegt fertig verbunden bereit (`o2m_t2r2_s35.npz`), fährt aber erst nach dem Urteil zu Regel 3.
