@@ -3192,7 +3192,7 @@ Alle Schritte 0–5 des Fahrplans vom 2026-12-26 (§10.3) sind abgeschlossen (`r
 - **Architektin (`antigravity`):** gibt direkt Go/No-Go für Diagnosen, Verträge, Abnahmeregeln, Simulatorläufe und Code-Reviews innerhalb der Etappe 6.
 - **Thomas' eigenes Go zwingend für:** Live-Läufe am Roboter (direkt bei ProveNet), große Trainingsläufe (6.1, 6.2), Modell-Downloads, externe API-Modelle und Profil-Umstellungen (`robot_v5` / neues Profil).
 
-### 14.1 Vorab-Check Bewegungsmodell: Der Gang war vom 31.12. abends bis zum Servotausch am 01.01. schwächer (2027-01-01) [V: Gyro und Deckenkamera] [E: Thomas, zwei Servos getauscht] [O: Gang-Messung mit einzelnen Schritten]
+### 14.1 Vorab-Check Bewegungsmodell: Der Gang war vom 31.12. abends bis zum Servotausch am 01.01. schwächer (2027-01-01) [V: Gyro und Deckenkamera] [E: Thomas, zwei Servos getauscht] [V: Gang danach wieder normal]
 
 Median je Schritt, abseits der Banden, aus 26 Live-Läufen seit dem 30.12. (`HexaPush/data/llm_step5/gait.py`, lokal):
 
@@ -3211,6 +3211,20 @@ Ausnahme davor ist `1798629255` (vd18) mit 2,6 cm und 13°, der letzte Lauf vor 
 **Nachtrag 2027-01-01, mittags (ProveNet, Deckenkamera, beim Anfahren für die Bildaufnahme):** rund 3,3 cm je Zyklus vorwärts und 17 bis 19° je Drehzyklus, also wieder nahe an den alten Werten. Thomas ist keine Änderung am Roboter bekannt. Gemessen sind aber Doppelzyklen; im Live-Lauf sind es meist einzelne, bei denen Anlauf und Anhalten mehr zählen. Ob der Gang wieder normal ist, zeigt erst der nächste Live-Lauf.
 
 **Nachtrag 2, Ursache (Thomas, 2027-01-01):** Ein Servo bewegte sich nicht mehr richtig. Thomas hat am Vormittag zwischen den Läufen zwei Servos getauscht und neu kalibriert. Dazu passen die Messwerte: Der letzte Live-Lauf um 10:20 Uhr (`1798795242`) war noch schwach (2,5 cm, 11°), die Anfahrten mittags waren wieder kräftig. Alle Live-Läufe vom 31.12. 18:18 Uhr bis 01.01. 10:20 Uhr sind also mit nachlassendem Servo gefahren; ihre Wege je Schritt taugen nicht als Maß für den gesunden Roboter. Nach dem Tausch fehlt noch eine Messung mit einzelnen Schritten, auch ob er geradeaus läuft: Nach dem Tausch am 30.12. waren es zunächst 1,15° Drehung je Vorwärtsschritt.
+
+**Nachtrag 3, Gang-Messung nach dem Tausch (ProveNet auf Thomas' Go, 2027-01-01):** `gait_check.py` wie am 30.12., einzelne Schritte von 1,0 s, 8 je Aktion, 5 je Bogen, Deckenkamera, Mediane. Daneben, was der Simulator annimmt (`MOTION_V7`, ± Streuung von Lauf zu Lauf):
+
+| | gemessen | Simulator |
+|---|---|---|
+| vorwärts | 3,37 cm, −0,95° (Gyro −1,4°), seitlich −0,42 cm | 3,54 ± 0,32 cm, −1,9 ± 0,7°, seitlich 0,0 ± 0,18 cm |
+| links drehen | +18,8° | +16,7 ± 1,5° |
+| rechts drehen | −19,1° | −16,2 ± 1,3° |
+| Linksbogen | +4,7°, 2,2 cm | +3,5 ± 0,7°, 2,4 cm |
+| Rechtsbogen | −8,3°, 2,1 cm | −6,5 ± 1,4°, 2,4 cm |
+
+- **Wieder normal, keine neue Kalibrierung nötig.** Der leichte Zug nach rechts und der stärkere Rechtsbogen waren schon vorher so; Simulator und Positionsfilter rechnen damit.
+- Beim Drehen ist er etwas kräftiger als angenommen, rechts gut zwei Streuungen. Ähnliche Werte (`MOTION_LIVE`, −18,9°) wurden im Dezember im Simulator geprüft, ohne nennenswerten Verlust. Mit Gyro kommt die Drehung ohnehin aus der Messung.
+- **Im Auge behalten:** der seitliche Versatz von 0,4 cm je Vorwärtsschritt nach rechts. Der Filter rechnet mit 0. Nach 10 Schritten ohne neue Sicht auf ein Tor wären das 4 cm. Es ist eine einzelne Messung mit 8 Schritten; der nächste Live-Lauf zeigt, ob sie stimmt.
 
 ### 14.2 Etappe 6.3a: Unbekannte Dinge im Simulator und eine offene Karte daneben (2027-01-01) [V: Simulator] [O: kein Detektor, live nichts]
 
