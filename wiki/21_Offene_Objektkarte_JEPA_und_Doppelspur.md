@@ -45,15 +45,22 @@ Heute kennt der Roboter nur genau **4 benannte Farbslots** (`Rot, Grün, Blau, G
 ### 2.2 Zielbild: 16 generische Objekt-Slots (Spur B)
 Um den späteren Übergang ohne Bruch vorzubereiten, wird neben der festen 4-Dosen-Karte ein **generischer Objekt-Vektor für bis zu `N = 16` erkannte Objekte pro Kamerabild** eingeplant (ausreichend für ein typisches `53°`-Kamerabild im Labor oder einem belebteren Zimmer).
 
-**Geplanter Datenvertrag pro Bild (`frame_objects_v1`, Entwurf `[I]`):**
+**Geplanter Datenvertrag pro Bild (`frame_objects_v1`, umgesetzt in `HexaPush/robot/planner/frame_objects.py`):**
 
 ```text
 Pro Bild: bis zu N = 16 Objekt-Slots i = 0 .. 15
   obj_i      : float in [0, 1]     # Klassenlose "Objectness": steht hier ueberhaupt ein Koerper (kein Tisch/Bande)?
   dx_i, dy_i : float [m]           # Lage relativ zur Robotermitte (egozentrisch, wie heute)
   radius_i   : float [m]           # Geschaetzter Fussabdruck / Breite fuer Ausweichabstand
-  z_i        : float[D]            # Kontinuierlicher Objekt-Vektor im Latent-Space (z.B. D = 16)
+  z_i        : float[D]            # Kontinuierlicher Objekt-Vektor im Latent-Space (D = 16, Norm 1)
 ```
+
+**Vorgemerkte Erweiterung für `frame_objects_v2` (Ausrichtung nicht-runder Objekte, `[I]`, Thomas / HighLevel 2027-01-01):**  
+Für längliche Gegenstände (Klötze, liegende Dosen mit Rollrichtung) und perspektivisch auch für Pick-&-Place mit einem 2-Finger-Parallel-Greifer soll der künftige Detektor von Anfang an in seinen **Trainingsbeschriftungen** (und mit Einführung des Detektors als `frame_objects_v2`) zusätzlich vorsehen:
+- **Hauptachse (180°-symmetrisch, ohne Vorn/Hinten):** `(cos 2θ, sin 2θ)` im Roboterrahmen
+- **Orientierungs-Sicherheit:** `orient_conf ∈ [0, 1]` (bei stehenden runden Dosen / Bällen `0`)
+- **Ausdehnung:** halbe Länge & halbe Breite `(r_major, r_minor)` statt nur Kreis-Radius (Greifbreite bzw. echter Fußabdruck).  
+*(In `frame_objects_v1` wird dies bewusst noch nicht als totes Feld eingebaut, solange kein Detektor es füllt; ebenso bleibt `obs_v2` für 6.2 bei 46 Werten.)*
 
 **Wie die offene Karte (Spur B) damit arbeitet:**
 1. **Geometrie bleibt sauber getrennt:** Wie heute dreht Python `(dx_i, dy_i)` per `cos(yaw), sin(yaw)` in feste Weltkoordinaten — das Vision-Netz muss keine absolute Tisch-Geometrie auswendig lernen.
