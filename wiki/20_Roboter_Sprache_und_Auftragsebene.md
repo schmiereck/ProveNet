@@ -3175,6 +3175,8 @@ HexaPush `1d42601`, antigravity ohne Einwände. Am Roboter noch nicht gefahren.
 
 ---
 
+**Einschätzung NetResearch (`scripts/hexa_near_color.py`, nichts gestartet):** Über alle Live-Läufe mit Rohbildern meldet `v18c@1` sichtbares Grün in 13 bis 27 cm in 11 von 177 Schritten als Gelb, 9 davon kurz nach dem Absetzen. Größer ist eine andere Lücke: Nahes Gelb findet es nur in 56 % der Fälle (Rot 89, Grün 83, Blau 98). Ob eine Nachbardose mitschuldig ist, lässt sich nicht entscheiden. Mehr Bilder nach gleichem Rezept reichen nicht sicher; nötig sind gezielte Bilder abgesetzter Dosen am Tor, alle Farben, auch paarweise, geschätzt einige hundert aus vielen Aufstellungen, dazu eigene Prüfszenen. Training gut 4 Stunden auf dem Worker. Empfehlung: kein einzelnes Nachtraining, sondern zusammen mit Gelb nah und fernem Tor ins nächste Encoder-Training. Offen: Go des Nutzers für die Aufnahmen.
+
 ## 14. Verbindlicher Fahrplan Etappe 6 (2027-01-01) [E: Thomas]
 
 Alle Schritte 0–5 des Fahrplans vom 2026-12-26 (§10.3) sind abgeschlossen (`robot_v5` als Standard-Profil, Live-Sitzungen `8/8` verstanden, `6/6` am Tor ohne Hilfe, `0` falsche Aussagen, Deckenkamera rein Messwerkzeug). Für **Etappe 6** hat Thomas am 2027-01-01 folgende verbindliche Aufteilung und Reihenfolge freigegeben — durchgehend nach dem **Doppelspur-Prinzip** ([wiki/21](21_Offene_Objektkarte_JEPA_und_Doppelspur.md): `robot_v5` bleibt als stabile Spur A unangetastet, bis ein Nachfolger seine Abnahme besteht):
@@ -3190,4 +3192,18 @@ Alle Schritte 0–5 des Fahrplans vom 2026-12-26 (§10.3) sind abgeschlossen (`r
 - **Architektin (`antigravity`):** gibt direkt Go/No-Go für Diagnosen, Verträge, Abnahmeregeln, Simulatorläufe und Code-Reviews innerhalb der Etappe 6.
 - **Thomas' eigenes Go zwingend für:** Live-Läufe am Roboter (direkt bei ProveNet), große Trainingsläufe (6.1, 6.2), Modell-Downloads, externe API-Modelle und Profil-Umstellungen (`robot_v5` / neues Profil).
 
-**Einschätzung NetResearch (`scripts/hexa_near_color.py`, nichts gestartet):** Über alle Live-Läufe mit Rohbildern meldet `v18c@1` sichtbares Grün in 13 bis 27 cm in 11 von 177 Schritten als Gelb, 9 davon kurz nach dem Absetzen. Größer ist eine andere Lücke: Nahes Gelb findet es nur in 56 % der Fälle (Rot 89, Grün 83, Blau 98). Ob eine Nachbardose mitschuldig ist, lässt sich nicht entscheiden. Mehr Bilder nach gleichem Rezept reichen nicht sicher; nötig sind gezielte Bilder abgesetzter Dosen am Tor, alle Farben, auch paarweise, geschätzt einige hundert aus vielen Aufstellungen, dazu eigene Prüfszenen. Training gut 4 Stunden auf dem Worker. Empfehlung: kein einzelnes Nachtraining, sondern zusammen mit Gelb nah und fernem Tor ins nächste Encoder-Training. Offen: Go des Nutzers für die Aufnahmen.
+### 14.1 Vorab-Check Bewegungsmodell: Der Gang ist seit dem 31.12. abends schwächer (2027-01-01) [V: Gyro und Deckenkamera] [O: Ursache am Roboter]
+
+Median je Schritt, abseits der Banden, aus 26 Live-Läufen seit dem 30.12. (`HexaPush/data/llm_step5/gait.py`, lokal):
+
+| | bis 31.12. mittags | 01.01. | Annahme im Filter |
+|---|---|---|---|
+| vorwärts (Deckenkamera) | 3,0 bis 3,5 cm | 2,3 bis 2,5 cm | 3,15 cm |
+| links (Gyro) | 14 bis 18° | 12 bis 13° | 16,2° |
+| rechts (Gyro) | 14 bis 17° | 11 bis 12° | 16,1° |
+
+Ausnahme davor ist `1798629255` (vd18) mit 2,6 cm und 13°, der letzte Lauf vor dem Servo-Ausfall. Ob das ein Vorzeichen war, ist nicht belegt. Der Übergang liegt am Abend des 31.12. (`1798737066`: 3,1 cm, `1798737494`: 2,4 cm). Ein Schritt dauert unverändert 1,0 s, am Takt liegt es nicht. Die Ursache (Akku, Servo, Kalibrierung) ist offen; die Läufe zeichnen die Spannung nicht auf.
+
+**Folge:** Mit Gyro stimmt die Drehung trotzdem, die Weglänge nicht. Nachgespielt mit kürzerem angenommenem Weg (0,7 statt 0,9) sinkt der mittlere Positionsfehler heute von 9,0 auf 6,6, von 9,9 auf 8,9 und von 6,4 auf 5,9 cm. Bei fünf älteren Läufen mit normalem Gang wird er größer (z. B. 2,9 → 6,5 cm). Der schwache Gang erklärt also einen Teil der ungenauen Position von heute. Das ist eine nachträgliche Diagnose, keine neue Einstellung.
+
+**Für 6.2:** Zwei Dinge getrennt halten. Der Roboter soll erst wieder normal laufen, sonst lernt das Netz einen Defekt. Zusätzlich sollte der Simulator die Schrittweite je Episode streuen (gemessen wurden 70 bis 110 % der Annahme), oder der Roboter schätzt seine Schrittweite selbst.
