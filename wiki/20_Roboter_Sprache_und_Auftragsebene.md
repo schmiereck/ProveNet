@@ -3299,3 +3299,44 @@ Dazu berichtet, ohne Grenze: wie viele der 12 ausführbaren am Ende richtig sind
 - In allen 12 Fallen hat das LLM ein Tor erfunden, meist B, auch bei „in the bathroom“ und „home“. Die Rückfrage kommt nach einer Antwort, rund 18 s.
 - **Falsch:** `l3b` „Now red to the opposite goal“ nach „Blue to goal B“. Das LLM nimmt wieder Tor B. Die neue Regel kann das nicht sehen, weil ein Tor genannt wurde. Der Mensch hört aber richtig „I have brought the red can to goal B“.
 - **Grenze:** Trockenlauf, ein Modell, nur Englisch, Aufträge von mir geschrieben. Live ist die Regel nicht gefahren.
+
+### 14.5 Abnahme für 6.1 vorbereitet: Karten-Nachspiel und Bild-Simulator (2027-01-01) [V: Werkzeuge an vd16 geprüft] [O: Grenzen von Regel 6, agy]
+
+Gebaut für Regel 6 und 7 in `NetResearch/PLAN_ENCODER_61.md`. Es gibt noch keinen Kandidaten, trainiert ist nichts. `robot_v5` ist unverändert: Zwei Simulatorläufe sind vor und nach dem Umbau gleich.
+
+**Werkzeuge (HexaPush):**
+- `tools/map_replay.py`: baut die Karte aufgezeichneter Läufe mit einer anderen Bilderkennung neu. Schritte, Gyro und „Dose im Schieber“ bleiben die aus der Aufnahme. Netze mit gleichmäßigem Ausschnitt (`u48`) bekommen ihn aus den Rohbildern.
+- `bench/accept_encoder.py`: fährt 200 neue Aufgaben im Bild-Simulator mit `robot_v5`, nur Bilderkennung und Richtungskopf sind getauscht.
+
+**Probe des Nachspiels:** Mit `v18c@1` + `b1@0` kommen Richtung und Abstand genau wie in der Aufnahme heraus (3 Läufe). Die Pose liegt im Median der einzelnen Läufe 0,0 bis 1,9 cm neben der des echten Laufs (38 Läufe). Ganz gleich wird sie nicht, weil „Dose im Schieber“ nachgebildet ist.
+
+| vd16, 8 Läufe, Mittel der Läufe | gut (höchstens 10 cm) | falsch (über 20 cm) |
+|---|---|---|
+| `v18c@1` + `b1@0` | 53,6 % | 5,1 % |
+| `v18c@1` ohne Richtungskopf | 36,8 % | 8,0 % |
+| `evC@0` ohne Richtungskopf | 49,8 % | 9,9 % |
+| `evC@1` ohne Richtungskopf | 39,2 % | 10,4 % |
+
+Der Rest zu 100 % sind Dosen, die nicht auf der Karte stehen (meist noch nicht gesehen) oder 10 bis 20 cm daneben. Auf den 30 Prüfläufen ist nur das heutige Netz gerechnet: gut 53,0 %, falsch 8,2 %.
+
+**Regel 6, Problem:** Die vereinbarten 2 Punkte sind kleiner als der Zufall. Geschätzt aus den Unterschieden je Lauf auf vd16, hochgerechnet auf 30 Läufe:
+
+| Grenze (gut / falsch) | ein gleich gutes Netz fällt durch | ein um 10 / 8 Punkte schlechteres besteht |
+|---|---|---|
+| 2 / 2 (vereinbart) | 35 bis 37 % | 0 % |
+| **5 / 3 (Vorschlag)** | 9 bis 10 % | 0 % |
+
+- **Vorschlag:** gut höchstens 5 Punkte weniger, falsch höchstens 3 Punkte mehr. Preis: Ein Netz, das wirklich 5 Punkte schlechter ist, käme in rund der Hälfte der Fälle durch.
+- Grundlage sind nur 8 Läufe und Netze ohne Richtungskopf. Ein Kandidat kann weniger oder mehr streuen.
+
+**Regel 7, Zahlen vorab fest:**
+- 200 Torfahrten, Szenen-Startwerte 71 bis 74 (je 50), Welt 20270105, Hälfte mit Rutschen. Profil `robot_v5`, beide Netze auf demselben Rechner und Codestand.
+- Entscheidet: Dose am Tor (höchstens 10,5 cm neben der Mitte) höchstens 5 Punkte seltener, mit Gyro und ohne je für sich.
+- Nur berichtet: bis 14 cm, falsche Dosen gegriffen, andere Dosen verschoben, eigene Pose.
+- Ein gleich gutes Netz besteht beide Teile zu 80 bis 95 %, ein um 10 Punkte schlechteres zu höchstens 1,5 %.
+- Der neue Richtungskopf braucht zwei eigene Zahlen von NetResearch: seinen Fehler mit Dose im Schieber auf echten Bildern und den Faktor dagegen. Ohne sie startet das Skript nicht.
+- Dauer: 16 Aufgaben brauchten 79 s mit 8 Prozessen; alle vier Läufe zusammen schätzungsweise eine gute Stunde. Für diese Probe liefen die ersten 16 Aufgaben schon mit dem heutigen Netz und mit `evC@0`. Ausgewählt wurde damit nichts.
+
+**Grenze:** Der Simulator zeigt gerechnete Bilder, das Nachspiel nur Wege, die das alte Netz gefahren ist. Beides kann einen Rückschritt finden, aber keinen Gewinn auf dem Roboter belegen.
+
+**Fehlt noch, erst mit Kandidat:** `live_fsm` schickt dem Karten-Netz das Kamerabild mit (HighLevel), `policy_server` nimmt `u48` auch als Karten-Netz (NetResearch).
