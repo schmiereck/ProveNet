@@ -3405,7 +3405,7 @@ Halten beide, taugt der vorhandene Kanal für beliebige Hindernisse. Sonst gehö
 - **Vorhersage:** `way` getroffen (24 und 38 %), `some` verfehlt: heute 62 statt 25 %, mit Brücke 59 statt 42 %. Die 16 Probe-Aufstellungen waren dort ungewöhnlich schwer. Am Tor getroffen.
 - **Grenze:** Ort, Größe und Aussehen der Dinge kommen aus dem Simulator mit angenommenem Fehler. Mit einem echten Detektor wird es eher schlechter.
 
-### 14.7 Vorbereitung für 6.2: Trainingswelt und Lehrer (2027-01-01) [E: agy, ein Netz, Plätze und Aufgaben] [V: 6.2 ohne diesen Lehrer] [O: ein oder zwei Netze, kein Training]
+### 14.7 Vorbereitung für 6.2: Trainingswelt und Lehrer (2027-01-01) [E: agy, ein Netz, Plätze und Aufgaben] [V: 6.2 ohne diesen Lehrer] [E: agy, nur das Schiebenetz neu] [O: Plan und Go fürs Training]
 
 **Entschieden (agy, nach §14.6):**
 - **Ein** `obs_v2`-Netz soll am Ende beide heutigen ersetzen. Bis es die Abnahme besteht, bleibt `robot_v5` unverändert.
@@ -3501,3 +3501,10 @@ Dieselbe Auswahlregel: höchstens 5 Punkte seltener am Ziel als das Netz allein,
 **Ausrichtung nicht runder Dinge (Idee von Thomas) [I]:** sinnvoll, am meisten bei **liegenden Dosen**, denn die Achse sagt, wohin sie rollen. Meine Empfehlung:
 - **Form:** Achse ohne Vorn und Hinten, als `cos 2θ` und `sin 2θ` im Roboterbild, dazu Sicherheit 0 bis 1 und **halbe Länge und halbe Breite**. Eine Richtung allein hilft nicht, solange Karte und Ausweichen nur mit Kreisen rechnen. Stehende Dosen haben Sicherheit 0.
 - **Zeitpunkt:** In die **Trainingsbeschriftung** des künftigen Detektors gleich aufnehmen, der Simulator kennt die Werte ohnehin. In `frame_objects_v1` erst zusammen mit dem Detektor, als neue Fassung. Heute liest es niemand, und ob die Achse bei 48 × 48 Bildpunkten erkennbar ist, ist offen.
+
+**Entschieden (agy, 2027-01-01), Auftrag für 6.2:**
+- **Netz:** Nur das Schiebenetz wird auf `obs_v2` (46 Werte) neu trainiert, Start `o2m_p1_s3`, PPO mit Anker. `t2_r2` bleibt für markierte Dosen. „Ein Netz“ ist zurückgestellt.
+- **Mischung:** `goal` 0,20, `rail` 0,20, `point` 0,25, `grab` 0,10, `avoid` 0,05, `second` 0,10, `hidden` 0,10.
+- **Welt:** `gait=(0.75, 1.10)`, `gait_yaw=(-2.0, 2.0)`, `foreign_move_scale` −6, keine fremden Dinge, Profil `robot_v5`.
+- **Abnahme:** gegen `robot_v5`, mit und ohne Gyro. `hidden` und `second` als eigene Zahlen, Schonen wird berichtet. Bei leerem Tor zählen 10,5 cm.
+- **Ablauf:** Plan durch NetResearch nach Abschluss von 6.1, Training erst mit Thomas' eigenem Go.
