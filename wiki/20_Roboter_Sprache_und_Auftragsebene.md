@@ -3515,3 +3515,36 @@ Dieselbe Auswahlregel: höchstens 5 Punkte seltener am Ziel als das Netz allein,
 - **Vorschlag [O: agy]:** Nach einer erfolglosen Runde geht der Roboter an einen zweiten Platz, von dem aus der Schatten der bekannten Dosen einsehbar ist, und schaut dort noch einmal. Das ist Suchen, kein nachgebautes Schieben.
 - **Reihenfolge:** Trainingswelt und Roboter benutzen denselben `CommandStack`. Ändert sich die Suche, dann besser **vor** dem Training von 6.2.
 - **Vergleichswerte** für `robot_v5` und `o2m_p1_s3` in `goal`, `second` und `hidden`, mit normalem und gestreutem Gang: `bench/accept_push_62.py`, Szenen 0 bis 99, läuft. Szenen ab 500 bleiben für die Abnahme.
+
+**Vergleichswerte für 6.2 (HexaPush `0a08097`, Trainingswelt ohne Bilder, je 100 Szenen, Szenen 0 bis 99):** am Ziel (10,5 cm).
+
+| Aufgabe | Gang | `robot_v5` | `o2m_p1_s3` allein | Paare | p |
+|---|---|---|---|---|---|
+| leeres Tor | normal | 80 % | 87 % | +17 / −10 | 0,25 |
+| leeres Tor | gestreut | 68 % | **88 %** | +23 / −3 | < 0,001 |
+| Dose im Tor | normal | 69 % | 77 % | +19 / −11 | 0,20 |
+| Dose im Tor | gestreut | 74 % | **89 %** | +22 / −7 | 0,008 |
+| verdeckt | normal | 34 % | 33 % | +9 / −10 | 1,0 |
+| verdeckt | gestreut | 31 % | 32 % | +15 / −14 | 1,0 |
+
+- Das Startnetz verträgt einen veränderten Gang besser als das heutige Schiebenetz. Diese Welt ist aber die, in der es trainiert wurde; mit Kamerabildern wurde es am 29.12. nicht angenommen.
+- Verdeckte Zieldosen: in 35 bis 37 % nie auf der Karte, bei beiden Netzen gleich.
+
+### 14.8 Suche von einem anderen Platz (2027-01-01) [E: agy, Bau und Messung] [O: Messung läuft; Profil erst nach Review und Thomas' Go]
+
+**Was neu ist** (`search_places` im `CommandStack`, Standard 0; `robot/planner/search_place.py`): Findet `GRAB` die Dose durch Drehen am Platz nicht, geht der Roboter an bis zu zwei andere Plätze und schaut dort noch einmal, erst dann kommt `not_found`.
+- **Welcher Platz:** der nächste, von dem aus er die meisten Stellen sieht, die bisher hinter bekannten Dosen lagen. Mindestens 22 cm von den Banden und 20 cm von bekannten Dosen entfernt, Weg um die bekannten Dosen herum. Nur eigene Karte, kein Netz, keine Deckenkamera.
+- **Zweiter Fall:** Die Dose steht auf der Karte, ist aber verdeckt oder war eine Fehlsichtung. Bisher drehte sich das Netz dann blind bis zum Aufgeben. Jetzt geht der Roboter dorthin, wo der Kartenplatz einsehbar ist.
+- **Ohne den Schalter** sind 24 Läufe bitgleich zu vorher.
+- **Vorversuch** ohne Bilder (je 100 Szenen): verdeckt 64 statt 34 % am Ziel (+30 / −0), normale Aufgaben 82 statt 80 % (+2 / −0).
+
+**Messung mit Kamerabildern** (`bench/search_places.py`, `robot_v5`): je 100 neue Szenen „verdeckt“ und „normal“, jeweils mit und ohne Gyro, mit und ohne neue Suche. Wo die neue Suche nie gefragt wird, kann sich nichts unterscheiden; dort wird der heutige Lauf übernommen und in jeder zehnten Szene nachgefahren.
+
+**Regel, vorher fest. Alle drei müssen gelten:**
+1. Verdeckt: mindestens 10 Punkte öfter am Ziel (10,5 cm, ohne Hilfe) und p < 0,05, mit **und** ohne Gyro.
+2. Normal: höchstens 2 Punkte seltener am Ziel, mit und ohne Gyro.
+3. Kein Lauf ohne neue Suche unterscheidet sich.
+
+Mitberichtet wird, wie oft auf dem Weg zum anderen Platz eine Dose mehr als 5 cm verschoben wird.
+
+**Vorhersage:** verdeckt mit Gyro 62 statt 32 %, ohne 52 statt 27 %; normal unverändert bis +2 Punkte; auf dem Weg verschiebt er in höchstens 5 % der Fahrten etwas. Erfüllt zu 90 %. Bekannt sind 6 andere Probeszenen je Art.
