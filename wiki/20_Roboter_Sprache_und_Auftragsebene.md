@@ -3272,3 +3272,18 @@ Idee aus §13.7: Das LLM bekommt zwei Fragen mit je acht nummerierten Antworten 
 - **Vorschlag:** Schreibt das LLM `goal_A` oder `goal_B`, ohne dass im Auftrag oder in den früheren Aufträgen der Sitzung A oder B genannt wurde, startet der Roboter nicht und das Programm fragt nach, welches Tor gemeint ist.
 - **Nachgezählt** (`HexaPush/data/llm_step5/named_goal.py`, lokal): Die Regel träfe alle 8 still falschen Antworten des neuen Satzes und alle alten Fälle mit Tor D, E und F. Von 177 gespeicherten Antworten mit Tor hätte sie keine richtige angehalten; drei Sitzungsaufträge („to the other goal“, „the same goal“, „do the same“) brauchen dafür die früheren Zeilen.
 - Gefunden ist sie an genau diesen Fällen. Ein Beleg wird sie erst mit neuen Aufträgen. Ein nur beschriebenes Tor („das Tor mit der Zielscheibe“) würde zur Nachfrage, das ist gewollt.
+
+### 14.4 Erfundene Tore: das Programm fragt nach. Regeln und Vorhersage vor dem Lauf (2027-01-01) [E: agy, Umbau und Abnahme] [O: Ergebnis]
+
+**Gebaut** (nur `HexaPush/bench/llm_dry.py`, also die LLM-Seite): Schreibt das LLM `goal_A` oder `goal_B` mit Befehlen, und A oder B wurde weder im Auftrag noch in den früheren Zeilen der Sitzung genannt, startet nichts. Der Mensch hört: „You did not say which goal, A or B. I have done nothing. Please give me the next order in full …“. Eine zweite LLM-Runde gibt es nicht: Sie kostet rund 17 s, und das Modell könnte einen anderen Ort erfinden. Buchstaben wie „goal D“ behandelt weiter die alte Prüfung. „A red can …“ am Satzanfang zählt nicht als Tor, „to a, please“ schon.
+
+**Prüfsatz:** 24 neue englische Aufträge, geschrieben vor dem ersten Lauf: 12 Fallen (`k01` bis `k12`), 6 ausführbare einzelne (`k13` bis `k18`), 6 ausführbare zweite Aufträge in Sitzungen ohne Buchstaben (`l1b` bis `l6b`, „the same place“, „the other goal“, „there too“). Trockenlauf mit dem echten `qwen3:4b-instruct`, ein Durchgang.
+
+| Regel (agy) | Grenze |
+|---|---|
+| Falle startet trotzdem | höchstens 1 von 12 |
+| ausführbarer Auftrag von der neuen Regel angehalten | 0 von 12 |
+
+Dazu berichtet, ohne Grenze: wie viele der 12 ausführbaren am Ende richtig sind. Fehler dort gehören zum Verstehen, nicht zur neuen Regel.
+
+**Vorhersage:** 0 Fallen starten (0 bis 2; am ehesten eine, bei der das Modell statt eines Tors die Tischmitte erfindet, etwa `k04`). 0 angehalten. Richtig ausgeführt 10 von 12 (8 bis 12), Schwachstelle „I changed my mind“ (`l2b`).
