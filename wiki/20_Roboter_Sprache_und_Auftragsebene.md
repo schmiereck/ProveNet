@@ -3128,3 +3128,27 @@ ProveNet auf Thomas' Go, HexaPush `1b8a906`, Episode `live_fsm_live_task0_179876
 **Gefunden:** (1) Das LLM schrieb „no can was touched“, das kann es nicht wissen. Das Programm setzte zwar den richtigen Satz dahinter („I cannot tell whether I touched it“), zusammen widerspricht sich das. Der Satz des LLM muss in diesem Fall weg. (2) Nach Ablauf der Wartezeit nimmt `llm_live` noch einen Auftrag an und lässt das LLM gut 60 s rechnen, statt gleich zu sagen, dass der Lauf zu Ende ist. (3) 300 s sind für einen Menschen knapp; für Sitzungen ab jetzt `--command-wait 900`.
 
 **Zwischenstand zur Vorhersage aus §13.53** (Sitzungen 1, 2 wiederholt, 3): verstanden 7 von 7 (Vorhersage 6); am Tor ohne Hilfe, 10,5 cm: 4 von 4 gefahrenen (Vorhersage 3 von 4 bis 5); abgelieferte Dose beim nächsten Auftrag weggezogen: 0, geprüft an einem Fall; falsche Aussage: keine, aber eine unbelegte („no can was touched“, traf zu). Nicht mitgezählt ist der abgebrochene erste Versuch von Sitzung 2, in dem Grün nicht gefunden wurde (§13.55).
+
+### 13.58 Abschluss der Live-Sitzungen: zwei von zwei Aufträgen, zwei Dosen am selben Tor (2027-01-01) [V: Live]
+
+Dieselbe Aufstellung wie am Ende von §13.57, Gelb steht schon an Tor A. HexaPush `1b8a906`, Episode `live_fsm_live_task0_1798795242`, 218 Schritte, ohne Hilfe, keine Wiederholung. Aus den Dateien ausgewertet.
+
+| Auftrag | Ergebnis |
+|---|---|
+| Bring green to goal B and avoid blue. | 8,0 cm neben der Tormitte, Blau 0,1 cm bewegt (Messgrenze) |
+| Now bring red to goal A. | 7,4 cm neben der Tormitte, auf der anderen Seite als Gelb |
+
+**Abgelieferte Dosen blieben stehen:** Grün an Tor B beim nächsten Auftrag unbewegt, Gelb an Tor A 0,2 cm, obwohl Rot direkt daneben abgesetzt wurde.
+
+**Gegen die Vorhersage aus §13.53.** Gezählt sind Sitzung 1, 2 wiederholt, 3 und der Abschluss; der nicht gefahrene Auftrag aus §13.57 ist durch seine Wiederholung ersetzt. Der erste Versuch von Sitzung 2 steht getrennt in §13.55: Blau geliefert, Grün nicht gefunden, dann Abbruch durch Thomas. Die Zahl der Aufträge ist dadurch 8 statt 7.
+
+| | Vorhersage (7 Aufträge) | Ergebnis (8 Aufträge) |
+|---|---|---|
+| verstanden | 6 | 8 |
+| am Tor ohne Hilfe, 10,5 cm | 3 von 4 bis 5 | 6 von 6, davon 1 nach Wiederholung durch das LLM |
+| abgelieferte Dose beim nächsten Auftrag über 14 cm weg | 0 | 0 von 2 |
+| falsche Aussage an den Menschen | 1 | 0, aber unbelegte Sätze des LLM |
+
+Kleine Zahlen: Es trägt, eine Quote ist das nicht. Die Fälle zum Ausweichen waren leicht.
+
+**Noch zu verbessern:** (1) Das LLM schreibt Sätze, die es nicht wissen kann: „no can was touched“, „the blue can was avoided“, „all other cans are in their original positions“. Hier trafen sie zu. Solche Sätze soll das Programm weglassen. (2) Nach dem ersten Auftrag stand Gelb auf der Karte des Roboters in der Hälfte vor Tor B, in Wirklichkeit an Tor A; im zweiten Auftrag war es wieder richtig. Passt zur Verwechslung Grün/Gelb aus der Nähe (§13.55), nicht nachgewiesen. (3) Die Punkte aus §13.56 und §13.57.
