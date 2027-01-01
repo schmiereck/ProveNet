@@ -3558,3 +3558,26 @@ Mitberichtet wird, wie oft auf dem Weg zum anderen Platz eine Dose mehr als 5 cm
 - **Auch möglich:** `not_found` kommt auch, wenn die Dose auf der Karte steht, aber verdeckt ist. Dieselbe Anweisung hilft dort.
 
 **Folge für 6.2:** `hidden` bleibt mit 0,10 in der Mischung. Die Trainingswelt verwirft Fahrten, die enden, bevor das Netz gefragt wird, und zieht neu (`VecRLPushEnvV2._fresh`). Gelernt wird also nur, wo das Netz wirklich fährt, der wirksame Anteil liegt bei etwa 6 bis 7 %. Der `CommandStack` bleibt für das Training, wie er ist.
+
+### 14.9 Nachschauen hinter einer Dose: das LLM sagt wo, der Roboter guckt (2027-01-01) [E: Thomas] [O: Messung läuft]
+
+**Thomas (2027-01-01), zum Satz für das LLM:** „Ja, der Satz hört sich sinnvoll an. Als Mensch sage ich mir, wenn ich etwas suche, ja auch bewusst, ‚schaue mal hinter den Schrank‘, ‚schaue einmal unter den Tisch‘. Den Kopf dann da hinzustrecken und mal zu gucken, geht fast unbewusst und ‚automatisch‘.“
+
+Damit ist die Grenze klar: **Wo** nachgeschaut wird, entscheidet das LLM. **Hingehen und gucken** macht der Roboter mit `GO` und `GRAB`, ohne Änderung an `CommandStack` oder Netzen.
+
+**Gefunden:** Das Programm auf der LLM-Seite (`tidy` in `bench/llm_dry.py`) streicht jedes `GO` direkt vor einem `GRAB`. Das war gegen überflüssige Befehle gedacht (§13.38). Nach `not_found` muss es stehen bleiben, sonst bewirkt der neue Satz nichts.
+
+**Schritt 1, welcher Ratschlag hilft dem Roboter** (`bench/llm_hidden.py`, Skripte statt LLM, ohne Bilder, `robot_v5`, 120 verdeckte Szenen, je zur Hälfte mit und ohne Gyro). Nach `not_found`, höchstens zweimal:
+
+| Arm | Ratschlag |
+|---|---|
+| `orient` | am Platz drehen und noch einmal (bisher) |
+| `beside` | neben eine bekannte Dose, die erste der Liste, dann die nächste |
+| `near` | dasselbe, die nächstgelegene zuerst |
+| `behind` | hinter die nächstgelegene Dose, vom Roboter aus gesehen |
+
+**Auswahl, vorher fest:** der Ratschlag mit den meisten Dosen am Ziel (10,5 cm), wenn er gegen `orient` p < 0,05 erreicht. Liegt `beside` höchstens 3 Punkte dahinter, wird `beside` genommen, weil das LLM dafür keine Abstände vergleichen muss. Erreicht keiner p < 0,05, bleibt der alte Satz.
+
+**Vorhersage:** `orient` 42 %, `beside` 58 %, `near` 60 %, `behind` 58 %. Gewählt wird `beside`. Bekannt sind 8 dieser Szenen.
+
+**Schritt 2, folgt das LLM dem Satz:** mit `qwen3:4b-instruct` auf anderen Szenen, Regel folgt nach Schritt 1.
