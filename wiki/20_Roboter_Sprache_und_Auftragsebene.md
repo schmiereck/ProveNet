@@ -3099,3 +3099,19 @@ Gefahren von ProveNet auf Thomas' Go, HexaPush `7064eac`. Sitzung 2 hat Thomas i
 Ein Fall, keine Quote. Für das nächste Encoder-Training vorgemerkt: zwei Dosen dicht nebeneinander aus 15 bis 25 cm.
 
 **3. Mitgeschobene Dosen:** In beiden Lieferungen schob er eine nicht markierte Dose rund 40 cm mit. Das ist erlaubt, macht aber den nächsten Auftrag schwerer. Ob eine abgelieferte Dose beim nächsten Auftrag mitgezogen wird, ist noch offen.
+
+### 13.56 Sitzung 2 wiederholt: drei von drei Aufträgen, abgelieferte Dose bleibt am Tor (2027-01-01) [V: Live] [O: Sitzung 3]
+
+Gefahren von ProveNet auf Thomas' Go, HexaPush `1b8a906`, Episode `live_fsm_live_task0_1798765201`, 505 Schritte, ohne Eingriff. Die Deckenkamera hat nur gemessen.
+
+| Auftrag | Ergebnis |
+|---|---|
+| What do you see? | alle vier Tischhälften richtig. Der Satz des Programms nennt nur Rot, Grün, Blau; Gelb stand auf der Karte, aber nicht in der Meldung |
+| Bring blue to goal B. | 8,1 cm neben der Tormitte. Grün 26 cm mitgeschoben, steht danach rechts neben Blau an der Bande |
+| Now bring green to goal A. | 8,4 cm neben der Tormitte, 1 Wiederholung nach `FAILED unreachable` |
+
+**Abgelieferte Dose:** Blau ist beim nächsten Auftrag 6 cm verrutscht, zur Tormitte hin (8,1 → 2,2 cm). Das geschah in den Schritten 385 bis 425, als der Roboter daneben mit Grün rangierte, nicht beim Losfahren vom Tor. Nach dem Absetzen stand Blau noch 17 cm vor dem Roboter im Bereich des Greifers; beim Zurücksetzen blieb es trotzdem stehen. Ein Fall, passt aber zur Entscheidung aus §13.54, es bei 3 Schritten zu lassen.
+
+**Warum Grün so lange dauerte:** `GRAB` war nach 7 Schritten fertig gemeldet, Grün lag zwei Schritte später aber wieder neben dem Greifer. Danach rangierte er rund 160 Schritte auf engem Raum zwischen Bande und Blau. In der Zeit lag seine eigene Position 13 bis 20 cm daneben (später bis 25 cm), galt aber als sicher. Mit Grün im Greifer war er schon auf freier Strecke Richtung Tor A, als die Grenze von 200 Schritten für `TRANSPORT` ihn anhielt. Das LLM wiederholte den Auftrag, das Programm ließ das überflüssige `GRAB` weg, und nach 35 Schritten war Grün am Tor.
+
+**Vorgemerkt, nichts davon vor Sitzung 3:** (1) Position beim Rangieren dicht an der Bande. (2) `TRANSPORT` bricht ab, obwohl er gerade vorankommt. (3) „What do you see?“ soll auch nennen, was nur auf der Karte steht.
