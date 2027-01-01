@@ -3152,3 +3152,17 @@ Dieselbe Aufstellung wie am Ende von §13.57, Gelb steht schon an Tor A. HexaPus
 Kleine Zahlen: Es trägt, eine Quote ist das nicht. Die Fälle zum Ausweichen waren leicht.
 
 **Noch zu verbessern:** (1) Das LLM schreibt Sätze, die es nicht wissen kann: „no can was touched“, „the blue can was avoided“, „all other cans are in their original positions“. Hier trafen sie zu. Solche Sätze soll das Programm weglassen. (2) Nach dem ersten Auftrag stand Gelb auf der Karte des Roboters in der Hälfte vor Tor B, in Wirklichkeit an Tor A; im zweiten Auftrag war es wieder richtig. Passt zur Verwechslung Grün/Gelb aus der Nähe (§13.55), nicht nachgewiesen. (3) Die Punkte aus §13.56 und §13.57.
+
+### 13.59 Nachbesserungen nach den Live-Sitzungen (2027-01-01) [V: Tests, Review antigravity] [O: Position an der Bande]
+
+HexaPush `1d42601`, antigravity ohne Einwände. Am Roboter noch nicht gefahren.
+
+1. **`TRANSPORT` läuft weiter, solange er näher kommt:** An der Grenze von 200 Schritten bricht er nicht ab, wenn er in den letzten 10 Schritten 5 cm näher gekommen ist, höchstens 60 Schritte länger. Dieselbe Regel gilt am Ende des Schrittbudgets. Das wirkt nur, wo sonst `FAILED unreachable` käme. Die älteren Abbrüche, die ich durchgesehen habe, waren meist echtes Festsitzen; der Nutzen ist also selten.
+2. **Was gebracht wurde, sagt das Programm** („I have brought the red can to goal A.“) statt des LLM. Grundlage ist die Meldung des Roboters; meldet der sich irrtümlich fertig, ist auch dieser Satz falsch.
+3. **„What do you see?“** nennt auch Dosen, die nur auf der Karte stehen („On my map …“).
+4. **Auftrag nach dem Ende des Laufs** wird sofort beantwortet, ohne LLM. Wartezeit in Sitzungen 900 s, `--command-wait` ist erlaubt (meine Empfehlung an ProveNet hatte `llm_live` vorher abgelehnt, ein Fehlstart).
+5. **Name der Episode** steht auch nach STOP im ersten Auftrag im Ergebnis.
+
+**Position an der Bande, Befund:** Die Schrittlängen im Bewegungsmodell stimmen im Mittel (vorwärts 3,2 cm wirklich, 3,1 cm angenommen). Nahe der Bande halbiert der Filter aber den ganzen Schritt. Gemessen an 185 Live-Läufen, vorwärts auf die Bande zu: an der Seitenbande bleiben entlang der Bande 65 bis 93 % des Wegs, quer 10 bis 27 %; an der Torseite entlang 6 bis 49 %. In Sitzung 2 stieg der Fehler in genau so einer Lage in 7 Schritten von 8 auf 15 cm. Ob eine eigene Regel für die Seitenbande die Position wirklich verbessert, wird an den Aufzeichnungen nachgespielt.
+
+**Regel dafür, vor dem Nachspielen festgelegt:** nur Seitenbande, Anteil entlang der Bande 0,8 statt 0,5. Übernommen wird sie nur, wenn der mittlere Positionsfehler in mehr Läufen besser als schlechter wird (Vorzeichentest p < 0,05) und im Mittel über alle Läufe sinkt. Danach Gegenprobe im Simulator.
