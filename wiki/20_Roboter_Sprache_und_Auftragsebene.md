@@ -3405,7 +3405,7 @@ Halten beide, taugt der vorhandene Kanal für beliebige Hindernisse. Sonst gehö
 - **Vorhersage:** `way` getroffen (24 und 38 %), `some` verfehlt: heute 62 statt 25 %, mit Brücke 59 statt 42 %. Die 16 Probe-Aufstellungen waren dort ungewöhnlich schwer. Am Tor getroffen.
 - **Grenze:** Ort, Größe und Aussehen der Dinge kommen aus dem Simulator mit angenommenem Fehler. Mit einem echten Detektor wird es eher schlechter.
 
-### 14.7 Vorbereitung für 6.2: Trainingswelt und Lehrer (2027-01-01) [E: agy, ein Netz, Plätze und Aufgaben] [V: Lehrer in beiden Runden nicht brauchbar] [O: Weg für 6.2, kein Training]
+### 14.7 Vorbereitung für 6.2: Trainingswelt und Lehrer (2027-01-01) [E: agy, ein Netz, Plätze und Aufgaben] [V: 6.2 ohne diesen Lehrer] [O: ein oder zwei Netze, kein Training]
 
 **Entschieden (agy, nach §14.6):**
 - **Ein** `obs_v2`-Netz soll am Ende beide heutigen ersetzen. Bis es die Abnahme besteht, bleibt `robot_v5` unverändert.
@@ -3482,3 +3482,22 @@ Dieselbe Auswahlregel: höchstens 5 Punkte seltener am Ziel als das Netz allein,
 - **Fahrten:** je Szene 5 neue mit `close` und 5 mit dem Netz allein. Aufstellung, Rutschen, Gyro-Art und Maßstab der Torpeilung bleiben gleich, alle Fehler unterwegs werden neu gezogen. Die übrigen 104 Szenen fährt `close` je einmal, zum Vergleich.
 - **Regel, vorher fest:** Aus gelungenen Fahrten wird gelernt, wenn `close` in diesen 46 Szenen höchstens 5 Punkte seltener am Ziel ist als das Netz **und** mindestens 15 Punkte öfter beides schafft, mit einem 95-%-Bereich über null (Szenen gezogen). Sonst ohne Lehrer.
 - **Vorhersage:** `close` 82 % am Ziel und 50 % beides, Netz 91 und 25 %. Damit scheitert es knapp an der Ablieferung; dass die Regel erfüllt wird, erwarte ich zu 35 %. In den übrigen Szenen schafft `close` beides in 22 %.
+
+**Ergebnis der Vorprüfung (HexaPush `99b1a60`, 564 Fahrten): Regel nicht erfüllt, 6.2 wird ohne diesen Lehrer geplant.**
+
+| | am Ziel | beides |
+|---|---|---|
+| 46 ausgewählte Szenen, Netz allein (230 Fahrten) | 85,2 % | 22,6 % |
+| 46 ausgewählte Szenen, `close` (230 Fahrten) | 74,8 % | 41,3 % |
+| **Unterschied** (95-%-Bereich) | **−10,4** (−17,0 bis −3,5) | **+18,7** (+9,6 bis +27,4) |
+| 104 übrige Szenen, `close` (104 Fahrten) | 71,2 % | 19,2 % |
+
+- **Das Schonen ist Können, nicht nur Glück.** Es kostet aber auch in den Szenen Ablieferungen, in denen `close` schon einmal alles richtig gemacht hat. Abliefern geht vor (Thomas), deshalb entscheidet der erste Teil der Regel.
+- **Zuverlässig ist es nicht:** In keiner der 46 Szenen gelang `close` beides in allen 5 Wiederholungen, in 8 Szenen viermal.
+- **Vorhersage:** Das Scheitern an der Ablieferung traf zu, beide lagen aber niedriger als erwartet (`close` 75 statt 82 %, Netz 85 statt 91 %). „Beides“ lag bei 41 statt 50 %.
+
+**Folge für „ein Netz“ [O: agy]:** Ohne Lehrer wird ein einzelnes Netz das Umfahren **markierter** Dosen voraussichtlich nicht lernen. `o2m_p1_s3` löste davon 25 von 240 (NetResearch `PLAN_OBSV2_LEHRER.md`), und PPO allein hat es damals nicht gefunden. Vorschlag: 6.2 trainiert nur das **Schiebenetz** neu, auf verdeckte Zieldose, Dose im Tor und Gangstreuung. Für markierte Dosen bleibt das zweite Netz `t2_r2`. Unmarkierte und fremde Dinge bleiben bei der vorhandenen Strafe; ob dabei etwas abfällt, wird mitgemessen, ist aber kein Abnahmeziel.
+
+**Ausrichtung nicht runder Dinge (Idee von Thomas) [I]:** sinnvoll, am meisten bei **liegenden Dosen**, denn die Achse sagt, wohin sie rollen. Meine Empfehlung:
+- **Form:** Achse ohne Vorn und Hinten, als `cos 2θ` und `sin 2θ` im Roboterbild, dazu Sicherheit 0 bis 1 und **halbe Länge und halbe Breite**. Eine Richtung allein hilft nicht, solange Karte und Ausweichen nur mit Kreisen rechnen. Stehende Dosen haben Sicherheit 0.
+- **Zeitpunkt:** In die **Trainingsbeschriftung** des künftigen Detektors gleich aufnehmen, der Simulator kennt die Werte ohnehin. In `frame_objects_v1` erst zusammen mit dem Detektor, als neue Fassung. Heute liest es niemand, und ob die Achse bei 48 × 48 Bildpunkten erkennbar ist, ist offen.
