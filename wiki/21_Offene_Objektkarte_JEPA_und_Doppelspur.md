@@ -55,11 +55,15 @@ Pro Bild: bis zu N = 16 Objekt-Slots i = 0 .. 15
   z_i        : float[D]            # Kontinuierlicher Objekt-Vektor im Latent-Space (D = 16, Norm 1)
 ```
 
-**Vorgemerkte Erweiterung für `frame_objects_v2` (Ausrichtung nicht-runder Objekte, `[I]`, Thomas / HighLevel 2027-01-01):**  
+**Vorgemerkte Erweiterung für `frame_objects_v2` (Ausrichtung & Grundform nicht-runder Objekte, `[I]`, Thomas / HighLevel 2027-01-01):**  
 Für längliche Gegenstände (Klötze, liegende Dosen mit Rollrichtung) und perspektivisch auch für Pick-&-Place mit einem 2-Finger-Parallel-Greifer soll der künftige Detektor von Anfang an in seinen **Trainingsbeschriftungen** (und mit Einführung des Detektors als `frame_objects_v2`) zusätzlich vorsehen:
 - **Hauptachse (180°-symmetrisch, ohne Vorn/Hinten):** `(cos 2θ, sin 2θ)` im Roboterrahmen
 - **Orientierungs-Sicherheit:** `orient_conf ∈ [0, 1]` (bei stehenden runden Dosen / Bällen `0`)
-- **Ausdehnung:** halbe Länge & halbe Breite `(r_major, r_minor)` statt nur Kreis-Radius (Greifbreite bzw. echter Fußabdruck).  
+- **Größe & Streckung:** halbe Länge & halbe Breite `(r_major, r_minor)` (+ optional `height` im 3D-/Arm-Einsatz) statt nur Kreis-Radius — kodiert zugleich unabhängige Größe (`r_major`), Schlankheit (`r_minor / r_major`) und die Greifbreite (`2 · r_minor`).
+- **Grundform (2 kontinuierliche Form-Skalare statt starrer Klassen):**
+  - `roundness ∈ [0, 1]`: eckig (`0` = Würfel/Klotz) ↔ rund (`1` = Dose/Zylinder/Ball)
+  - `solidity ∈ [0, 1]`: voll/konvex (`1` = Klotz/Dose) ↔ konkav/hohl (`< 0,7` = `L`-, `U`- oder `O`-Form; Flächenanteil an der konvexen Hülle).
+- **Komplexe Topologie (`L`, `U`, `O`, Henkel):** bleibt bewusst im kontinuierlichen Vektor **`z[16]`** (für Wiedererkennung & gelernte Greifpunkte) – bzw. für kollisionsfreies Greifen/Umfahren lässt sich eine große `L`/`U`-Form in der 16-Slot-Karte geometrisch auch als 2–3 Einzelbalken darstellen.  
 *(In `frame_objects_v1` wird dies bewusst noch nicht als totes Feld eingebaut, solange kein Detektor es füllt; ebenso bleibt `obs_v2` für 6.2 bei 46 Werten.)*
 
 **Wie die offene Karte (Spur B) damit arbeitet:**
