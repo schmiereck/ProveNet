@@ -3208,6 +3208,8 @@ Ausnahme davor ist `1798629255` (vd18) mit 2,6 cm und 13°, der letzte Lauf vor 
 
 **Für 6.2:** Zwei Dinge getrennt halten. Der Roboter soll erst wieder normal laufen, sonst lernt das Netz einen Defekt. Zusätzlich sollte der Simulator die Schrittweite je Episode streuen (gemessen wurden 70 bis 110 % der Annahme), oder der Roboter schätzt seine Schrittweite selbst.
 
+**Nachtrag 2027-01-01, mittags (ProveNet, Deckenkamera, beim Anfahren für die Bildaufnahme):** rund 3,3 cm je Zyklus vorwärts und 17 bis 19° je Drehzyklus, also wieder nahe an den alten Werten. Thomas ist keine Änderung am Roboter bekannt. Gemessen sind aber Doppelzyklen; im Live-Lauf sind es meist einzelne, bei denen Anlauf und Anhalten mehr zählen. Ob der Gang wieder normal ist, zeigt erst der nächste Live-Lauf. Die Ursache bleibt offen.
+
 ### 14.2 Etappe 6.3a: Unbekannte Dinge im Simulator und eine offene Karte daneben (2027-01-01) [V: Simulator] [O: kein Detektor, live nichts]
 
 Der Roboter kennt bisher nur vier Dosen. Gebaut ist das Gerüst für beliebige Dinge, als Spur B neben `robot_v5` (Entwurf von antigravity freigegeben):
