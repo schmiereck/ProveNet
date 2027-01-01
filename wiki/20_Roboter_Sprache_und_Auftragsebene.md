@@ -3552,14 +3552,14 @@ Mitberichtet wird, wie oft auf dem Weg zum anderen Platz eine Dose mehr als 5 cm
 **Vorhersage:** verdeckt mit Gyro 62 statt 32 %, ohne 52 statt 27 %; normal unverändert bis +2 Punkte; auf dem Weg verschiebt er in höchstens 5 % der Fahrten etwas. Erfüllt zu 90 %. Bekannt sind 6 andere Probeszenen je Art.
 
 **Was davon für die LLM-Ebene bleibt [I]:**
-- **Der Nutzen ist groß:** Im Vorversuch ohne Bilder brachte ein zweiter Blickpunkt verdeckte Dosen in 64 statt 34 von 100 Fahrten ans Tor. Der Weg dorthin war kurz, in den angesehenen Fahrten meist 8 bis 16 Schritte.
+- **Der Nutzen sah groß aus, ist es aber nicht (korrigiert, siehe §14.9):** Verglichen wurde mit einem Roboter, der nach `not_found` aufgibt. Das LLM versucht es heute schon ein zweites Mal. Im Vorversuch ohne Bilder brachte ein zweiter Blickpunkt verdeckte Dosen in 64 statt 34 von 100 Fahrten ans Tor. Der Weg dorthin war kurz, in den angesehenen Fahrten meist 8 bis 16 Schritte.
 - **Die Angaben reichen heute schon:** `/status` enthält eigene Pose und bekannte Dosen mit Ort, `/ask` beantwortet `IS` und `SEEN`. `GO` neben, links oder rechts von einer bekannten Dose ist erlaubt. In 200 nachgerechneten Szenen war immer mindestens ein solcher Platz frei.
 - **Was fehlt, ist die Anweisung:** Der Systemtext (`bench/llm_dry.py`) sagt bei `not_found` nur „ORIENT, then again“. Das dreht wieder am selben Platz. Passender wäre: `GO` neben eine bekannte Dose, dann `GRAB` noch einmal, höchstens zweimal.
 - **Auch möglich:** `not_found` kommt auch, wenn die Dose auf der Karte steht, aber verdeckt ist. Dieselbe Anweisung hilft dort.
 
 **Folge für 6.2:** `hidden` bleibt mit 0,10 in der Mischung. Die Trainingswelt verwirft Fahrten, die enden, bevor das Netz gefragt wird, und zieht neu (`VecRLPushEnvV2._fresh`). Gelernt wird also nur, wo das Netz wirklich fährt, der wirksame Anteil liegt bei etwa 6 bis 7 %. Der `CommandStack` bleibt für das Training, wie er ist.
 
-### 14.9 Nachschauen hinter einer Dose: das LLM sagt wo, der Roboter guckt (2027-01-01) [E: Thomas] [O: Messung läuft]
+### 14.9 Nachschauen hinter einer Dose: das LLM sagt wo, der Roboter guckt (2027-01-01) [E: Thomas, Aufteilung] [V: Gewinn nicht belegt, Satz nicht übernommen]
 
 **Thomas (2027-01-01), zum Satz für das LLM:** „Ja, der Satz hört sich sinnvoll an. Als Mensch sage ich mir, wenn ich etwas suche, ja auch bewusst, ‚schaue mal hinter den Schrank‘, ‚schaue einmal unter den Tisch‘. Den Kopf dann da hinzustrecken und mal zu gucken, geht fast unbewusst und ‚automatisch‘.“
 
@@ -3581,3 +3581,20 @@ Damit ist die Grenze klar: **Wo** nachgeschaut wird, entscheidet das LLM. **Hing
 **Vorhersage:** `orient` 42 %, `beside` 58 %, `near` 60 %, `behind` 58 %. Gewählt wird `beside`. Bekannt sind 8 dieser Szenen.
 
 **Schritt 2, folgt das LLM dem Satz:** mit `qwen3:4b-instruct` auf anderen Szenen, Regel folgt nach Schritt 1.
+
+**Ergebnis Schritt 1:** In den 120 Szenen gewinnt `beside` nach der Regel, auf 100 neuen Szenen verschwindet der Vorteil.
+
+| am Ziel (10,5 cm) | `orient` (bisher) | `beside` | `near` | `behind` |
+|---|---|---|---|---|
+| 120 Szenen (0 bis 119) | 61 % | 71 % (+21 / −9, p 0,043) | 71 % (+17 / −5, p 0,017) | 70 % (+20 / −9, p 0,061) |
+| 100 neue Szenen (500 bis 599) | 52 % | 48 % (+11 / −15, p 0,56) | – | – |
+| zusammen, 220 | 57 % | 60 % (+32 / −24, **p 0,35**) | – | – |
+
+Mit drei Armen gegen denselben Vergleich war p 0,04 ein schwacher Beleg. Die neuen Szenen waren als Vergleichswert für den LLM-Test gedacht und haben das aufgedeckt.
+
+**Woran es liegt** (103 Szenen, in denen das erste `GRAB` mit `not_found` endet):
+- **Der zweite Versuch am selben Platz findet schon viel:** 58 Dosen, von einem anderen Platz 65.
+- **„Neben eine bekannte Dose“ ist oft die falsche:** Von dort ist die Zieldose nur in 69 von 101 Szenen zu sehen. Neben **der** Dose, die sie verdeckt, wäre sie es in allen 103. Welche das ist, weiß aber weder das LLM noch der Roboter.
+- **Der größere Verlust kommt nach dem Finden:** Wird die Dose beim zweiten Versuch gefunden, kommt sie nur in 37 von 58 (`orient`) und 38 von 65 Fällen (`beside`) ans Ziel. Das ist Sache des Schiebenetzes, also von 6.2.
+
+**Folge:** Die Anleitung des LLM bleibt, wie sie ist. Schritt 2 mit dem LLM entfällt, solange der Ratschlag selbst keinen belegten Gewinn bringt. Satz, `tidy`-Änderung und Messprogramm liegen mit grünen Tests auf dem HexaPush-Zweig `llm-look-beside`, nicht auf `main`.
