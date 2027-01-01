@@ -3508,3 +3508,10 @@ Dieselbe Auswahlregel: höchstens 5 Punkte seltener am Ziel als das Netz allein,
 - **Welt:** `gait=(0.75, 1.10)`, `gait_yaw=(-2.0, 2.0)`, `foreign_move_scale` −6, keine fremden Dinge, Profil `robot_v5`.
 - **Abnahme:** gegen `robot_v5`, mit und ohne Gyro. `hidden` und `second` als eigene Zahlen, Schonen wird berichtet. Bei leerem Tor zählen 10,5 cm.
 - **Ablauf:** Plan durch NetResearch nach Abschluss von 6.1, Training erst mit Thomas' eigenem Go.
+
+**Korrektur zur verdeckten Zieldose (2027-01-01):** Dass sich diese Aufgabe „im Training besonders lohnt“, war voreilig. In 64 Szenen mit `robot_v5` kommt die Dose in 23 (36 %) **nie auf die Karte**. Der Roboter dreht sich 30 Schritte am Platz und meldet `not_found`. Das Schiebenetz wird dort nie gefragt, Training kann daran nichts ändern. In den übrigen 41 Szenen liefert er 22-mal ab.
+
+- **Ursache:** Die Suche im `CommandStack` dreht nur auf der Stelle. Was vom Startplatz aus verdeckt ist, bleibt es dabei meistens.
+- **Vorschlag [O: agy]:** Nach einer erfolglosen Runde geht der Roboter an einen zweiten Platz, von dem aus der Schatten der bekannten Dosen einsehbar ist, und schaut dort noch einmal. Das ist Suchen, kein nachgebautes Schieben.
+- **Reihenfolge:** Trainingswelt und Roboter benutzen denselben `CommandStack`. Ändert sich die Suche, dann besser **vor** dem Training von 6.2.
+- **Vergleichswerte** für `robot_v5` und `o2m_p1_s3` in `goal`, `second` und `hidden`, mit normalem und gestreutem Gang: `bench/accept_push_62.py`, Szenen 0 bis 99, läuft. Szenen ab 500 bleiben für die Abnahme.
