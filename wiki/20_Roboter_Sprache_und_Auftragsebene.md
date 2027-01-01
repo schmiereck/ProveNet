@@ -3207,3 +3207,25 @@ Ausnahme davor ist `1798629255` (vd18) mit 2,6 cm und 13°, der letzte Lauf vor 
 **Folge:** Mit Gyro stimmt die Drehung trotzdem, die Weglänge nicht. Nachgespielt mit kürzerem angenommenem Weg (0,7 statt 0,9) sinkt der mittlere Positionsfehler heute von 9,0 auf 6,6, von 9,9 auf 8,9 und von 6,4 auf 5,9 cm. Bei fünf älteren Läufen mit normalem Gang wird er größer (z. B. 2,9 → 6,5 cm). Der schwache Gang erklärt also einen Teil der ungenauen Position von heute. Das ist eine nachträgliche Diagnose, keine neue Einstellung.
 
 **Für 6.2:** Zwei Dinge getrennt halten. Der Roboter soll erst wieder normal laufen, sonst lernt das Netz einen Defekt. Zusätzlich sollte der Simulator die Schrittweite je Episode streuen (gemessen wurden 70 bis 110 % der Annahme), oder der Roboter schätzt seine Schrittweite selbst.
+
+### 14.2 Etappe 6.3a: Unbekannte Dinge im Simulator und eine offene Karte daneben (2027-01-01) [V: Simulator] [O: kein Detektor, live nichts]
+
+Der Roboter kennt bisher nur vier Dosen. Gebaut ist das Gerüst für beliebige Dinge, als Spur B neben `robot_v5` (Entwurf von antigravity freigegeben):
+
+- **Simulator:** `Randomization(foreign=(von, bis))` stellt Dosen ohne Sticker, Klötze und Tassen auf den Tisch, mit eigenem Zufallsstrom und festem Körper. Standard ist keine. Im Trainings-Simulator heißt der Parameter `RLPushEnvV2(foreign=…)`.
+- **Vertrag `frame_objects_v1`** (`robot/planner/frame_objects.py`): 16 Plätze ohne feste Reihenfolge mit `obj, dx, dy, radius, z[16]`, dazu Gültigkeit und Quelle je Platz und eine Version. Die vier Dosen stehen darin wie alles andere. `check()` lehnt alles ab, was den Vertrag bricht.
+- **Quelle:** bisher nur die Wahrheit des Simulators mit einstellbarem Fehler, in jedem Platz als `sim_oracle` gekennzeichnet (`sim/frame_oracle.py`). `z` entsteht dort aus Art, Farbe und Größe. Ein Netz, das die Plätze aus dem Bild füllt, gibt es noch nicht.
+- **Offene Karte** (`robot/planner/open_map.py`): ordnet nach Ort und Aussehen zu, zeigt ein Ding ab zwei Sichtungen und vergisst es, wenn es fünfmal im Bild sein müsste und fehlt. Die Pose übernimmt sie von Spur A.
+- **Anzeige:** blasse Kreise unter allem anderen in `map_view` (`extra_objects`). Ansehen: `python tools/sim_view.py --foreign 3`.
+
+**Pflichtprüfung:**
+
+| Prüfung | Ergebnis |
+|---|---|
+| Ohne unbekannte Dinge gegen den Stand davor (`f8cfdb9`) | 22 Szenen mit Bildern (10 davon mit dem Aussehen der Abnahme) und 12 ganze Läufe mit dem Netz von `robot_v5`: bitgleich |
+| Spur A mit und ohne offene Karte | gleiche Aktionen, Posen und Dosenwege, mit und ohne unbekannte Dinge (fester Test) |
+| Offene Karte, der Roboter dreht sich einmal, 36 neue Aufstellungen | 1 von 232 Dingen fehlt, 1 überzählig |
+
+Der Suchkreis war zuerst fest 12 cm groß. In 70 cm Entfernung liegen zwei Sichtungen derselben Dose aber bis 13 cm auseinander, sie zählte dann doppelt. Jetzt wächst er mit der Entfernung (6 cm + 14 %, mindestens 10 cm); in denselben 36 Aufstellungen sinken die überzähligen Dinge von 3 auf 1.
+
+**Grenzen:** Der Fehler der Quelle ist angenommen, nicht gemessen (Richtung 1,5°, Entfernung 8 %, 10 % übersehen). Die Zahl für die offene Karte stammt mit der wahren Pose des Roboters und sagt nichts über das echte Kamerabild. Spur A weicht den unbekannten Dingen nicht aus, sie weiß nichts von ihnen. Wie oft sie dagegen stößt, ist noch nicht gemessen.
