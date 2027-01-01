@@ -3192,7 +3192,7 @@ Alle Schritte 0–5 des Fahrplans vom 2026-12-26 (§10.3) sind abgeschlossen (`r
 - **Architektin (`antigravity`):** gibt direkt Go/No-Go für Diagnosen, Verträge, Abnahmeregeln, Simulatorläufe und Code-Reviews innerhalb der Etappe 6.
 - **Thomas' eigenes Go zwingend für:** Live-Läufe am Roboter (direkt bei ProveNet), große Trainingsläufe (6.1, 6.2), Modell-Downloads, externe API-Modelle und Profil-Umstellungen (`robot_v5` / neues Profil).
 
-### 14.1 Vorab-Check Bewegungsmodell: Der Gang ist seit dem 31.12. abends schwächer (2027-01-01) [V: Gyro und Deckenkamera] [O: Ursache am Roboter]
+### 14.1 Vorab-Check Bewegungsmodell: Der Gang war vom 31.12. abends bis zum Servotausch am 01.01. schwächer (2027-01-01) [V: Gyro und Deckenkamera] [E: Thomas, zwei Servos getauscht] [O: Gang-Messung mit einzelnen Schritten]
 
 Median je Schritt, abseits der Banden, aus 26 Live-Läufen seit dem 30.12. (`HexaPush/data/llm_step5/gait.py`, lokal):
 
@@ -3202,13 +3202,15 @@ Median je Schritt, abseits der Banden, aus 26 Live-Läufen seit dem 30.12. (`Hex
 | links (Gyro) | 14 bis 18° | 12 bis 13° | 16,2° |
 | rechts (Gyro) | 14 bis 17° | 11 bis 12° | 16,1° |
 
-Ausnahme davor ist `1798629255` (vd18) mit 2,6 cm und 13°, der letzte Lauf vor dem Servo-Ausfall. Ob das ein Vorzeichen war, ist nicht belegt. Der Übergang liegt am Abend des 31.12. (`1798737066`: 3,1 cm, `1798737494`: 2,4 cm). Ein Schritt dauert unverändert 1,0 s, am Takt liegt es nicht. Die Ursache (Akku, Servo, Kalibrierung) ist offen; die Läufe zeichnen die Spannung nicht auf.
+Ausnahme davor ist `1798629255` (vd18) mit 2,6 cm und 13°, der letzte Lauf vor dem Servo-Ausfall. Ob das ein Vorzeichen war, ist nicht belegt. Der Übergang liegt am Abend des 31.12. (`1798737066`: 3,1 cm, `1798737494`: 2,4 cm). Ein Schritt dauert unverändert 1,0 s, am Takt liegt es nicht. Zur Ursache siehe die Nachträge unten.
 
 **Folge:** Mit Gyro stimmt die Drehung trotzdem, die Weglänge nicht. Nachgespielt mit kürzerem angenommenem Weg (0,7 statt 0,9) sinkt der mittlere Positionsfehler heute von 9,0 auf 6,6, von 9,9 auf 8,9 und von 6,4 auf 5,9 cm. Bei fünf älteren Läufen mit normalem Gang wird er größer (z. B. 2,9 → 6,5 cm). Der schwache Gang erklärt also einen Teil der ungenauen Position von heute. Das ist eine nachträgliche Diagnose, keine neue Einstellung.
 
 **Für 6.2:** Zwei Dinge getrennt halten. Der Roboter soll erst wieder normal laufen, sonst lernt das Netz einen Defekt. Zusätzlich sollte der Simulator die Schrittweite je Episode streuen (gemessen wurden 70 bis 110 % der Annahme), oder der Roboter schätzt seine Schrittweite selbst.
 
-**Nachtrag 2027-01-01, mittags (ProveNet, Deckenkamera, beim Anfahren für die Bildaufnahme):** rund 3,3 cm je Zyklus vorwärts und 17 bis 19° je Drehzyklus, also wieder nahe an den alten Werten. Thomas ist keine Änderung am Roboter bekannt. Gemessen sind aber Doppelzyklen; im Live-Lauf sind es meist einzelne, bei denen Anlauf und Anhalten mehr zählen. Ob der Gang wieder normal ist, zeigt erst der nächste Live-Lauf. Die Ursache bleibt offen.
+**Nachtrag 2027-01-01, mittags (ProveNet, Deckenkamera, beim Anfahren für die Bildaufnahme):** rund 3,3 cm je Zyklus vorwärts und 17 bis 19° je Drehzyklus, also wieder nahe an den alten Werten. Thomas ist keine Änderung am Roboter bekannt. Gemessen sind aber Doppelzyklen; im Live-Lauf sind es meist einzelne, bei denen Anlauf und Anhalten mehr zählen. Ob der Gang wieder normal ist, zeigt erst der nächste Live-Lauf.
+
+**Nachtrag 2, Ursache (Thomas, 2027-01-01):** Ein Servo bewegte sich nicht mehr richtig. Thomas hat am Vormittag zwischen den Läufen zwei Servos getauscht und neu kalibriert. Dazu passen die Messwerte: Der letzte Live-Lauf um 10:20 Uhr (`1798795242`) war noch schwach (2,5 cm, 11°), die Anfahrten mittags waren wieder kräftig. Alle Live-Läufe vom 31.12. 18:18 Uhr bis 01.01. 10:20 Uhr sind also mit nachlassendem Servo gefahren; ihre Wege je Schritt taugen nicht als Maß für den gesunden Roboter. Nach dem Tausch fehlt noch eine Messung mit einzelnen Schritten, auch ob er geradeaus läuft: Nach dem Tausch am 30.12. waren es zunächst 1,15° Drehung je Vorwärtsschritt.
 
 ### 14.2 Etappe 6.3a: Unbekannte Dinge im Simulator und eine offene Karte daneben (2027-01-01) [V: Simulator] [O: kein Detektor, live nichts]
 
