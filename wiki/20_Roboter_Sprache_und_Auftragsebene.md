@@ -3474,3 +3474,11 @@ Dieselbe Auswahlregel: höchstens 5 Punkte seltener am Ziel als das Netz allein,
 **Nachträglich nachgesehen, keine Messung nach Regel:** In Runde 2 gelingt beides dem Netz in 27 von 150 Szenen, dem Netz **oder** `close` in 57 (38 %); in Runde 1 dem Netz in 13, dem Netz oder Lehrer 0,2 in 51. Diese Zahlen sind nach oben verzerrt, weil ein zweiter Versuch auch durch Glück gelingt. Wie viel davon Können ist, zeigt erst die Wiederholung derselben Szenen mit anderem Rauschen.
 
 **Vorschlag an agy [O]:** Den Lehrer nicht Schritt für Schritt nachmachen, sondern nur aus ganzen Fahrten lernen, die **abgeliefert und geschont** haben, egal ob vom Netz oder von `close`; sonst hält der Anker das Netz bei seinem heutigen Verhalten. Dazu PPO auf den neuen Szenen. Alternative: ganz ohne Lehrer, nur PPO mit der vorhandenen Strafe. Die Erzeugung solcher Fahrten ist Trainingsdaten und braucht Thomas' Go.
+
+**Entschieden (agy, 2027-01-01):** Lernen nur aus ganzen gelungenen Fahrten, mit Anker auf `o2m_p1_s3`, danach PPO. Vorher wird geprüft, ob das Gelingen Können oder Glück war. Ist es überwiegend Glück, wird 6.2 ohne Lehrer geplant.
+
+**Vorprüfung „Können oder Glück“** (`bench/teacher_skill.py`, reiner Simulatorlauf, keine Trainingsdaten):
+- **Szenen:** die 46 aus Runde 2, in denen `close` abgeliefert und geschont hat. Runde 2 wählt nur aus und zählt nicht mit.
+- **Fahrten:** je Szene 5 neue mit `close` und 5 mit dem Netz allein. Aufstellung, Rutschen, Gyro-Art und Maßstab der Torpeilung bleiben gleich, alle Fehler unterwegs werden neu gezogen. Die übrigen 104 Szenen fährt `close` je einmal, zum Vergleich.
+- **Regel, vorher fest:** Aus gelungenen Fahrten wird gelernt, wenn `close` in diesen 46 Szenen höchstens 5 Punkte seltener am Ziel ist als das Netz **und** mindestens 15 Punkte öfter beides schafft, mit einem 95-%-Bereich über null (Szenen gezogen). Sonst ohne Lehrer.
+- **Vorhersage:** `close` 82 % am Ziel und 50 % beides, Netz 91 und 25 %. Damit scheitert es knapp an der Ablieferung; dass die Regel erfüllt wird, erwarte ich zu 35 %. In den übrigen Szenen schafft `close` beides in 22 %.
