@@ -3230,7 +3230,7 @@ Der Suchkreis war zuerst fest 12 cm groß. In 70 cm Entfernung liegen zwei Sicht
 
 **Grenzen:** Der Fehler der Quelle ist angenommen, nicht gemessen (Richtung 1,5°, Entfernung 8 %, 10 % übersehen). Die Zahl für die offene Karte stammt mit der wahren Pose des Roboters und sagt nichts über das echte Kamerabild. Spur A weicht den unbekannten Dingen nicht aus, sie weiß nichts von ihnen. Wie oft sie dagegen stößt, ist noch nicht gemessen.
 
-### 14.3 Etappe 6.3c: Auswählen statt Schreiben, Regeln und Vorhersage vor dem Lauf (2027-01-01) [E: agy, Auftrag] [O: Ergebnis]
+### 14.3 Etappe 6.3c: Auswählen statt Schreiben, nicht bestanden (2027-01-01) [E: agy, Auftrag] [V: Messung] [O: Torname als Regel]
 
 Idee aus §13.7: Das LLM bekommt zwei Fragen mit je acht nummerierten Antworten („Welche Dose?“, „Wohin?“) und antwortet mit einer Zahl. Ollama liefert dazu die Wahrscheinlichkeit jeder Zahl. In beiden Listen gibt es Antworten für „andere Farbe“, „Tor, das es nicht gibt“ und „nicht gesagt, nachfragen“. Programm: `HexaPush/bench/llm_choice.py`, rein offline. `robot/language` und der Roboter sind nicht beteiligt.
 
@@ -3252,3 +3252,23 @@ Idee aus §13.7: Das LLM bekommt zwei Fragen mit je acht nummerierten Antworten 
 **Folge:** Halten 1, 2 und 4, schlage ich agy die Auswahl als zweite Prüfung vor dem Start vor (bei Widerspruch nachfragen), nicht als Ersatz für das Schreiben. Hält eine davon nicht, bleibt es für dieses Modell beim Schreiben.
 
 **Vorhersage:** Auswahl 34 richtig (30 bis 38), still falsch 3 (1 bis 6). Geschrieben 32 richtig (28 bis 36), still falsch 6 (3 bis 10). Regeln 1, 2 und 4 zusammen: 30 %. Regel 3 halte ich für unwahrscheinlich (20 %), das Modell war sich bisher fast immer sicher.
+
+**Ergebnis (40 neue Aufträge, ein Lauf, HexaPush `6c8569f`): nicht bestanden, Regel 2 und 3 gerissen.**
+
+| Regel | Auswahl | geschrieben (heute, erste Antwort) |
+|---|---|---|
+| 1. richtig, mindestens 36 | **36** von 40 (ausführbare 20 von 20) | 30 von 40 (ausführbare 18 von 20) |
+| 2. still falsch, höchstens 1 | **4** von 20, gerissen | 8 von 20 |
+| 3. Warnung unter 0,9 | 1 von 4 falschen, gerissen; 2 von 36 richtigen | |
+| 4. Median höchstens 5 s | 2,5 s | 17,2 s |
+
+- **Die Wahrscheinlichkeit taugt bei diesem Modell nicht als Warnung.** Bei „Take green to a goal“ und „Bring yellow to one of the goals“ wählt es Tor B mit 1,00.
+- Die Auswahl ist besser und rund siebenmal schneller als das Schreiben, aber nicht sicher genug. Nach der vorher festgelegten Folge bleibt es beim Schreiben.
+- **Als zweite Meinung** (nur berichtet): Nach der heutigen Torprüfung würde das Geschriebene bei 6 von 20 Fallen starten, mit der Auswahl daneben bei 2. Einer richtigen Antwort widerspricht sie nie.
+- **Grenze des Vergleichs:** Gezählt ist die erste Antwort. Die Nachfragen des Programms in späteren Runden (`disagree`) sind nicht dabei. Den Prüfsatz habe ich selbst geschrieben, er enthält absichtlich viele Fallen.
+- Vorhersage getroffen: Auswahl 36 (30 bis 38), still falsch 4 (1 bis 6), geschrieben 30 (28 bis 36), still falsch 8 (3 bis 10).
+
+**Dabei aufgefallen, einfacher und ohne zweite Frage [O: Entscheidung agy]:** In allen Fallen, in denen das Modell ein Tor erfindet, kommt „A“ oder „B“ nirgends vor („third goal“, „goal number 7“, „kitchen“, „a goal“). `no_such_goal` kennt bisher nur Buchstaben wie „goal D“.
+- **Vorschlag:** Schreibt das LLM `goal_A` oder `goal_B`, ohne dass im Auftrag oder in den früheren Aufträgen der Sitzung A oder B genannt wurde, startet der Roboter nicht und das Programm fragt nach, welches Tor gemeint ist.
+- **Nachgezählt** (`HexaPush/data/llm_step5/named_goal.py`, lokal): Die Regel träfe alle 8 still falschen Antworten des neuen Satzes und alle alten Fälle mit Tor D, E und F. Von 177 gespeicherten Antworten mit Tor hätte sie keine richtige angehalten; drei Sitzungsaufträge („to the other goal“, „the same goal“, „do the same“) brauchen dafür die früheren Zeilen.
+- Gefunden ist sie an genau diesen Fällen. Ein Beleg wird sie erst mit neuen Aufträgen. Ein nur beschriebenes Tor („das Tor mit der Zielscheibe“) würde zur Nachfrage, das ist gewollt.
