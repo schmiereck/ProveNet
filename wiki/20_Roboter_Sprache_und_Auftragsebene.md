@@ -3404,3 +3404,30 @@ Halten beide, taugt der vorhandene Kanal für beliebige Hindernisse. Sonst gehö
 - In 131 von 150 Fahrten, in denen es gefahren ist, hat es wieder abgegeben. Bei den markierten Dosen war es ähnlich (87 %).
 - **Vorhersage:** `way` getroffen (24 und 38 %), `some` verfehlt: heute 62 statt 25 %, mit Brücke 59 statt 42 %. Die 16 Probe-Aufstellungen waren dort ungewöhnlich schwer. Am Tor getroffen.
 - **Grenze:** Ort, Größe und Aussehen der Dinge kommen aus dem Simulator mit angenommenem Fehler. Mit einem echten Detektor wird es eher schlechter.
+
+### 14.7 Vorbereitung für 6.2: Trainingswelt und Lehrer (2027-01-01) [E: agy, ein Netz, Plätze und Aufgaben] [O: Messung des Lehrers läuft, kein Training]
+
+**Entschieden (agy, nach §14.6):**
+- **Ein** `obs_v2`-Netz soll am Ende beide heutigen ersetzen. Bis es die Abnahme besteht, bleibt `robot_v5` unverändert.
+- Der Vertrag bleibt bei 46 Werten. Die drei Plätze für andere Dosen heißen künftig „die drei nächsten Dinge außer der Zieldose“. Unbekanntes bekommt **keine** Markierung: Ohne Markierung heißt sanft schonen, mit Markierung ausdrücklicher Wunsch aus dem Auftrag. Größere Dinge rücken um den Unterschied im Radius näher, höchstens bis 5 cm.
+- Zweite Dose im Tor: Danebenstellen bis 14 cm zählt. Bei leerem Tor bleiben 10,5 cm das Hauptmaß.
+- Freie Ziele bleiben in der Mischung (25 %), liegende Dosen bleiben bei 8 %. Ihre Rollphysik ist nicht gegen echte Aufnahmen geprüft.
+
+**Gebaut (HexaPush), im Standard alles aus:**
+
+| Teil | Schalter |
+|---|---|
+| andere Dose steht schon im Tor | Aufgabe `second`, Belohnung `beside_bonus` |
+| andere Dose verdeckt die Zieldose vom Start aus | Aufgabe `hidden` |
+| Gang je Episode gestreut | `gait=(0.75, 1.10)`; Drehung je Vorwärtsschritt `gait_yaw` |
+| unbekannte Dinge, die der Roboter sieht | `foreign=(1, 3), see_things=True` |
+| Lehrer schont auch Unmarkiertes | `AvoidTeacher(foreign=Anteil, every=True)` |
+
+- **Gleich geblieben:** 12 Läufe mit dem Netz von `robot_v5` und 12 Läufe mit Lehrer sind bitgleich zum Stand davor.
+- **`gait_yaw` ist neu dazugekommen:** Der Trainings-Simulator nimmt beim Vorwärtsgehen +1,3° je Schritt an (Mittel vom Dezember). Nach dem Servotausch sind es −1,0 bis −1,4° (§14.1). Ein Netz, das nur eine Richtung kennt, hinge vom Servo ab. Vorschlag: −2 bis +2°.
+
+**Messung des Lehrers** (`bench/teacher_gentle.py`): Er zählt eine Dose ohne Markierung heute mit 0,2 einer markierten. Schont er mit 0,5 oder 1,0 mehr und liefert trotzdem ab? Je 50 neue Szenen mit Dose am Weg (`plain`), fremden Dingen (`things`), Dose im Tor (`second`) und verdeckter Zieldose (`hidden`), verglichen mit dem Startnetz `o2m_p1_s3` allein. Es entstehen keine Trainingsdaten.
+
+**Auswahl, vorher fest:** Unter den Anteilen, die über alle 200 Szenen höchstens 5 Punkte seltener am Ziel sind als das Netz allein, der mit den meisten Fahrten „am Ziel und nichts über 5 cm verschoben“. Hält keiner die 5 Punkte, ist dieser Lehrer für 6.2 so nicht geeignet. Das ist eine Auswahl, keine Abnahme.
+
+**Vorhersage:** Netz allein am Ziel 75 %, beides zusammen 22 %. Lehrer 0,2: 72 und 30 %; 0,5: 68 und 36 %; 1,0: 62 und 38 %. Gewählt wird 0,2 oder 0,5; zu 25 % hält keiner. Bekannt ist ein Probelauf mit 3 dieser 50 Szenen je Art.
