@@ -3115,3 +3115,16 @@ Gefahren von ProveNet auf Thomas' Go, HexaPush `1b8a906`, Episode `live_fsm_live
 **Warum Grün so lange dauerte:** `GRAB` war nach 7 Schritten fertig gemeldet, Grün lag zwei Schritte später aber wieder neben dem Greifer. Danach rangierte er rund 160 Schritte auf engem Raum zwischen Bande und Blau. In der Zeit lag seine eigene Position 13 bis 20 cm daneben (später bis 25 cm), galt aber als sicher. Mit Grün im Greifer war er schon auf freier Strecke Richtung Tor A, als die Grenze von 200 Schritten für `TRANSPORT` ihn anhielt. Das LLM wiederholte den Auftrag, das Programm ließ das überflüssige `GRAB` weg, und nach 35 Schritten war Grün am Tor.
 
 **Vorgemerkt, nichts davon vor Sitzung 3:** (1) Position beim Rangieren dicht an der Bande. (2) `TRANSPORT` bricht ab, obwohl er gerade vorankommt. (3) „What do you see?“ soll auch nennen, was nur auf der Karte steht.
+
+### 13.57 Sitzung 3: Gelb am Tor A, Rot nicht berührt; zweiter Auftrag kam zu spät (2027-01-01) [V: Live] [O: zweiter Auftrag]
+
+ProveNet auf Thomas' Go, HexaPush `1b8a906`, Episode `live_fsm_live_task0_1798766481`, 109 Schritte, ohne Hilfe.
+
+| Auftrag | Ergebnis |
+|---|---|
+| Bring yellow to goal A, but do not touch red. | 4,5 cm neben der Tormitte, Rot 0,1 cm bewegt (Messgrenze). Leichter Fall: Rot stand nicht im Weg |
+| Bring green to goal B and avoid blue. (Thomas' Wortlaut) | richtig verstanden, nicht gefahren: Der Auftrag kam 388 s nach dem letzten, der Roboter wartet nur 300 s. Kein Fehler des Roboters, zählt nicht als Fahrt |
+
+**Gefunden:** (1) Das LLM schrieb „no can was touched“, das kann es nicht wissen. Das Programm setzte zwar den richtigen Satz dahinter („I cannot tell whether I touched it“), zusammen widerspricht sich das. Der Satz des LLM muss in diesem Fall weg. (2) Nach Ablauf der Wartezeit nimmt `llm_live` noch einen Auftrag an und lässt das LLM gut 60 s rechnen, statt gleich zu sagen, dass der Lauf zu Ende ist. (3) 300 s sind für einen Menschen knapp; für Sitzungen ab jetzt `--command-wait 900`.
+
+**Zwischenstand zur Vorhersage aus §13.53** (Sitzungen 1, 2 wiederholt, 3): verstanden 7 von 7 (Vorhersage 6); am Tor ohne Hilfe, 10,5 cm: 4 von 4 gefahrenen (Vorhersage 3 von 4 bis 5); abgelieferte Dose beim nächsten Auftrag weggezogen: 0, geprüft an einem Fall; falsche Aussage: keine, aber eine unbelegte („no can was touched“, traf zu). Nicht mitgezählt ist der abgebrochene erste Versuch von Sitzung 2, in dem Grün nicht gefunden wurde (§13.55).
