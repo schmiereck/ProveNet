@@ -3405,7 +3405,7 @@ Halten beide, taugt der vorhandene Kanal für beliebige Hindernisse. Sonst gehö
 - **Vorhersage:** `way` getroffen (24 und 38 %), `some` verfehlt: heute 62 statt 25 %, mit Brücke 59 statt 42 %. Die 16 Probe-Aufstellungen waren dort ungewöhnlich schwer. Am Tor getroffen.
 - **Grenze:** Ort, Größe und Aussehen der Dinge kommen aus dem Simulator mit angenommenem Fehler. Mit einem echten Detektor wird es eher schlechter.
 
-### 14.7 Vorbereitung für 6.2: Trainingswelt und Lehrer (2027-01-01) [E: agy, ein Netz, Plätze und Aufgaben] [O: Messung des Lehrers läuft, kein Training]
+### 14.7 Vorbereitung für 6.2: Trainingswelt und Lehrer (2027-01-01) [E: agy, ein Netz, Plätze und Aufgaben] [V: Lehrer in Runde 1 nicht geeignet] [O: Runde 2 läuft, kein Training]
 
 **Entschieden (agy, nach §14.6):**
 - **Ein** `obs_v2`-Netz soll am Ende beide heutigen ersetzen. Bis es die Abnahme besteht, bleibt `robot_v5` unverändert.
@@ -3431,3 +3431,29 @@ Halten beide, taugt der vorhandene Kanal für beliebige Hindernisse. Sonst gehö
 **Auswahl, vorher fest:** Unter den Anteilen, die über alle 200 Szenen höchstens 5 Punkte seltener am Ziel sind als das Netz allein, der mit den meisten Fahrten „am Ziel und nichts über 5 cm verschoben“. Hält keiner die 5 Punkte, ist dieser Lehrer für 6.2 so nicht geeignet. Das ist eine Auswahl, keine Abnahme.
 
 **Vorhersage:** Netz allein am Ziel 75 %, beides zusammen 22 %. Lehrer 0,2: 72 und 30 %; 0,5: 68 und 36 %; 1,0: 62 und 38 %. Gewählt wird 0,2 oder 0,5; zu 25 % hält keiner. Bekannt ist ein Probelauf mit 3 dieser 50 Szenen je Art.
+
+**Ergebnis Runde 1 (HexaPush `3df64a1`, 800 Fahrten): kein Anteil hält die 5 Punkte.** So darf der Lehrer das Netz nicht unterrichten.
+
+| 200 Szenen | am Ziel | nichts über 5 cm verschoben | beides | Schritte, Median |
+|---|---|---|---|---|
+| Netz allein | **74,5 %** | 25 % | 6,5 % | 89 |
+| Lehrer 0,2 | 54,5 % (+18 / −58) | 53,5 % | 25 % | 162 |
+| Lehrer 0,5 | 54,5 % (+18 / −58) | 52,5 % | 24 % | 162 |
+| Lehrer 1,0 | 45,5 % (+19 / −77) | 54,5 % | 20,5 % | 176 |
+
+- Er schont gut doppelt so oft, verliert aber 20 bis 29 Punkte am Ziel. „Lieber abliefern“ (Thomas) ist damit verletzt. Ein höherer Anteil schont nicht mehr, 0,2 reicht.
+- **Woran es liegt** (49 Fahrten, die nur der Lehrer 0,2 verliert; ohne `hidden`): 24-mal fährt er zu lange herum (19 `unreachable`, 5 Zeit). 23-mal meldet der Roboter „fertig“, die Dose steht aber neben oder kurz vor dem Ziel, oft 1 bis 5 cm außerhalb der Grenze. Der Lehrer antwortet in rund 80 % der Schritte, auch auf den letzten Zentimetern am Tor.
+- **Verdeckte Zieldose:** Auch das Netz allein schafft nur 36 %. Diese Aufgabe lohnt sich im Training also besonders. Der Lehrer hilft hier nicht.
+- **Vorhersage verfehlt:** Erwartet waren 72, 68 und 62 % am Ziel. Dass zu 25 % keiner hält, war als Möglichkeit genannt.
+
+**Runde 2: der Lehrer bekommt kleinere Rollen.** Anteil 0,2, neue Szenen 50 bis 99 je Art, `plain`, `things` und `second` (150 Szenen):
+
+| Arm | Der Lehrer antwortet |
+|---|---|
+| `short` | wie bei `robot_v5`: nach 10 Schritten ohne Fortschritt oder 40 Schritten fährt das Netz den Befehl zu Ende |
+| `close` | nur bei Dingen bis 13 cm neben dem Weg oder 17 cm vom Roboter (sonst 21 und 25) |
+| `goal` | nicht auf den letzten 25 cm zum Ziel |
+
+Dieselbe Auswahlregel: höchstens 5 Punkte seltener am Ziel als das Netz allein, darunter der mit den meisten Fahrten, in denen beides gelingt. **Vorhersage:** Netz allein 85 % am Ziel und 8 % beides; `short` 80 und 20 %, `close` 72 und 24 %, `goal` 72 und 25 %. Gewählt wird `short` zu 55 %, keiner zu 35 %.
+
+**Offen, falls `short` gewinnt:** Die Rückgabe nach 40 Schritten hängt an der Vorgeschichte, die das Netz in seinen 46 Werten nicht sieht. Ob ein einzelnes Netz das trotzdem lernen kann, muss NetResearch beurteilen.
