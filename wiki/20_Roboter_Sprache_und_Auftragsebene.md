@@ -3359,7 +3359,7 @@ Der Rest zu 100 % sind Dosen, die nicht auf der Karte stehen (meist noch nicht g
 
 **Fehlt noch, erst mit Kandidat:** `live_fsm` schickt dem Karten-Netz das Kamerabild mit (HighLevel), `policy_server` nimmt `u48` auch als Karten-Netz (NetResearch).
 
-### 14.6 Spur B: Stößt `robot_v5` gegen unbekannte Dinge, und hilft das zweite Netz? (2027-01-01) [E: agy, Auftrag] [O: Lauf steht aus]
+### 14.6 Spur B: Stößt `robot_v5` gegen unbekannte Dinge, und hilft das zweite Netz? (2027-01-01) [E: agy, Auftrag] [V: Simulator, Regel 1 nicht erfüllt, gehört in 6.2]
 
 **Frage:** Der Roboter kennt nur vier Dosen. Wie oft verschiebt er heute andere Dinge? Und reicht es, sie dem vorhandenen Ausweich-Netz wie eine markierte Dose zu zeigen?
 
@@ -3382,3 +3382,25 @@ Halten beide, taugt der vorhandene Kanal für beliebige Hindernisse. Sonst gehö
 **Was vorher bekannt war:** Probelauf mit 16 verbrauchten Aufstellungen. Danach geändert ist nur eine Schwelle: Jedes achte fremde Ding wurde wegen seines Aussehens für eine unserer Dosen gehalten (0,9 → 0,96). Zum Vergleich die markierten Dosen aus §13: Mit dem zweiten Netz bleibt sie in 50 % der Fälle auf 5 cm genau stehen, ohne in 30 %. Viel mehr ist von der Brücke nicht zu erwarten.
 
 **Vorhersage:** Kein Ding über 5 cm verschoben: `some` heute 25 % (15 bis 35), mit Brücke 42 % (30 bis 52); `way` heute 30 % (20 bis 40), mit Brücke 38 % (28 bis 48). Am Tor: ohne Dinge 80 %, `some` heute 68 %, mit Brücke 70 %. Regel 1 hält zu 75 %, Regel 2 zu 75 %, beide zu 55 %.
+
+**Ergebnis (HexaPush `2a6c368`, 500 Fahrten, 39 Minuten): Regel 1 nicht erfüllt.** Zeigen allein genügt nicht, das Ausweichen vor beliebigen Dingen gehört in 6.2.
+
+| Regel (200 Paare) | heute | mit Brücke | |
+|---|---|---|---|
+| 1. kein Ding über 5 cm verschoben | 43 % | 48,5 % | +30 / −19, p = 0,15: **nicht erfüllt** |
+| 2. Dose am Tor (10,5 cm) | 73 % | 71,5 % | −1,5 Punkte: erfüllt |
+
+| Aufgabe (je 100) | kein Ding über 5 cm verschoben | am Tor 10,5 cm | am Tor 14 cm | Schritte, Median |
+|---|---|---|---|---|
+| ohne fremde Dinge | – | 79 % | 87 % | 82 |
+| `some`, heute | 62 % | 76 % | 83 % | 78 |
+| `some`, Brücke | 59 % | 71 % | 80 % | 98 |
+| `way`, heute | 24 % | 70 % | 78 % | 84 |
+| `way`, Brücke | 38 % (p = 0,016) | 72 % | 78 % | 98 |
+
+- **Heute:** Stehen 1 bis 3 Dinge irgendwo, verschiebt `robot_v5` in 38 % der Fahrten eins um mehr als 5 cm. Steht eins nah am Weg, sind es 76 %, im Mittel 31 cm. Ans Ziel kommt die Dose trotzdem fast so oft (76 und 70 statt 79 %, beides nicht gesichert).
+- **Die Brücke hilft nur, wenn das Ding wirklich am Weg steht**, und vor allem 4 bis 10 cm daneben. Dafür wurde das zweite Netz auch trainiert. Genau auf dem Weg (0 bis 4 cm) ändert sie wenig (28 auf 31 % von 36 Fällen).
+- **Bei Dingen irgendwo nützt sie nichts** und kostet rund 20 Schritte. Das zweite Netz übernimmt schon, wenn etwas in 25 cm Nähe steht.
+- In 131 von 150 Fahrten, in denen es gefahren ist, hat es wieder abgegeben. Bei den markierten Dosen war es ähnlich (87 %).
+- **Vorhersage:** `way` getroffen (24 und 38 %), `some` verfehlt: heute 62 statt 25 %, mit Brücke 59 statt 42 %. Die 16 Probe-Aufstellungen waren dort ungewöhnlich schwer. Am Tor getroffen.
+- **Grenze:** Ort, Größe und Aussehen der Dinge kommen aus dem Simulator mit angenommenem Fehler. Mit einem echten Detektor wird es eher schlechter.
