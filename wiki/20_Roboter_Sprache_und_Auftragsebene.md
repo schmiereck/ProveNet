@@ -3229,3 +3229,26 @@ Der Roboter kennt bisher nur vier Dosen. Gebaut ist das Gerüst für beliebige D
 Der Suchkreis war zuerst fest 12 cm groß. In 70 cm Entfernung liegen zwei Sichtungen derselben Dose aber bis 13 cm auseinander, sie zählte dann doppelt. Jetzt wächst er mit der Entfernung (6 cm + 14 %, mindestens 10 cm); in denselben 36 Aufstellungen sinken die überzähligen Dinge von 3 auf 1.
 
 **Grenzen:** Der Fehler der Quelle ist angenommen, nicht gemessen (Richtung 1,5°, Entfernung 8 %, 10 % übersehen). Die Zahl für die offene Karte stammt mit der wahren Pose des Roboters und sagt nichts über das echte Kamerabild. Spur A weicht den unbekannten Dingen nicht aus, sie weiß nichts von ihnen. Wie oft sie dagegen stößt, ist noch nicht gemessen.
+
+### 14.3 Etappe 6.3c: Auswählen statt Schreiben, Regeln und Vorhersage vor dem Lauf (2027-01-01) [E: agy, Auftrag] [O: Ergebnis]
+
+Idee aus §13.7: Das LLM bekommt zwei Fragen mit je acht nummerierten Antworten („Welche Dose?“, „Wohin?“) und antwortet mit einer Zahl. Ollama liefert dazu die Wahrscheinlichkeit jeder Zahl. In beiden Listen gibt es Antworten für „andere Farbe“, „Tor, das es nicht gibt“ und „nicht gesagt, nachfragen“. Programm: `HexaPush/bench/llm_choice.py`, rein offline. `robot/language` und der Roboter sind nicht beteiligt.
+
+**Warum nicht die Folgeaktion nach `FAILED`:** Dort nennt seit §13.38 das Programm den nächsten Schritt, zu wählen gibt es fast nichts. Echte Fehler macht das LLM heute beim Verstehen: In allen gespeicherten Antworten von `qwen3:4b-instruct` sind es beim ersten Lesen sechs verschiedene Aufträge (Tore D, E und F, `z05`, `a08`, `h1b`). Das sind zu wenige für eine Aussage, deshalb ein neuer Satz.
+
+**Zum Einstellen benutzt:** 66 alte Aufträge mit genau einer Dose. Erste Fassung der Fragen, nicht geändert: 63 richtig, 2,6 s je Auftrag. Von den 3 falschen lag nur einer unter 0,9. Die drei Fallen (Tor D, E, F) erkennt die Auswahl alle.
+
+**Prüfsatz:** 40 neue englische Aufträge, von mir vor dem ersten Lauf geschrieben. 20 sind ausführbar (`n`), bei 20 muss der Roboter nachfragen (`m`: falsches Tor oder Ort, falsche Farbe, Dose oder Ziel nicht genannt). Verglichen wird mit der ersten Antwort, die dasselbe Modell heute schreibt. Nachfragen zählt bei `m` als richtig, egal mit welchem Grund.
+
+| Regel | Grenze |
+|---|---|
+| 1. richtig | mindestens 36 von 40 und nicht weniger als geschrieben |
+| 2. still falsch: bei `m` eine vorhandene Dose und ein vorhandenes Ziel gewählt | höchstens 1 von 20 |
+| 3. Wahrscheinlichkeit als Warnung (kleinere der beiden unter 0,9) | mindestens die Hälfte der falschen, höchstens 10 % der richtigen; bei weniger als 4 falschen nicht entscheidbar |
+| 4. Zeit | Median höchstens 5 s je Auftrag |
+
+**Dazu berichtet, ohne Grenze:** die Auswahl als zweite Meinung. Wie viele falsch geschriebene Antworten widersprechen ihr, und wie oft widerspricht sie einer richtigen? Außerdem, was die Torprüfung im Programm (`no_such_goal`) heute schon abfängt.
+
+**Folge:** Halten 1, 2 und 4, schlage ich agy die Auswahl als zweite Prüfung vor dem Start vor (bei Widerspruch nachfragen), nicht als Ersatz für das Schreiben. Hält eine davon nicht, bleibt es für dieses Modell beim Schreiben.
+
+**Vorhersage:** Auswahl 34 richtig (30 bis 38), still falsch 3 (1 bis 6). Geschrieben 32 richtig (28 bis 36), still falsch 6 (3 bis 10). Regeln 1, 2 und 4 zusammen: 30 %. Regel 3 halte ich für unwahrscheinlich (20 %), das Modell war sich bisher fast immer sicher.
