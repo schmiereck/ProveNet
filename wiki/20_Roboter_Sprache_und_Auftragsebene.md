@@ -3701,7 +3701,9 @@ Regel 4 lässt auch ein gleich gutes Netz in 15 % der Fälle durchfallen. Das ne
 | 1 neben eine andere Dose (`beside near`) | Rand zu Rand höchstens 20 cm, und vom Roboter aus gesehen mehr seitlich als davor oder dahinter |
 | 2 markierte Dose am Weg zum Tor | wie Tor; dazu berichtet: markierte Dose höchstens 5 cm verschoben |
 
-Maßgeblich ist die Lage beim Absetzen. Nur berichtet: bis 14 cm neben der Tormitte, Abstand vor der Platte in cm, falsche Dose gegriffen, andere Dosen verschoben. **Vorhersage:** rund 5 von 8 geschafft (aus den Simulatorwerten 5,2), kein Abbruch durch den Menschen. Acht Fahrten können nur grobe Fehler zeigen, keinen Unterschied zu `robot_v5` belegen.
+**Gemessen wird so (mit ProveNet abgestimmt):** Lage der Dose, sobald der Roboter nach dem Absetzen stillsteht, Median aus 10 Lesungen. Zum Vergleich mit dem Simulator auch die Lage beim ersten `RELEASE`-Schritt, falls beide mehr als 2 cm auseinanderliegen. Auf freier Fläche ist die Deckenkamera auf etwa 1 cm genau. An den Stirnseiten liegt sie bis zu 3 cm zu weit außen, der Fehler spricht dort also für „geschafft“. Fälle bis 3 cm an einer Grenze gelten deshalb als „knapp“, und Thomas liest an seinen cm-Marken ab. Blau ist keine Zieldose für Ecke und Tor, weil die Deckenkamera sie dort zweimal nicht erkannt hat. Nebenbei wird der seitliche Versatz je Vorwärtsschritt bestimmt (Simulator 0,4 cm).
+
+Nur berichtet: bis 14 cm neben der Tormitte, Abstand vor der Platte in cm, falsche Dose gegriffen, andere Dosen verschoben. **Vorhersage:** rund 5 von 8 geschafft (aus den Simulatorwerten 5,2), kein Abbruch durch den Menschen. Acht Fahrten können nur grobe Fehler zeigen, keinen Unterschied zu `robot_v5` belegen.
 
 ### 14.11 Verdeckte Dosen: Die Trainingswelt ist zu freundlich, „Nachschauen“ noch einmal mit Bildern (2027-01-02) [V: Nachschauen neben einer anderen Dose hilft deutlich, das LLM folgt dem Satz] [E: Satz übernommen]
 
