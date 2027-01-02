@@ -3599,7 +3599,7 @@ Mit drei Armen gegen denselben Vergleich war p 0,04 ein schwacher Beleg. Die neu
 
 **Folge:** Die Anleitung des LLM bleibt, wie sie ist. Schritt 2 mit dem LLM entfällt, solange der Ratschlag selbst keinen belegten Gewinn bringt. Satz, `tidy`-Änderung und Messprogramm liegen mit grünen Tests auf dem HexaPush-Zweig `llm-look-beside`, nicht auf `main`. (Nachtrag 2027-01-02: nach §14.11 doch übernommen, HexaPush `e5bc0ea`; der Zweig ist gelöscht.)
 
-### 14.10 Abnahme für 6.2 im Bild-Simulator: Regeln vor dem Training (2027-01-01), Ergebnis (2027-01-02) [V: Startnetz `o2m_p1_s3` angenommen] [O: Profil durch agy, Live-Prüfung nur mit Go von Thomas]
+### 14.10 Abnahme für 6.2 im Bild-Simulator: Regeln vor dem Training (2027-01-01), Ergebnis (2027-01-02) [V: Startnetz `o2m_p1_s3` angenommen; Live-Prüfung `robot_v6` 4 von 8] [O: neuer Standard, entscheidet Thomas]
 
 Regel 4 aus NetResearch `PLAN_PUSH_62.md` (`318ffef`). Programm: `bench/accept_push_62_pictures.py` mit Tests. Die Regeln standen fest, bevor ein Netz danach beurteilt wurde.
 
@@ -3723,6 +3723,24 @@ Nur berichtet: bis 14 cm neben der Tormitte, Abstand vor der Platte in cm, falsc
 | 50 bis 80 cm | 98 % | 82 % | 99 % | **44 %** |
 
 Heute 2 von 8 Bildern in 35 bis 50 cm. `robot_v5` nutzt dasselbe Erkennungsnetz. Die Fahrten 2 und 4 zählen trotzdem als nicht geschafft. **Ab Fahrt 5 geändert:** Gelb ist weder Zieldose noch markierte Dose. Zwei Zusatzfahrten ohne Gelb (leeres Tor, neben eine Dose) werden getrennt gezählt. **Folge für das nächste Erkennungsnetz:** Gelb in 20 bis 80 cm ist die größte Lücke (schon in §13 vermerkt, dort nur nah gemessen).
+
+**Ergebnis nach allen 8 Fahrten [V] (2027-01-02): 4 von 8 geschafft**, vorhergesagt waren rund 5. Kein Abbruch durch den Menschen, keine Dose umgefallen, nie die falsche Dose gegriffen.
+
+| Fahrt | Auftrag | Ergebnis | neben der Mitte | Rand vor der Platte |
+|---|---|---|---|---|
+| 5 | Rot von der Bande → Tor A | nicht, zu früh abgesetzt | 7,5 cm (Lineal) | **13 cm** (Lineal; Kamera 10,2) |
+| 6 | Grün von der Bande → Tor B | geschafft | 3,2 cm | 3,4 cm |
+| 7 | Rot → Tor A, Blau markiert | geschafft, Blau 14 cm verschoben | 0 cm (Lineal) | 7,5 cm (Lineal; Kamera 9,2) |
+| 8 | Grün → Tor B, Blau markiert | nicht, zu früh abgesetzt; Blau 11 cm verschoben | 3,5 cm (Lineal) | **12 cm** (Lineal; Kamera 9,1) |
+
+Die knappen Fälle 5, 7 und 8 hat Thomas wie vereinbart am Lineal entschieden. Nach der Kamera allein wäre auch Fahrt 8 geschafft. Bis 14 cm neben der Mitte: alle 5 Tor-Fahrten, in denen eine Dose abgesetzt wurde.
+
+- **Zwei Fehlschläge: Gelb nicht erkannt** (Fahrt 2 und 4, siehe oben). Das Schiebenetz kam dort nicht zum Zug.
+- **Zwei Fehlschläge: 2 bis 3 cm zu früh abgesetzt** (Fahrt 5 und 8). `TRANSPORT` zu einem Tor ist erledigt, sobald der geglaubte Abstand unter die erlaubten 10 cm fällt. Es gibt keine Reserve, anders als bei freien Zielen (`FREE_RESERVE_M` in `command_stack.py`). Geglaubt waren beim ersten `RELEASE`-Schritt 5,8 / 7,6 / 6,9 / 7,8 / 9,5 cm (Fahrt 1, 5, 6, 7, 8). Dazu rutscht die Dose beim Rückwärtsgehen nach der Deckenkamera in allen fünf Fahrten 1 bis 2 cm mit zurück. Die Regel ist in `robot_v5` dieselbe; im Simulator setzt das neue Netz aber öfter zu früh ab als das alte (74 gegen 40).
+- **Markierte Dose: 0 von 2 geschont.** Beim Greifen blieb Blau stehen. Verschoben wurde es erst auf den letzten 5 bis 7 Schritten zum Tor. Es stand 28 und 22 cm vor der Torlinie, nur 3,5 cm neben der Mitte, also mitten in der Zufahrt. Thomas: „Mit den Beinen schiebt er sie dann doch noch.“ Im Simulator bleibt die markierte Dose in 37 % der Fahrten geschont.
+- **Seitlicher Versatz je Vorwärtsschritt** im Lauf: Mittel −0,01 cm, Median −0,09 cm (n = 89), längs 3,1 cm. Die 0,4 cm des Simulators zeigen sich hier nicht; im Lauf lenkt das Netz allerdings dazwischen gegen.
+
+**Bewertung:** kein grober Fehler, der dem neuen Schiebenetz zuzuordnen ist. Ein Unterschied zu `robot_v5` ist mit 8 Fahrten nicht belegbar, dafür zählt die Abnahme im Simulator. Ob `robot_v6` Standard wird, entscheidet Thomas [O]. **Nächster Vorschlag [O]:** eine Reserve vor dem Absetzen am Tor, zuerst im Simulator an neuen Szenen.
 
 ### 14.11 Verdeckte Dosen: Die Trainingswelt ist zu freundlich, „Nachschauen“ noch einmal mit Bildern (2027-01-02) [V: Nachschauen neben einer anderen Dose hilft deutlich, das LLM folgt dem Satz] [E: Satz übernommen]
 
