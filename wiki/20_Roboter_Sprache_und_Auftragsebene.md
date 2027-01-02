@@ -3796,7 +3796,7 @@ Die knappen Fälle 5, 7 und 8 hat Thomas wie vereinbart am Lineal entschieden. N
 - **Grenzen:** Der Gewinn selbst ist mit Bildern gemessen, aber mit Skript. Das LLM lief nur in der Welt ohne Bilder. Live ist der Satz noch nicht geprüft.
 - **Vorhersage:** (a) und (b) lagen etwas höher als geschätzt, (c) traf zu.
 
-### 14.12 Reserve vor dem Absetzen am Tor (2027-01-02) [V: Auswahl-Lauf geplant] [O: Abnahme]
+### 14.12 Reserve vor dem Absetzen am Tor (2027-01-02) [V: 4 cm gewählt] [O: Abnahme auf neuen Szenen]
 
 **Anlass:** In der Live-Prüfung (§14.10) setzte der Roboter zweimal 2 bis 3 cm zu früh ab. `TRANSPORT` zum Tor ist erledigt, sobald der geglaubte Abstand unter 10 cm fällt.
 
@@ -3809,3 +3809,28 @@ Die knappen Fälle 5, 7 und 8 hat Thomas wie vereinbart am Lineal entschieden. N
 **Vorhersage:** 2 cm ändert wenig (+2 Punkte), 4 cm bringt +6 Punkte; die Dose steht öfter direkt an der Platte.
 
 **Bekannte Lücke:** Im Probelauf rutscht die Dose beim Zurückgehen nur rund 0,3 cm mit, live nach der Deckenkamera 1 bis 2 cm.
+
+**Ergebnis der Auswahl [V]: 4 cm.** Am Ende abgeliefert, von denselben 200 Szenen:
+
+| Reserve | abgeliefert | leeres Tor (80) | Bande (40) | zweite Dose (40) | markiert (40), davon geschont | zu weit vor der Platte | `FAILED` |
+|---|---|---|---|---|---|---|---|
+| 0 cm | 150 | 62 | 27 | 33 | 28, 14 | 20 | 23 |
+| 2 cm | 156 (+6 / −0) | 64 | 28 | 36 | 28, 14 | 14 | 23 |
+| **4 cm** | **160 (+10 / −0)** | 67 | 28 | 37 | 28, 14 | 10 | 23 |
+
+- Keine Fahrt wurde schlechter, im Mittel 0,6 Schritte mehr. An die Platte gedrückt (unter 0,5 cm) wird gleich oft, je 6-mal.
+- Die Dose kommt im Simulator beim Zurückgehen nur 0,3 cm mit. Käme sie wie live 1 cm weiter mit, stünde es 149 gegen 127.
+- **Vorhersage:** 2 cm +3 statt +2 Punkte, 4 cm +5 statt +6. Nicht eingetroffen ist, dass die Dose öfter direkt an der Platte steht.
+
+**Abnahme, Regeln vor dem Lauf:** 4 cm gegen 0 cm, neue Szenen (Startzahl 20270113, nie benutzt): 150 leeres Tor, 50 Bande, 100 zweite Dose, 100 markiert; ohne Gyro die erste Hälfte jedes Satzes. Gezählt am Ende, nach dem Zurückgehen. Alle Regeln nötig:
+
+| | mit Gyro |
+|---|---|
+| 1 | leeres Tor, Bande, zweite Dose zusammen: öfter abgeliefert, p < 0,05 |
+| 2 | markierte Dose: abgeliefert, sowie abgeliefert und geschont, je höchstens 5 Punkte seltener |
+| 3 | höchstens 2 `FAILED` mehr |
+| 4 | zweite Dose: Die erste steht am Ende noch am Tor, höchstens 3 Punkte seltener |
+| | **ohne Gyro** |
+| 5 | alle Sätze zusammen: höchstens 3 Punkte seltener abgeliefert |
+
+**Vorhersage:** besteht zu 90 %, Regel 1 mit rund +5 Punkten. Nach bestandener Abnahme wird 4 cm eine feste Zahl im Code wie `FREE_RESERVE_M`, kein Schalter. Sonst wird die Änderung verworfen.
