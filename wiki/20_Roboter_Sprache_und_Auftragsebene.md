@@ -3740,7 +3740,7 @@ Die knappen Fälle 5, 7 und 8 hat Thomas wie vereinbart am Lineal entschieden. N
 - **Markierte Dose: 0 von 2 geschont.** Beim Greifen blieb Blau stehen. Verschoben wurde es erst auf den letzten 5 bis 7 Schritten zum Tor. Es stand 28 und 22 cm vor der Torlinie, nur 3,5 cm neben der Mitte, also mitten in der Zufahrt. Thomas: „Mit den Beinen schiebt er sie dann doch noch.“ Im Simulator bleibt die markierte Dose in 37 % der Fahrten geschont.
 - **Seitlicher Versatz je Vorwärtsschritt** im Lauf: Mittel −0,01 cm, Median −0,09 cm (n = 89), längs 3,1 cm. Die 0,4 cm des Simulators zeigen sich hier nicht; im Lauf lenkt das Netz allerdings dazwischen gegen.
 
-**Bewertung:** kein grober Fehler, der dem neuen Schiebenetz zuzuordnen ist. Ein Unterschied zu `robot_v5` ist mit 8 Fahrten nicht belegbar, dafür zählt die Abnahme im Simulator. Ob `robot_v6` Standard wird, entscheidet Thomas [O]. **Nächster Vorschlag [O]:** eine Reserve vor dem Absetzen am Tor, zuerst im Simulator an neuen Szenen.
+**Bewertung:** kein grober Fehler, der dem neuen Schiebenetz zuzuordnen ist. Ein Unterschied zu `robot_v5` ist mit 8 Fahrten nicht belegbar, dafür zählt die Abnahme im Simulator. Thomas hat am 2027-01-02 zugestimmt, dass `robot_v6` Standard wird; umgestellt wird laut agy auf seinen Wunsch nach der Prüfung der Reserve (§14.12). **Nächster Vorschlag [O]:** eine Reserve vor dem Absetzen am Tor, zuerst im Simulator an neuen Szenen.
 
 ### 14.11 Verdeckte Dosen: Die Trainingswelt ist zu freundlich, „Nachschauen“ noch einmal mit Bildern (2027-01-02) [V: Nachschauen neben einer anderen Dose hilft deutlich, das LLM folgt dem Satz] [E: Satz übernommen]
 
@@ -3795,3 +3795,17 @@ Die knappen Fälle 5, 7 und 8 hat Thomas wie vereinbart am Lineal entschieden. N
 - **Dose am Ende noch im Greifer, obwohl `RELEASE` als erledigt gemeldet ist:** 6 von 40 Fahrten, bei den Skripten je 8. Es liegt also nicht am LLM.
 - **Grenzen:** Der Gewinn selbst ist mit Bildern gemessen, aber mit Skript. Das LLM lief nur in der Welt ohne Bilder. Live ist der Satz noch nicht geprüft.
 - **Vorhersage:** (a) und (b) lagen etwas höher als geschätzt, (c) traf zu.
+
+### 14.12 Reserve vor dem Absetzen am Tor (2027-01-02) [V: Auswahl-Lauf geplant] [O: Abnahme]
+
+**Anlass:** In der Live-Prüfung (§14.10) setzte der Roboter zweimal 2 bis 3 cm zu früh ab. `TRANSPORT` zum Tor ist erledigt, sobald der geglaubte Abstand unter 10 cm fällt.
+
+**Änderung (Zweig `goal-reserve`, von agy am 2027-01-02 für den Simulator freigegeben):** Ist die Dose nach der bisherigen Regel da, geht der Roboter weiter, bis er die Dose um eine Reserve tiefer glaubt oder der gemessene Torabstand das sagt, aber **höchstens 3 Schritte**. Die Grenze ist nötig, weil die eigene Position bei zwei Live-Fahrten 6 bis 7 cm zu weit vom Tor lag: Dort stand die Dose schon 2 cm vor der Platte. Das Schiebenetz bleibt gleich.
+
+**Auswahl:** `bench/goal_reserve.py`, `robot_v6`, mit Gyro, Reserve 0, 2 und 4 cm auf denselben 200 Szenen (80 leeres Tor, 40 Bande, 40 zweite Dose, 40 markiert). Es sind schon verbrauchte Szenen aus §14.10, sie dienen nur zum Auswählen. Gezählt wird jetzt **am Ende, nach dem Zurückgehen**, wie live.
+
+**Auswahlregel, vorher festgelegt:** Es gewinnt die Reserve mit den meisten abgelieferten Dosen über alle 200 Szenen; bei weniger als 3 Fahrten Unterschied die kleinere. Ausgeschlossen ist sie, wenn sie gegenüber 0 cm mehr als 2 zusätzliche `FAILED` bringt oder bei markierten Dosen mehr als 2 geschonte verliert. Bringt keine mindestens 3 Fahrten mehr als 0 cm, wird die Änderung verworfen.
+
+**Vorhersage:** 2 cm ändert wenig (+2 Punkte), 4 cm bringt +6 Punkte; die Dose steht öfter direkt an der Platte.
+
+**Bekannte Lücke:** Im Probelauf rutscht die Dose beim Zurückgehen nur rund 0,3 cm mit, live nach der Deckenkamera 1 bis 2 cm.
