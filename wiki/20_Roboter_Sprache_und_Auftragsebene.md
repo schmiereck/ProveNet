@@ -3599,7 +3599,7 @@ Mit drei Armen gegen denselben Vergleich war p 0,04 ein schwacher Beleg. Die neu
 
 **Folge:** Die Anleitung des LLM bleibt, wie sie ist. Schritt 2 mit dem LLM entfällt, solange der Ratschlag selbst keinen belegten Gewinn bringt. Satz, `tidy`-Änderung und Messprogramm liegen mit grünen Tests auf dem HexaPush-Zweig `llm-look-beside`, nicht auf `main`. (Nachtrag 2027-01-02: nach §14.11 doch übernommen, HexaPush `e5bc0ea`; der Zweig ist gelöscht.)
 
-### 14.10 Abnahme für 6.2 im Bild-Simulator: Regeln vor dem Training (2027-01-01), Ergebnis (2027-01-02) [V: Startnetz `o2m_p1_s3` angenommen; Live-Prüfung `robot_v6` 4 von 8] [O: neuer Standard, entscheidet Thomas]
+### 14.10 Abnahme für 6.2 im Bild-Simulator: Regeln vor dem Training (2027-01-01), Ergebnis (2027-01-02) [V: Startnetz `o2m_p1_s3` angenommen; Live-Prüfung `robot_v6` 4 von 8] [E: Thomas, neuer Standard, §14.12]
 
 Regel 4 aus NetResearch `PLAN_PUSH_62.md` (`318ffef`). Programm: `bench/accept_push_62_pictures.py` mit Tests. Die Regeln standen fest, bevor ein Netz danach beurteilt wurde.
 
@@ -3796,7 +3796,7 @@ Die knappen Fälle 5, 7 und 8 hat Thomas wie vereinbart am Lineal entschieden. N
 - **Grenzen:** Der Gewinn selbst ist mit Bildern gemessen, aber mit Skript. Das LLM lief nur in der Welt ohne Bilder. Live ist der Satz noch nicht geprüft.
 - **Vorhersage:** (a) und (b) lagen etwas höher als geschätzt, (c) traf zu.
 
-### 14.12 Reserve vor dem Absetzen am Tor (2027-01-02) [V: 4 cm gewählt] [O: Abnahme auf neuen Szenen]
+### 14.12 Reserve vor dem Absetzen am Tor (2027-01-02) [V: 4 cm angenommen, fest eingebaut; `robot_v6` ist Standard]
 
 **Anlass:** In der Live-Prüfung (§14.10) setzte der Roboter zweimal 2 bis 3 cm zu früh ab. `TRANSPORT` zum Tor ist erledigt, sobald der geglaubte Abstand unter 10 cm fällt.
 
@@ -3834,3 +3834,30 @@ Die knappen Fälle 5, 7 und 8 hat Thomas wie vereinbart am Lineal entschieden. N
 | 5 | alle Sätze zusammen: höchstens 3 Punkte seltener abgeliefert |
 
 **Vorhersage:** besteht zu 90 %, Regel 1 mit rund +5 Punkten. Nach bestandener Abnahme wird 4 cm eine feste Zahl im Code wie `FREE_RESERVE_M`, kein Schalter. Sonst wird die Änderung verworfen.
+
+**Ergebnis der Abnahme [V] (2027-01-02, Regeln von agy freigegeben): alle fünf Regeln bestanden.**
+
+| Regel | 0 cm → 4 cm | |
+|---|---|---|
+| 1 leeres Tor, Bande, zweite Dose | 226 → **242 von 300**, +18 / −2, p = 0,0004 | bestanden |
+| 2 markiert abgeliefert; dazu geschont | 74 → 78; 40 → 41 von 100 | bestanden |
+| 3 `FAILED` | 29 → 29 von 400 | bestanden |
+| 4 zweite Dose: die erste steht noch am Tor | 96 → 94 von 100 | bestanden |
+| 5 ohne Gyro, alle Sätze | 141 → 157 von 200, +16 / −0 | bestanden |
+
+- Alle 400 Szenen mit Gyro: 300 → 320 (+23 / −3). Zu weit vor der Platte stehen 36 statt 58 Dosen, an die Platte gedrückt 15 statt 13. Im Mittel 1,3 Schritte mehr.
+- **Nachteil:** Bei der zweiten Dose wurde die erste zweimal vom Tor weggeschoben. Das liegt innerhalb der Regel, ist aber die Stelle, die man im Auge behalten sollte.
+- **Vorhersage** traf zu: +5,3 Punkte in Regel 1, geschätzt waren rund +5.
+- **Die 4 cm sind klein gegen das, was bleibt:** Auch mit Reserve stehen noch 9 % der Dosen zu weit vor der Platte. Der Median liegt bei 7,3 cm, nicht bei den gewünschten 5 cm, weil schon eine der beiden Messungen (eigene Position oder Torabstand) zum Absetzen reicht.
+- **Live noch nicht geprüft.**
+
+**Eingebaut (HexaPush `4e5c812`):** `GOAL_RESERVE_M = 0.04` und `GOAL_MORE_STEPS = 3` in `robot/planner/command_stack.py`, feste Zahlen, kein Schalter. Sie gelten für **alle** Profile, auch wenn man mit `robot_v5` fährt; Ergebnisse von vor diesem Tag sind am Tor deshalb nicht direkt vergleichbar. Die Endfassung fährt 32 von 32 Kontrollfahrten genau wie die abgenommene.
+
+### 14.13 `robot_v6` ist das Standardprofil (2027-01-02) [E: Thomas]
+
+Thomas: „Ja, robot_v6 Standard werden.“ Laut agy wollte Thomas vorher die Reserve geprüft haben; das ist mit §14.12 geschehen. Grundlage sind die Abnahme im Bild-Simulator (§14.10) und die Live-Prüfung ohne groben Fehler (4 von 8, erwartet rund 5).
+
+- Ab jetzt `--profile robot_v6`. Einen Standard, der still greift, gibt es weiter nicht: `robot/live_fsm.py` verlangt das Profil bei jedem Start.
+- `bench/llm_sim.py` nimmt `robot_v6`, wenn nichts anderes verlangt wird. Abgeschlossene Versuche bleiben auf `robot_v5`.
+- `robot_v5` bleibt zum Zurückschalten und für Wiederholungen liegen.
+- **Offen:** Gelb wird in 20 bis 80 cm zu oft übersehen (§14.10); markierte Dosen werden nur in rund 4 von 10 Fahrten geschont.
