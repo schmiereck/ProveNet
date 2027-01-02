@@ -3599,9 +3599,9 @@ Mit drei Armen gegen denselben Vergleich war p 0,04 ein schwacher Beleg. Die neu
 
 **Folge:** Die Anleitung des LLM bleibt, wie sie ist. Schritt 2 mit dem LLM entfällt, solange der Ratschlag selbst keinen belegten Gewinn bringt. Satz, `tidy`-Änderung und Messprogramm liegen mit grünen Tests auf dem HexaPush-Zweig `llm-look-beside`, nicht auf `main`. (Nachtrag 2027-01-02: nach §14.11 doch übernommen, HexaPush `e5bc0ea`; der Zweig ist gelöscht.)
 
-### 14.10 Abnahme für 6.2 im Bild-Simulator: Regeln vor dem Training (2027-01-01) [E: agy, ein Kandidat, Regeln freigegeben] [O: Go fürs Training durch Thomas]
+### 14.10 Abnahme für 6.2 im Bild-Simulator: Regeln vor dem Training (2027-01-01), Ergebnis (2027-01-02) [V: Startnetz `o2m_p1_s3` angenommen] [O: Profil durch agy, Live-Prüfung nur mit Go von Thomas]
 
-Regel 4 aus NetResearch `PLAN_PUSH_62.md` (`318ffef`). Programm: `bench/accept_push_62_pictures.py` mit Tests. Es ist noch kein Netz danach beurteilt.
+Regel 4 aus NetResearch `PLAN_PUSH_62.md` (`318ffef`). Programm: `bench/accept_push_62_pictures.py` mit Tests. Die Regeln standen fest, bevor ein Netz danach beurteilt wurde.
 
 **Wer antritt:** genau **ein** Kandidat gegen `robot_v5`, beide mit `t2_r2` (Übergabe 35 cm).
 - Besteht das trainierte Netz Regel 3 von NetResearch, ist es der Kandidat, sonst das Startnetz `o2m_p1_s3`.
@@ -3662,6 +3662,32 @@ Regel 4 lässt auch ein gleich gutes Netz in 15 % der Fälle durchfallen. Das ne
 | markierte Dose | 68 %, dazu geschont 36 % | 71 / 66 % | 65 %, 28 % |
 
 - **Verdeckt:** In 82 von 100 Fahrten kommt die Zieldose nie auf die Karte. Dieser Satz kann sich durch ein neues Schiebenetz kaum ändern; in Regel 3 zählen praktisch die übrigen 750 Fahrten. Die Regeln bleiben, wie sie sind.
+
+**Ergebnis [V] (2027-01-02): das Startnetz besteht alle fünf Regeln.** Das Training 6.2 selbst brachte nichts: `o62_s13` 64,2 %, Startnetz 63,8 % von 2 000 Aufgaben, Regel 3 von NetResearch nicht bestanden (NetResearch `bffb2d0`). Kandidat war deshalb `o2m_t2r2_s35.npz` (`o2m_p1_s3` + `t2_r2`, sha256 `a5c3e558…`).
+
+| Satz | mit Gyro alt → neu | Paare + / − | ohne Gyro alt → neu |
+|---|---|---|---|
+| leeres Tor | 72 → 74 % | +54 / −49 | 71 → 69 % |
+| Dose an der Bande | 54 → **69 %** | +31 / −16 | 66 → 62 % |
+| zweite Dose im Tor | 84 → 81 % | +19 / −24 | 71 → 87 % |
+| freies Ziel | 21 → **46 %** | +64 / −15 | 17 → 32 % |
+| verdeckte Zieldose | 6 → 5 % | +2 / −3 | 12 → 8 % |
+| markierte Dose | 68 → 73 %, geschont 36 → 37 % | +41 / −32 | 65 → 69 % |
+
+| Regel | alt → neu | |
+|---|---|---|
+| 1 Tor, Bande, zweite Dose | 396 → 411 von 550 | bestanden |
+| 2 jeder Satz für sich | schlechtester: zweite Dose, −3 Punkte | bestanden |
+| 3 fünf Sätze zusammen | 444 → 507 von 850, +170 / −107, p = 0,0002 | bestanden |
+| 4 markierte Dose | 137 → 146, geschont 73 → 74 von 200 | bestanden |
+| 5 ohne Gyro | 216 → 235 von 425 | bestanden |
+
+- **Woher der Gewinn kommt:** vor allem von freien Zielen (+49 der netto +63 Fahrten) und der Bande. Am leeren Tor und mit zweiter Dose ist kein Unterschied belegt.
+- **Nachteil, nur berichtet:** Bis 14 cm neben der Mitte sind es an Tor, Bande und verdeckt **303 statt 331 von 500** (+43 / −71, p = 0,011), bei der zweiten Dose 83 statt 91 %. Die Dosen stehen zwar näher am Zielpunkt (unter 5 cm: 233 statt 128 von rund 500 abgesetzten), aber das neue Netz setzt sie öfter zu früh ab: 74 statt 40 stehen weiter als 10 cm vor der Torlinie, im Mittel (Median) gut 1 cm zu weit.
+- **Nicht nachbessern an diesen Szenen:** Sie sind verbraucht. Ein Versuch, später abzusetzen, braucht neue.
+- **Ohne Bilder, nur zum Bericht** (`bench/accept_push_62.py`, 500 bis 599, 1 200 Fahrten, normaler / veränderter Gang): leeres Tor 70 → 81 / 73 → 85 %, zweite Dose 71 → 81 / 68 → 88 %, verdeckt 36 → 39 / 32 → 38 %. Die Welt ohne Bilder zeigt am Tor also mehr Gewinn als die mit Bildern.
+- **Rechenzeit** 0,012 ms je Schritt (erlaubt 0,5). **Tests:** alle grün, jeweils in der Umgebung mit den nötigen Paketen (`torch` oder OpenCV).
+- **Vorhersage:** Bestehen war mit 40 % geschätzt. Freies Ziel +24 statt +14, Bande +15 statt 0, zweite Dose −3 statt +5, Tor +2 und verdeckt −1 wie erwartet.
 
 ### 14.11 Verdeckte Dosen: Die Trainingswelt ist zu freundlich, „Nachschauen“ noch einmal mit Bildern (2027-01-02) [V: Nachschauen neben einer anderen Dose hilft deutlich, das LLM folgt dem Satz] [E: Satz übernommen]
 
