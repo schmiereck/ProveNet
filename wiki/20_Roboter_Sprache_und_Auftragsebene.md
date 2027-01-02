@@ -3684,10 +3684,24 @@ Regel 4 lässt auch ein gleich gutes Netz in 15 % der Fälle durchfallen. Das ne
 
 - **Woher der Gewinn kommt:** vor allem von freien Zielen (+49 der netto +63 Fahrten) und der Bande. Am leeren Tor und mit zweiter Dose ist kein Unterschied belegt.
 - **Nachteil, nur berichtet:** Bis 14 cm neben der Mitte sind es an Tor, Bande und verdeckt **303 statt 331 von 500** (+43 / −71, p = 0,011), bei der zweiten Dose 83 statt 91 %. Die Dosen stehen zwar näher am Zielpunkt (unter 5 cm: 233 statt 128 von rund 500 abgesetzten), aber das neue Netz setzt sie öfter zu früh ab: 74 statt 40 stehen weiter als 10 cm vor der Torlinie, im Mittel (Median) gut 1 cm zu weit.
+- **Es ist der zweite Anlauf dieses Netzes.** In §13.8 fiel `o2m_p1_s3` durch (auf `robot_v4`, allein für alle Aufgaben, auch bei markierten Dosen, andere Szenen und Regeln, an freien Zielen 13 → 17 von 60). Seitdem fährt `t2_r2` bei markierten Dosen und die eigene Position wird genauer geschätzt. Dass der Gewinn daher kommt, ist naheliegend, aber nicht eigens gemessen [I]. Selbst wenn man p für zwei Versuche verdoppelt, bleibt Regel 3 mit p = 0,0004 erfüllt.
 - **Nicht nachbessern an diesen Szenen:** Sie sind verbraucht. Ein Versuch, später abzusetzen, braucht neue.
 - **Ohne Bilder, nur zum Bericht** (`bench/accept_push_62.py`, 500 bis 599, 1 200 Fahrten, normaler / veränderter Gang): leeres Tor 70 → 81 / 73 → 85 %, zweite Dose 71 → 81 / 68 → 88 %, verdeckt 36 → 39 / 32 → 38 %. Die Welt ohne Bilder zeigt am Tor also mehr Gewinn als die mit Bildern.
 - **Rechenzeit** 0,012 ms je Schritt (erlaubt 0,5). **Tests:** alle grün, jeweils in der Umgebung mit den nötigen Paketen (`torch` oder OpenCV).
 - **Vorhersage:** Bestehen war mit 40 % geschätzt. Freies Ziel +24 statt +14, Bande +15 statt 0, zweite Dose −3 statt +5, Tor +2 und verdeckt −1 wie erwartet.
+
+**Profil `robot_v6` (agy, 2027-01-02):** gleich `robot_v5`, nur `rl_weights = rl/o2m_t2r2_s35.npz`. `robot_v5` bleibt Standard, bis Thomas nach einer Live-Prüfung umstellt.
+
+**Live-Prüfung, Plan (agy einverstanden) [O: Go von Thomas]:** 8 Fahrten mit `robot_v6`, Dosen frei verteilt, immer mit `--raw-dir`. So wird gezählt, gleich wie im Simulator, gemessen mit der Deckenkamera:
+
+| Fahrten | geschafft heißt |
+|---|---|
+| 2 leeres Tor, 2 von der Bande zum Tor | Dosenmitte höchstens 10,5 cm neben der Tormitte, Dosenrand höchstens 10 cm vor der Platte |
+| 1 in eine Ecke | Dosenrand zu beiden Banden höchstens 5 cm |
+| 1 neben eine andere Dose (`beside near`) | Rand zu Rand höchstens 20 cm, und vom Roboter aus gesehen mehr seitlich als davor oder dahinter |
+| 2 markierte Dose am Weg zum Tor | wie Tor; dazu berichtet: markierte Dose höchstens 5 cm verschoben |
+
+Maßgeblich ist die Lage beim Absetzen. Nur berichtet: bis 14 cm neben der Tormitte, Abstand vor der Platte in cm, falsche Dose gegriffen, andere Dosen verschoben. **Vorhersage:** rund 5 von 8 geschafft (aus den Simulatorwerten 5,2), kein Abbruch durch den Menschen. Acht Fahrten können nur grobe Fehler zeigen, keinen Unterschied zu `robot_v5` belegen.
 
 ### 14.11 Verdeckte Dosen: Die Trainingswelt ist zu freundlich, „Nachschauen“ noch einmal mit Bildern (2027-01-02) [V: Nachschauen neben einer anderen Dose hilft deutlich, das LLM folgt dem Satz] [E: Satz übernommen]
 
