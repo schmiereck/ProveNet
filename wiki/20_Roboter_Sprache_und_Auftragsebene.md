@@ -3559,7 +3559,7 @@ Mitberichtet wird, wie oft auf dem Weg zum anderen Platz eine Dose mehr als 5 cm
 
 **Folge für 6.2:** `hidden` bleibt mit 0,10 in der Mischung. Die Trainingswelt verwirft Fahrten, die enden, bevor das Netz gefragt wird, und zieht neu (`VecRLPushEnvV2._fresh`). Gelernt wird also nur, wo das Netz wirklich fährt, der wirksame Anteil liegt bei etwa 6 bis 7 %. Der `CommandStack` bleibt für das Training, wie er ist.
 
-### 14.9 Nachschauen hinter einer Dose: das LLM sagt wo, der Roboter guckt (2027-01-01) [E: Thomas, Aufteilung] [V: Gewinn nicht belegt, Satz nicht übernommen]
+### 14.9 Nachschauen hinter einer Dose: das LLM sagt wo, der Roboter guckt (2027-01-01) [E: Thomas, Aufteilung] [V: ohne Bilder kein Gewinn belegt; dafür taugt diese Welt aber nicht, neue Messung mit Bildern in §14.11]
 
 **Thomas (2027-01-01), zum Satz für das LLM:** „Ja, der Satz hört sich sinnvoll an. Als Mensch sage ich mir, wenn ich etwas suche, ja auch bewusst, ‚schaue mal hinter den Schrank‘, ‚schaue einmal unter den Tisch‘. Den Kopf dann da hinzustrecken und mal zu gucken, geht fast unbewusst und ‚automatisch‘.“
 
@@ -3649,3 +3649,38 @@ Regel 4 lässt auch ein gleich gutes Netz in 15 % der Fälle durchfallen. Das ne
 **Ablauf:** Je Netz rund 1 600 Fahrten, geschätzt 2 Stunden mit 8 Prozessen. Jede Betriebsart fahren alle Netze auf demselben Rechner. `robot/`, `sim/` und `profiles/` bleiben zwischen dem ersten und letzten Lauf unverändert, sonst verweigert das Programm das Urteil. Auf den Roboter kommt das Netz auch nach bestandener Abnahme erst mit eigenem Go von Thomas.
 
 **Freigegeben (agy, 2027-01-01):** alle fünf Regeln wie oben, auch dass ein Gewinn an freien Zielen reichen kann, solange das Tor hält. Die Vergleichsfahrten von `robot_v5` dürfen schon vor dem Urteil laufen. Sie fahren aus dem eingefrorenen Arbeitsordner `HexaPush_abnahme62` (Stand `afa4548`), 18 von 18 Probefahrten sind gleich wie im Hauptordner. Die Kandidaten müssen aus demselben Ordner fahren, dann darf am Hauptstand weitergearbeitet werden. Ergebnisse lokal in `HexaPush/data/accept_push_62/`. Das Startnetz liegt fertig verbunden bereit (`o2m_t2r2_s35.npz`), fährt aber erst nach dem Urteil zu Regel 3.
+
+**Vergleichswerte von `robot_v5` [V]** (2027-01-02 nachts, alle 1 575 Fahrten, geschafft nach obiger Tabelle):
+
+| Satz | mit Gyro | normaler Gang / veränderter Gang | ohne Gyro |
+|---|---|---|---|
+| leeres Tor | 72 % (bis 14 cm: 82 %) | 77 / 67 % | 71 % |
+| Dose an der Bande | 54 % (77 %) | 60 / 48 % | 66 % |
+| zweite Dose im Tor | 84 % | 87 / 81 % | 71 % |
+| freies Ziel | 21 % | 23 / 19 % | 17 % |
+| verdeckte Zieldose | **6 %** | 10 / 2 % | 12 % |
+| markierte Dose | 68 %, dazu geschont 36 % | 71 / 66 % | 65 %, 28 % |
+
+- **Verdeckt:** In 82 von 100 Fahrten kommt die Zieldose nie auf die Karte. Dieser Satz kann sich durch ein neues Schiebenetz kaum ändern; in Regel 3 zählen praktisch die übrigen 750 Fahrten. Die Regeln bleiben, wie sie sind.
+
+### 14.11 Verdeckte Dosen: Die Trainingswelt ist zu freundlich, „Nachschauen“ noch einmal mit Bildern (2027-01-02) [V: Ursache] [O: Messung läuft]
+
+**Gefunden:** Auf denselben 100 verdeckten Szenen kommt die Zieldose in der Trainingswelt ohne Bilder in 28 % der Fahrten nie auf die Karte, mit Bildern in 82 %.
+
+**Warum:** Das Fehlermodell (`obsv2_noise_v2b`) meldet eine verdeckte Dose in 18 % der Schritte, davon 97 % nahe am richtigen Platz. So wurde es live im Mittel gemessen (189 Schritte), „verdeckt“ heißt dort aber nur, dass die **Mitte** der Dose verdeckt ist. Halb sichtbare Dosen zählen mit [I]. In der Aufgabe `hidden` steht die andere Dose dagegen genau in der Sichtlinie und verdeckt die Zieldose ganz. Bei bis zu 30 Schritten Drehen reicht eine Meldung von 18 % fast immer.
+
+**Folgen:**
+- **§14.9 ist damit nicht entschieden.** Dort fand schon das Drehen am Platz gut die Hälfte der Dosen. Das lag an der zu freundlichen Welt.
+- **Training 6.2:** Die Aufgabe `hidden` (10 % der Mischung) übt Fahrten, die der Roboter so selten erlebt. Schädlich ist das nach heutigem Wissen nicht, es bringt nur wenig. Das laufende Training muss deshalb nicht angehalten werden.
+
+**Messung mit Bildern** (`bench/look_again_pictures.py`, ohne LLM, ein Skript sagt nach `FAILED` das Nächste): 80 neue verdeckte Szenen (Seed 20270112), `robot_v5` mit Gyro, jede zweite mit verändertem Gang, in jedem Arm höchstens zwei neue Blicke.
+
+| Arm | nach `not_found` |
+|---|---|
+| `orient` | am Platz drehen und nochmal (heutige Anleitung) |
+| `beside` | neben eine bekannte Dose gehen, in der Reihenfolge der Farben, beim zweiten Mal neben eine andere |
+| `near` | ebenso, die dem Roboter nächste Dose zuerst |
+
+**Regel, vorher fest:** `beside` ist besser, wenn es mindestens 15 Punkte öfter am Ziel ist (10,5 cm) und p < 0,025 gegen `orient`; dasselbe gilt für `near`. Bestehen beide, gewinnt `near` nur mit mindestens 10 Punkten und p < 0,05 Vorsprung vor `beside`, sonst `beside`, weil das LLM dann keine Abstände vergleichen muss. Erst danach folgt der Test mit dem LLM.
+
+**Vorhersage:** `orient` 18 %, `beside` 55 %, `near` 62 %; gewählt wird `beside`. Bekannt ist ein Probelauf auf 8 anderen Szenen: 1, 5 und 7 am Ziel.
