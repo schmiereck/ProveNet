@@ -3705,6 +3705,25 @@ Regel 4 lässt auch ein gleich gutes Netz in 15 % der Fälle durchfallen. Das ne
 
 Nur berichtet: bis 14 cm neben der Tormitte, Abstand vor der Platte in cm, falsche Dose gegriffen, andere Dosen verschoben. **Vorhersage:** rund 5 von 8 geschafft (aus den Simulatorwerten 5,2), kein Abbruch durch den Menschen. Acht Fahrten können nur grobe Fehler zeigen, keinen Unterschied zu `robot_v5` belegen.
 
+**Zwischenstand nach 4 von 8 Fahrten (2027-01-02), angehalten nach zweimal demselben Fehler:**
+
+| Fahrt | Auftrag | Ergebnis |
+|---|---|---|
+| 1 | Rot → leeres Tor B | geschafft, 2,6 cm neben der Mitte, 3,7 cm vor der Platte |
+| 2 | Gelb → leeres Tor A | nicht, `not_found`: Gelb nie erkannt |
+| 3 | Grün → Ecke B links | geschafft, steht an beiden Banden |
+| 4 | Blau neben Gelb | nicht, Blau gegriffen, dann `not_found`: Gelb nie erkannt |
+
+**Ursache ist das Erkennungsnetz, nicht das Schiebenetz [V].** Gelb stand mittig und scharf im Bild, in 0,41 m. Farbe und Helligkeit waren wie in 29 früheren Läufen. `v18c@1` übersieht Gelb aber generell oft. Nachgerechnet auf den Bildern der letzten rund 50 Läufe, Dose höchstens 20° neben der Blickrichtung, Lage aus der Deckenkamera (verdeckte Dosen nicht aussortiert), Anteil mit `vis > 0,5`:
+
+| Abstand | Rot | Grün | Blau | Gelb |
+|---|---|---|---|---|
+| 20 bis 35 cm | 94 % | 84 % | 96 % | **62 %** |
+| 35 bis 50 cm | 100 % | 89 % | 95 % | **56 %** |
+| 50 bis 80 cm | 98 % | 82 % | 99 % | **44 %** |
+
+Heute 2 von 8 Bildern in 35 bis 50 cm. `robot_v5` nutzt dasselbe Erkennungsnetz. Die Fahrten 2 und 4 zählen trotzdem als nicht geschafft. **Ab Fahrt 5 geändert:** Gelb ist weder Zieldose noch markierte Dose. Zwei Zusatzfahrten ohne Gelb (leeres Tor, neben eine Dose) werden getrennt gezählt. **Folge für das nächste Erkennungsnetz:** Gelb in 20 bis 80 cm ist die größte Lücke (schon in §13 vermerkt, dort nur nah gemessen).
+
 ### 14.11 Verdeckte Dosen: Die Trainingswelt ist zu freundlich, „Nachschauen“ noch einmal mit Bildern (2027-01-02) [V: Nachschauen neben einer anderen Dose hilft deutlich, das LLM folgt dem Satz] [E: Satz übernommen]
 
 **Gefunden:** Auf denselben 100 verdeckten Szenen kommt die Zieldose in der Trainingswelt ohne Bilder in 28 % der Fahrten nie auf die Karte, mit Bildern in 82 %.
