@@ -3663,7 +3663,7 @@ Regel 4 lässt auch ein gleich gutes Netz in 15 % der Fälle durchfallen. Das ne
 
 - **Verdeckt:** In 82 von 100 Fahrten kommt die Zieldose nie auf die Karte. Dieser Satz kann sich durch ein neues Schiebenetz kaum ändern; in Regel 3 zählen praktisch die übrigen 750 Fahrten. Die Regeln bleiben, wie sie sind.
 
-### 14.11 Verdeckte Dosen: Die Trainingswelt ist zu freundlich, „Nachschauen“ noch einmal mit Bildern (2027-01-02) [V: Ursache] [O: Messung läuft]
+### 14.11 Verdeckte Dosen: Die Trainingswelt ist zu freundlich, „Nachschauen“ noch einmal mit Bildern (2027-01-02) [V: Nachschauen neben einer anderen Dose hilft deutlich] [O: Test mit dem LLM]
 
 **Gefunden:** Auf denselben 100 verdeckten Szenen kommt die Zieldose in der Trainingswelt ohne Bilder in 28 % der Fahrten nie auf die Karte, mit Bildern in 82 %.
 
@@ -3684,3 +3684,21 @@ Regel 4 lässt auch ein gleich gutes Netz in 15 % der Fälle durchfallen. Das ne
 **Regel, vorher fest:** `beside` ist besser, wenn es mindestens 15 Punkte öfter am Ziel ist (10,5 cm) und p < 0,025 gegen `orient`; dasselbe gilt für `near`. Bestehen beide, gewinnt `near` nur mit mindestens 10 Punkten und p < 0,05 Vorsprung vor `beside`, sonst `beside`, weil das LLM dann keine Abstände vergleichen muss. Erst danach folgt der Test mit dem LLM.
 
 **Vorhersage:** `orient` 18 %, `beside` 55 %, `near` 62 %; gewählt wird `beside`. Bekannt ist ein Probelauf auf 8 anderen Szenen: 1, 5 und 7 am Ziel.
+
+**Ergebnis mit Bildern (HexaPush `2ab3433`, 240 Fahrten): Regel erfüllt, `beside` wird gewählt.**
+
+| 80 Szenen | am Ziel (10,5 cm) | bis 14 cm | beim ersten Mal nicht gefunden | davon später auf der Karte | gegen `orient` |
+|---|---|---|---|---|---|
+| `orient` (heutige Anleitung) | 20 % | 22 % | 73 | 37 | |
+| **`beside`** | **62 %** | 66 % | 73 | 68 | +38 / −4, p < 0,001 |
+| `near` | 62 % | 72 % | 73 | 67 | +36 / −2, p < 0,001 |
+
+- `near` und `beside` sind gleich gut (+12 / −12). Das LLM muss also keine Abstände vergleichen.
+- **Preis:** Eine andere Dose wird in 92 statt 34 % der Fahrten über 5 cm verschoben. Ein Teil davon kommt daher, dass überhaupt eine Dose transportiert wird. Abliefern geht vor (Thomas).
+- **Vorhersage:** `orient` 18 und `near` 62 % trafen zu, `beside` war mit 55 % etwas zu niedrig geschätzt.
+- **§14.9 ist damit überholt:** Der Satz nützt, der Test ohne Bilder konnte das nicht zeigen.
+
+**Schritt 2: Folgt das LLM dem Satz?** `qwen3:4b-instruct`, ein Auftrag nach dem anderen. Neuer Text nach `not_found`: „the can may stand behind another one. GO beside another can the robot knows, next time beside a different one, then send this command and the rest again.“ Kennt der Roboter keine andere Dose, bleibt es bei `ORIENT`.
+- **Szenen:** `bench/llm_hidden.py --covered`, 700 bis 739, ohne Bilder, verdeckte Dosen werden dort nicht mehr gemeldet. Die Skripte kommen hier auf 32 % (`orient`) und 50 % (`beside`), beim ersten Mal nicht gefunden in 29 Szenen.
+- **Regel, vorher fest, alle drei nötig:** (a) Nach dem ersten `not_found` eines `GRAB` schickt das LLM in mindestens 85 % der Fälle `GO` zu einer anderen bekannten Dose und danach denselben `GRAB`. (b) Am Ziel höchstens 15 Punkte seltener als das Skript `beside`. (c) Bekannte Trockenfälle der Gruppen e, f, t, v, w: höchstens einer mehr falsch als mit dem bisherigen Text.
+- **Vorhersage:** (a) 90 %, (b) 45 %, (c) kein Unterschied; alle drei bestehen zu 60 %.
