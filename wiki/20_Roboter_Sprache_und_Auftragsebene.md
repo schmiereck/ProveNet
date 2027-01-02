@@ -3861,3 +3861,12 @@ Thomas: „Ja, robot_v6 Standard werden.“ Laut agy wollte Thomas vorher die Re
 - `bench/llm_sim.py` nimmt `robot_v6`, wenn nichts anderes verlangt wird. Abgeschlossene Versuche bleiben auf `robot_v5`.
 - `robot_v5` bleibt zum Zurückschalten und für Wiederholungen liegen.
 - **Offen:** Gelb wird in 20 bis 80 cm zu oft übersehen (§14.10); markierte Dosen werden nur in rund 4 von 10 Fahrten geschont.
+
+### 14.14 Abnahme für ein Gelb-Netz vorbereitet (2027-01-02) [V: umgestellt] [E: agy, Auftrag] [O: Kandidat]
+
+NetResearch trainiert einen Nachfolger für `v18c@1` + `b1@0` (`NetResearch/PLAN_YELLOW.md`). Besteht er die Regeln 1 bis 5 dort, folgt Regel 6: Karten-Nachspiel und Bild-Simulator. Dafür ist jetzt alles bereit:
+
+- `bench/accept_encoder.py` fährt mit `robot_v6`, also auch mit der Reserve aus §14.12. Regeln und Zahlen bleiben wie in §14.5, ebenso die Szenen: Der Kandidat aus 6.1 kam nie bis dorthin. 16 der 200 Aufgaben liefen damals als Probe, ausgewählt wurde nichts.
+- Die Vergleichswerte des heutigen Netzes fahren vorab. Der Kandidat muss mit demselben Stand von `robot/`, `sim/` und `profiles/` fahren, notfalls aus einem eingefrorenen Arbeitsordner.
+- **Grenze:** Im Simulator stehen Dosenpaare selten am Tor. Die Abnahme kann zeigen, dass nichts schlechter wird, aber kaum, dass Gelb neben einer anderen Dose besser erkannt wird. Das zeigen nur die neuen Prüfbilder.
+- **Vorhersage** für das heutige Netz: am Tor 78 % mit Gyro, 74 % ohne.
