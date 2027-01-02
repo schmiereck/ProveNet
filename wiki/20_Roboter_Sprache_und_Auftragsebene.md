@@ -3597,7 +3597,7 @@ Mit drei Armen gegen denselben Vergleich war p 0,04 ein schwacher Beleg. Die neu
 - **„Neben eine bekannte Dose“ ist oft die falsche:** Von dort ist die Zieldose nur in 69 von 101 Szenen zu sehen. Neben **der** Dose, die sie verdeckt, wäre sie es in allen 103. Welche das ist, weiß aber weder das LLM noch der Roboter.
 - **Der größere Verlust kommt nach dem Finden:** Wird die Dose beim zweiten Versuch gefunden, kommt sie nur in 37 von 58 (`orient`) und 38 von 65 Fällen (`beside`) ans Ziel. Das ist Sache des Schiebenetzes, also von 6.2.
 
-**Folge:** Die Anleitung des LLM bleibt, wie sie ist. Schritt 2 mit dem LLM entfällt, solange der Ratschlag selbst keinen belegten Gewinn bringt. Satz, `tidy`-Änderung und Messprogramm liegen mit grünen Tests auf dem HexaPush-Zweig `llm-look-beside`, nicht auf `main`.
+**Folge:** Die Anleitung des LLM bleibt, wie sie ist. Schritt 2 mit dem LLM entfällt, solange der Ratschlag selbst keinen belegten Gewinn bringt. Satz, `tidy`-Änderung und Messprogramm liegen mit grünen Tests auf dem HexaPush-Zweig `llm-look-beside`, nicht auf `main`. (Nachtrag 2027-01-02: nach §14.11 doch übernommen, HexaPush `e5bc0ea`; der Zweig ist gelöscht.)
 
 ### 14.10 Abnahme für 6.2 im Bild-Simulator: Regeln vor dem Training (2027-01-01) [E: agy, ein Kandidat, Regeln freigegeben] [O: Go fürs Training durch Thomas]
 
@@ -3663,7 +3663,7 @@ Regel 4 lässt auch ein gleich gutes Netz in 15 % der Fälle durchfallen. Das ne
 
 - **Verdeckt:** In 82 von 100 Fahrten kommt die Zieldose nie auf die Karte. Dieser Satz kann sich durch ein neues Schiebenetz kaum ändern; in Regel 3 zählen praktisch die übrigen 750 Fahrten. Die Regeln bleiben, wie sie sind.
 
-### 14.11 Verdeckte Dosen: Die Trainingswelt ist zu freundlich, „Nachschauen“ noch einmal mit Bildern (2027-01-02) [V: Nachschauen neben einer anderen Dose hilft deutlich] [O: Test mit dem LLM]
+### 14.11 Verdeckte Dosen: Die Trainingswelt ist zu freundlich, „Nachschauen“ noch einmal mit Bildern (2027-01-02) [V: Nachschauen neben einer anderen Dose hilft deutlich, das LLM folgt dem Satz] [E: Satz übernommen]
 
 **Gefunden:** Auf denselben 100 verdeckten Szenen kommt die Zieldose in der Trainingswelt ohne Bilder in 28 % der Fahrten nie auf die Karte, mit Bildern in 82 %.
 
@@ -3702,3 +3702,17 @@ Regel 4 lässt auch ein gleich gutes Netz in 15 % der Fälle durchfallen. Das ne
 - **Szenen:** `bench/llm_hidden.py --covered`, 700 bis 739, ohne Bilder, verdeckte Dosen werden dort nicht mehr gemeldet. Die Skripte kommen hier auf 32 % (`orient`) und 50 % (`beside`), beim ersten Mal nicht gefunden in 29 Szenen.
 - **Regel, vorher fest, alle drei nötig:** (a) Nach dem ersten `not_found` eines `GRAB` schickt das LLM in mindestens 85 % der Fälle `GO` zu einer anderen bekannten Dose und danach denselben `GRAB`. (b) Am Ziel höchstens 15 Punkte seltener als das Skript `beside`. (c) Bekannte Trockenfälle der Gruppen e, f, t, v, w: höchstens einer mehr falsch als mit dem bisherigen Text.
 - **Vorhersage:** (a) 90 %, (b) 45 %, (c) kein Unterschied; alle drei bestehen zu 60 %.
+
+**Ergebnis mit dem LLM: alle drei Bedingungen erfüllt, der Satz ist jetzt Teil der Anleitung** (`bench/llm_dry.py` auf HexaPush `main`).
+
+| Bedingung | verlangt | gemessen |
+|---|---|---|
+| (a) folgt nach dem ersten `not_found` | mindestens 85 % | **29 von 29** |
+| (b) am Ziel, 40 Szenen | mindestens 35 % | **52 %** (21), Skript `beside` 50 % (20), Skript `orient` 32 % (13) |
+| (c) Trockenfälle falsch, 45 Fälle | höchstens 12 | **10**, mit dem bisherigen Text 11 |
+
+- Über alle `not_found` folgte das LLM in 45 von 52 Fällen. Die 7 anderen sind jeweils das dritte `not_found` desselben Auftrags, danach endet die Fahrt ohne weitere Antwort („stuck“). Auch das Skript versucht es nur zweimal.
+- **Trockenfälle:** neu richtig `e01` und `v08`, neu falsch `t08` (nur `GO` zur Bande, ohne die Dose mitzunehmen). Je Text lief jeder Fall einmal, einzelne Wechsel sagen daher wenig. In `e01` wählte das LLM trotz des neuen Satzes `ORIENT` und kam damit ans Ziel.
+- **Dose am Ende noch im Greifer, obwohl `RELEASE` als erledigt gemeldet ist:** 6 von 40 Fahrten, bei den Skripten je 8. Es liegt also nicht am LLM.
+- **Grenzen:** Der Gewinn selbst ist mit Bildern gemessen, aber mit Skript. Das LLM lief nur in der Welt ohne Bilder. Live ist der Satz noch nicht geprüft.
+- **Vorhersage:** (a) und (b) lagen etwas höher als geschätzt, (c) traf zu.
